@@ -182,3 +182,52 @@
     border-right-color: var(--border);
   }
 }
+
+/* Slider color */
+input[type="range"] {
+  accent-color: #453c3c;
+}
+
+/* Paper lines for notebook & player textarea */
+.paper-lines {
+  background-image: repeating-linear-gradient(
+    transparent,
+    transparent 31px,
+    #d4c5b0 31px,
+    #d4c5b0 32px
+  );
+  background-size: 100% 32px;
+  line-height: 32px;
+}
+
+.dark .paper-lines {
+  background-image: repeating-linear-gradient(
+    transparent,
+    transparent 31px,
+    #4a3f35 31px,
+    #4a3f35 32px
+  );
+}
+
+/* Player textarea paper style */
+.player-textarea {
+  background-color: #fdf6e3;
+  background-image: repeating-linear-gradient(
+    transparent,
+    transparent 31px,
+    #d4c5b0 31px,
+    #d4c5b0 32px
+  );
+  background-size: 100% 32px;
+  line-height: 32px;
+}
+
+.dark .player-textarea {
+  background-color: #1e1b18;
+  background-image: repeating-linear-gradient(
+    transparent,
+    transparent 31px,
+    #4a3f35 31px,
+    #4a3f35 32px
+  );
+}

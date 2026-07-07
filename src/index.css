@@ -125,14 +125,18 @@
 }
 
 /* Audio block styling */
-.audio-block {
+span[data-type="audio-block"] {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   border-radius: 6px;
-  padding: 2px 8px;
+  padding: 0 6px;
   font-size: 0.875rem;
-  cursor: pointer;
+  vertical-align: middle;
+  height: 22px;
+  line-height: 20px;
+  box-sizing: border-box;
+  margin: 0 2px;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -142,3 +146,53 @@
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
 .dark ::-webkit-scrollbar-thumb { background: #4b5563; }
+
+/* Slider color */
+input[type="range"] {
+  accent-color: #453c3c;
+}
+
+/* Notebook editor paper lines */
+.paper-lines {
+  background-image: repeating-linear-gradient(
+    #d4c5b0 0px,
+    #d4c5b0 1px,
+    transparent 1px,
+    transparent 32px
+  );
+  background-size: 100% 32px;
+}
+
+.dark .paper-lines {
+  background-image: repeating-linear-gradient(
+    #4a3f35 0px,
+    #4a3f35 1px,
+    transparent 1px,
+    transparent 32px
+  );
+}
+
+/* Player textarea paper style */
+.player-textarea {
+  background-color: #fdf6e3;
+  background-image: repeating-linear-gradient(
+    #d4c5b0 0px,
+    #d4c5b0 1px,
+    transparent 1px,
+    transparent 32px
+  );
+  background-size: 100% 32px;
+  background-position: 0 8px;
+  line-height: 32px;
+  padding-top: 8px !important;
+}
+
+.dark .player-textarea {
+  background-color: #1e1b18;
+  background-image: repeating-linear-gradient(
+    #4a3f35 0px,
+    #4a3f35 1px,
+    transparent 1px,
+    transparent 32px
+  );
+}

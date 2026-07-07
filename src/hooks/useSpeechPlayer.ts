@@ -1,6 +1,6 @@
 // src/hooks/useSpeechPlayer.ts
 import { useState, useRef, useEffect, useCallback } from 'react';
-import type { PlaybackStatus, PlaybackSettings, UseSpeechPlayerReturn } from '../types';
+import type { PlaybackStatus, PlaybackSettings, UseSpeechPlayerReturn } from '@/types';
 
 const DEFAULT_SETTINGS: PlaybackSettings = {
   rate: 1,
@@ -78,13 +78,14 @@ export function useSpeechPlayer(
   }, [settings.shuffle, words]);
 
   const prevWordsJSON = useRef<string>('');
+  const wordsKey = JSON.stringify(words);
+
   useEffect(() => {
-    const currentJSON = JSON.stringify(words);
-    if (currentJSON !== prevWordsJSON.current) {
-      prevWordsJSON.current = currentJSON;
+    if (wordsKey !== prevWordsJSON.current) {
+      prevWordsJSON.current = wordsKey;
       stopPlayback(true);
     }
-  }, [words]);
+  }, [wordsKey]);
 
   useEffect(() => {
     return () => {

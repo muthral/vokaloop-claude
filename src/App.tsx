@@ -1,5 +1,5 @@
 // src/App.tsx
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { parseVocabulary } from '@/utils/parser';
 import { useSpeechPlayer } from '@/hooks/useSpeechPlayer';
@@ -31,7 +31,7 @@ export default function App() {
     if (shareId) { setSharedNotebookId(shareId); setPage('shared'); }
   }, []);
 
-  const words = parseVocabulary(vocabText);
+  const words = useMemo(() => parseVocabulary(vocabText), [vocabText]);
   const { play, pause, resume, stop, next, previous, currentIndex, currentWord, status, settings, updateSettings } = useSpeechPlayer(words);
   useWakeLock(status);
 
@@ -48,16 +48,20 @@ export default function App() {
 
   if (loading) return <main className="min-h-screen flex items-center justify-center"><p className="text-muted-foreground">Loading...</p></main>;
 
+  const navLabel = page === 'library' ? 'Player' : 'Library';
+
   return (
-    <main className="min-h-screen flex items-center justify-center p-4">
-      <div className="w-full max-w-xl space-y-6">
-        <div className="flex items-center justify-between">
+    <main className="min-h-screen bg-background">
+      <nav className="sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b px-6 py-4">
+        <div className="max-w-xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <h1 className="text-3xl font-bold">LingoLoop</h1>
+            <h1 className="text-3xl font-bold text-foreground">LingoLoop</h1>
             <DarkModeToggle />
           </div>
           <div className="flex items-center gap-3">
-            {page !== 'library' && page !== 'shared' && <Button variant="link" onClick={() => setPage('library')}>Library</Button>}
+            <Button variant="link" onClick={() => setPage(page === 'library' ? 'player' : 'library')}>
+              {navLabel}
+            </Button>
             {user ? (
               <div className="flex items-center gap-2">
                 <span className="text-sm text-muted-foreground">{user.username || user.email}</span>
@@ -68,24 +72,54 @@ export default function App() {
             )}
           </div>
         </div>
+      </nav>
 
+      <div className="max-w-xl mx-auto p-6 space-y-6">
         {page === 'shared' && sharedNotebookId ? (
           <SharedNotebookPage shareId={sharedNotebookId} onSave={(id) => { if (!user) setShowAuth(true); else { setActiveNotebookId(id); setPage('library'); } }} onClose={() => setPage('player')} />
         ) : page === 'library' ? (
-          <LibraryPage userId={user?.id ?? ''} onPlayNotebook={(id) => { setActiveNotebookId(id); setPage('editor'); }} onEditNotebook={(id) => { setActiveNotebookId(id); setPage('editor'); }} onClose={() => setPage('player')} />
+          <LibraryPage
+            userId={user?.id ?? ''}
+            onPlayNotebook={(id) => { setActiveNotebookId(id); setPage('player'); setVocabText(''); }}
+            onEditNotebook={(id) => { setActiveNotebookId(id); setPage('editor'); }}
+            onClose={() => setPage('player')}
+          />
         ) : page === 'editor' ? (
-          <NotebookPage notebookId={activeNotebookId} userId={user?.id ?? ''} onBack={() => setPage('library')} onSavePrompt={() => setShowAuth(true)} />
+          <NotebookPage
+            notebookId={activeNotebookId}
+            userId={user?.id ?? ''}
+            onBack={() => setPage('library')}
+            onSavePrompt={() => setShowAuth(true)}
+            isPremium={true}
+            onUpgrade={() => setShowAuth(true)}
+            onPlay={(words: string[]) => { setVocabText(words.join('\n')); setPage('player'); }}
+          />
         ) : (
           <>
-            <Button variant="outline" className="w-full border-dashed" onClick={() => { setActiveNotebookId(null); setPage('editor'); }}>+ New Notebook</Button>
-            <textarea className="w-full min-h-[200px] p-4 rounded-lg border resize-y" value={vocabText} onChange={(e) => setVocabText(e.target.value)} placeholder="Enter one vocabulary item per line." />
+            <div className="flex gap-2">
+              <Button className="flex-1 bg-primary hover:bg-primary/90" onClick={() => { setActiveNotebookId(null); setPage('editor'); }}>
+                + New Notebook
+              </Button>
+              <Button variant="outline" className="flex-1" onClick={() => setPage('library')}>
+                Import from Notebook
+              </Button>
+            </div>
+
+            <textarea
+              className="w-full min-h-[200px] p-4 rounded-lg border resize-y player-textarea"
+              value={vocabText}
+              onChange={(e) => setVocabText(e.target.value)}
+              placeholder="Enter one vocabulary item per line."
+            />
+
             <PlaybackControls status={status} onPlay={play} onPause={pause} onResume={resume} onStop={stop} onPrevious={previous} onNext={next} />
             <CurrentWord word={currentWord} />
             <Progress currentIndex={currentIndex} totalWords={words.length} />
-            <SettingsPanel settings={settings} updateSettings={updateSettings} />
+            <SettingsPanel settings={settings} updateSettings={updateSettings} isPremium={true} />
           </>
         )}
       </div>
+
       <AuthModal isOpen={showAuth} onClose={() => setShowAuth(false)} />
     </main>
   );
