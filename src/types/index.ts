@@ -1,0 +1,94 @@
+// src/types/index.ts
+
+export type PlaybackStatus = 'idle' | 'playing' | 'paused';
+
+export interface PlaybackSettings {
+  rate: number;
+  pauseDuration: number;
+  voiceURI: string | null;
+  loop: boolean;
+  lang: string;
+  sleepTimer: number;
+  shuffle: boolean;
+  repeatEach: number;
+}
+
+export interface UseSpeechPlayerReturn {
+  play: () => void;
+  pause: () => void;
+  resume: () => void;
+  stop: () => void;
+  next: () => void;
+  previous: () => void;
+  currentIndex: number;
+  currentWord: string | null;
+  status: PlaybackStatus;
+  settings: PlaybackSettings;
+  updateSettings: (newSettings: Partial<PlaybackSettings>) => void;
+  sleepRemaining: number;
+}
+
+export interface UseWakeLockReturn {
+  isActive: boolean;
+  isSupported: boolean;
+}
+
+export interface User {
+  id: string;
+  email: string;
+  username: string;
+  full_name: string;
+  avatar_url: string;
+  is_premium: boolean;
+}
+
+export type NotebookMode = 'vocabulary' | 'translation' | 'custom';
+
+export interface Notebook {
+  id: string;
+  user_id: string;
+  title: string;
+  mode: NotebookMode;
+  content: any;
+  is_published: boolean;
+  share_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Collection {
+  id: string;
+  user_id: string;
+  name: string;
+  created_at: string;
+  notebook_count?: number;
+}
+
+export interface Subscription {
+  id: string;
+  user_id: string;
+  status: 'inactive' | 'active' | 'cancelled' | 'expired';
+  provider: 'midtrans' | 'stripe' | null;
+  provider_subscription_id: string | null;
+  started_at: string | null;
+  expires_at: string | null;
+}
+
+export interface PremiumFeatures {
+  customLoop: boolean;
+  speedBoost: boolean;
+  sleepTimer: boolean;
+  shuffle: boolean;
+  repeatWord: boolean;
+  unlimitedCollections: boolean;
+  noAds: boolean;
+  unlimitedPlayTime: boolean;
+}
+
+export type AudioBlockType = 'vocabulary' | 'translation' | 'custom';
+
+export interface AudioBlockData {
+  word: string;
+  audioType: AudioBlockType;
+  pairId?: string;
+}
