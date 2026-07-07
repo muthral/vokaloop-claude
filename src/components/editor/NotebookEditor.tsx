@@ -21,15 +21,17 @@ export default function NotebookEditor({ content, onChange, editable = true, mod
     onUpdate: ({ editor }) => onChange(editor.getJSON()),
     editorProps: {
       attributes: {
-        class: 'prose prose-sm max-w-none p-4 min-h-[300px] focus:outline-none paper-lines bg-[#fdf6e3] dark:bg-[#1e1b18] leading-[32px] pt-[0px]'
+        class: 'prose prose-sm max-w-none p-4 min-h-[300px] focus:outline-none leading-[32px] pt-[0px]',
       },
     },
   });
 
   return (
-    <div className="border rounded-lg overflow-hidden bg-[#fdf6e3] dark:bg-[#1e1b18]">
+    <div className="border rounded-lg overflow-hidden">
       {editable && <Toolbar editor={editor} mode={mode} />}
-      <EditorContent editor={editor} />
+      <div className="max-h-[60vh] overflow-y-auto paper-lines bg-[#fdf6e3] dark:bg-[#1e1b18]">
+        <EditorContent editor={editor} />
+      </div>
     </div>
   );
 }

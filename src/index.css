@@ -153,7 +153,8 @@ input[type="range"] {
 }
 
 /* Notebook editor paper lines */
-.paper-lines {
+.ProseMirror {
+  background-attachment: local;
   background-image: repeating-linear-gradient(
     #d4c5b0 0px,
     #d4c5b0 1px,
@@ -161,20 +162,24 @@ input[type="range"] {
     transparent 32px
   );
   background-size: 100% 32px;
+  background-color: #fdf6e3;
 }
 
-.dark .paper-lines {
+.dark .ProseMirror {
+  background-attachment: local;
   background-image: repeating-linear-gradient(
     #4a3f35 0px,
     #4a3f35 1px,
     transparent 1px,
     transparent 32px
   );
+  background-color: #1e1b18;
 }
 
 /* Player textarea paper style */
 .player-textarea {
   background-color: #fdf6e3;
+  background-attachment: local;
   background-image: repeating-linear-gradient(
     #d4c5b0 0px,
     #d4c5b0 1px,
@@ -189,6 +194,7 @@ input[type="range"] {
 
 .dark .player-textarea {
   background-color: #1e1b18;
+  background-attachment: local;
   background-image: repeating-linear-gradient(
     #4a3f35 0px,
     #4a3f35 1px,
