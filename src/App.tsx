@@ -55,7 +55,7 @@ export default function App() {
       <nav className="sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b px-6 py-4">
         <div className="max-w-xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <h1 className="text-3xl font-bold text-foreground">LingoLoop</h1>
+            <h1 className="text-3xl font-bold text-foreground">VocaLoop</h1>
             <DarkModeToggle />
           </div>
           <div className="flex items-center gap-3">
@@ -96,15 +96,33 @@ export default function App() {
           />
         ) : (
           <>
-            <div className="flex gap-2">
-              <Button className="flex-1 bg-primary hover:bg-primary/90" onClick={() => { setActiveNotebookId(null); setPage('editor'); }}>
+            {/* Tombol */}
+            <div className="space-y-2">
+              <Button
+                className="w-full bg-primary/10 border border-primary text-primary hover:bg-primary/20"
+                onClick={() => { setActiveNotebookId(null); setPage('editor'); }}
+              >
                 + New Notebook
               </Button>
-              <Button variant="outline" className="flex-1" onClick={() => setPage('library')}>
+              <Button
+                variant="outline"
+                className="w-full"
+                onClick={() => setPage('library')}
+              >
                 Import from Notebook
               </Button>
             </div>
 
+            {/* Current Word */}
+            <CurrentWord word={currentWord} />
+
+            {/* Playback */}
+            <PlaybackControls status={status} onPlay={play} onPause={pause} onResume={resume} onStop={stop} onPrevious={previous} onNext={next} />
+
+            {/* Progress */}
+            <Progress currentIndex={currentIndex} totalWords={words.length} />
+
+            {/* Kertas */}
             <textarea
               className="w-full min-h-[200px] p-4 rounded-lg border resize-y player-textarea"
               value={vocabText}
@@ -112,9 +130,7 @@ export default function App() {
               placeholder="Enter one vocabulary item per line."
             />
 
-            <PlaybackControls status={status} onPlay={play} onPause={pause} onResume={resume} onStop={stop} onPrevious={previous} onNext={next} />
-            <CurrentWord word={currentWord} />
-            <Progress currentIndex={currentIndex} totalWords={words.length} />
+            {/* Settings */}
             <SettingsPanel settings={settings} updateSettings={updateSettings} isPremium={true} />
           </>
         )}
