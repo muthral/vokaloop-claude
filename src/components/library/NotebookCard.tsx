@@ -13,7 +13,7 @@ interface NotebookCardProps {
 }
 
 export default function NotebookCard({ notebook, onPlay, onEdit, onDelete, onShare }: NotebookCardProps) {
-  const modeLabel = notebook.mode === 'vocabulary' ? 'Vocabulary Loop' : notebook.mode === 'translation' ? 'Vocab + Translation' : 'Custom Loop';
+  const modeLabel = notebook.mode === 'focus' ? 'Focus' : notebook.mode === 'translate' ? 'Translate' : 'Custom';
   return (
     <Card className="hover:shadow-md transition-shadow">
       <CardContent className="p-4 flex items-start justify-between">

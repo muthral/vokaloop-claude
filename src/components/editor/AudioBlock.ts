@@ -6,7 +6,7 @@ import AudioBlockView from './AudioBlockView';
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
     audioBlock: {
-      insertAudioBlock: (audioType?: string) => ReturnType;
+      insertAudioBlock: (audioType?: string, lang?: string) => ReturnType;
     };
   }
 }
@@ -22,6 +22,7 @@ export const AudioBlock = Node.create({
     return {
       word: { default: '' },
       audioType: { default: 'vocabulary' },
+      lang: { default: '' },
     };
   },
 
@@ -40,11 +41,11 @@ export const AudioBlock = Node.create({
   addCommands() {
     return {
       insertAudioBlock:
-        (audioType = 'vocabulary') =>
+        (audioType = 'vocabulary', lang = '') =>
         ({ commands }) => {
           return commands.insertContent({
             type: 'audioBlock',
-            attrs: { word: '', audioType },
+            attrs: { word: '', audioType, lang },
           });
         },
     };

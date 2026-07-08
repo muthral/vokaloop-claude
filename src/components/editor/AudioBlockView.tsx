@@ -1,14 +1,29 @@
 // src/components/editor/AudioBlockView.tsx
 import { NodeViewWrapper } from '@tiptap/react';
-import { useRef, useCallback, useState } from 'react';
+import { useCallback, useState } from 'react';
+
+const FLAGS: Record<string, string> = {
+  'en-US': '🇺🇸',
+  'de-DE': '🇩🇪',
+  'zh-CN': '🇨🇳',
+  'ja-JP': '🇯🇵',
+  'id-ID': '🇮🇩',
+  'es-ES': '🇪🇸',
+  'fr-FR': '🇫🇷',
+  'it-IT': '🇮🇹',
+  'ru-RU': '🇷🇺',
+  'ar-SA': '🇸🇦',
+  'ko-KR': '🇰🇷',
+  'pt-BR': '🇧🇷',
+};
 
 export default function AudioBlockView(props: any) {
   const { node, updateAttributes } = props;
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(node.attrs.word || '');
-  const inputRef = useRef<HTMLInputElement>(null);
 
   const type = node.attrs.audioType || 'vocabulary';
+  const lang = node.attrs.lang || '';
   const colors: Record<string, string> = {
     vocabulary: 'bg-gray-100/70 border-gray-300 text-gray-800 dark:bg-[#3a2f28] dark:border-[#5a4f48] dark:text-gray-200',
     translation: 'bg-blue-100/70 border-blue-300 text-blue-800 dark:bg-[#1e2a3a] dark:border-[#3a4a5a] dark:text-blue-200',
@@ -21,13 +36,17 @@ export default function AudioBlockView(props: any) {
     if (!w) return;
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(w);
+    if (lang) u.lang = lang;
     window.speechSynthesis.speak(u);
-  }, [node.attrs.word, text]);
+  }, [node.attrs.word, text, lang]);
 
   const startEdit = useCallback(() => {
     setEditing(true);
     setText(node.attrs.word || '');
-    setTimeout(() => inputRef.current?.focus(), 10);
+    setTimeout(() => {
+      const input = document.querySelector<HTMLInputElement>('.audio-block-input');
+      input?.focus();
+    }, 10);
   }, [node.attrs.word]);
 
   const saveEdit = useCallback(() => {
@@ -45,13 +64,12 @@ export default function AudioBlockView(props: any) {
     >
       {editing ? (
         <input
-          ref={inputRef}
           type="text"
           value={text}
           onChange={(e) => setText(e.target.value)}
           onBlur={saveEdit}
           onKeyDown={(e) => { if (e.key === 'Enter') saveEdit(); }}
-          className="bg-transparent border-none outline-none text-sm p-0 m-0 text-inherit"
+          className="audio-block-input bg-transparent border-none outline-none text-sm p-0 m-0 text-inherit"
           style={{ minWidth: '40px', maxWidth: '150px', height: '22px', lineHeight: '22px' }}
           aria-label="Audio block word"
         />
@@ -60,6 +78,7 @@ export default function AudioBlockView(props: any) {
           {node.attrs.word || '_____'}
         </span>
       )}
+      {lang && <span className="text-xs">{FLAGS[lang] || '🌐'}</span>}
       <button onClick={handlePlay} className="text-current opacity-50 hover:opacity-100 text-[10px] flex-shrink-0 p-0 leading-none" title="Preview">
         ▶
       </button>

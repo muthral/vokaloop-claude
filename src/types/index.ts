@@ -42,7 +42,7 @@ export interface User {
   is_premium: boolean;
 }
 
-export type NotebookMode = 'vocabulary' | 'translation' | 'custom';
+export type NotebookMode = 'focus' | 'translate' | 'custom';
 
 export interface Notebook {
   id: string;
@@ -50,6 +50,8 @@ export interface Notebook {
   title: string;
   mode: NotebookMode;
   content: any;
+  sourceLang: string;
+  targetLang: string;
   is_published: boolean;
   share_id: string | null;
   created_at: string;
@@ -90,5 +92,6 @@ export type AudioBlockType = 'vocabulary' | 'translation' | 'custom';
 export interface AudioBlockData {
   word: string;
   audioType: AudioBlockType;
+  lang?: string;
   pairId?: string;
 }

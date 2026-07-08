@@ -35,16 +35,9 @@ export default function App() {
   const { play, pause, resume, stop, next, previous, currentIndex, currentWord, status, settings, updateSettings } = useSpeechPlayer(words);
   useWakeLock(status);
 
-  const handleKeyDown = useCallback((e: KeyboardEvent) => {
-    const target = e.target as HTMLElement;
-    if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable) return;
-    if (e.key === ' ') { e.preventDefault(); if (status === 'idle') play(); else if (status === 'playing') pause(); else if (status === 'paused') resume(); }
-    else if (e.key === 'ArrowLeft') { e.preventDefault(); previous(); }
-    else if (e.key === 'ArrowRight') { e.preventDefault(); next(); }
-    else if (e.key === 'Escape') { e.preventDefault(); stop(); }
-  }, [status, play, pause, resume, previous, next, stop]);
-
-  useEffect(() => { window.addEventListener('keydown', handleKeyDown); return () => window.removeEventListener('keydown', handleKeyDown); }, [handleKeyDown]);
+  // Keyboard shortcuts dinonaktifkan sementara untuk debug title
+  // const handleKeyDown = useCallback((e: KeyboardEvent) => { ... });
+  // useEffect(() => { window.addEventListener('keydown', handleKeyDown); ... });
 
   if (loading) return <main className="min-h-screen flex items-center justify-center"><p className="text-muted-foreground">Loading...</p></main>;
 
@@ -54,11 +47,9 @@ export default function App() {
     <main className="min-h-screen bg-background">
       <nav className="sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b px-6 py-4">
         <div className="max-w-xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <h1 className="text-3xl font-bold text-foreground">VocaLoop</h1>
-            <DarkModeToggle />
-          </div>
+          <h1 className="text-3xl font-bold text-foreground">LingoLoop</h1>
           <div className="flex items-center gap-3">
+            <DarkModeToggle />
             <Button variant="link" onClick={() => setPage(page === 'library' ? 'player' : 'library')}>
               {navLabel}
             </Button>
@@ -92,11 +83,11 @@ export default function App() {
             onSavePrompt={() => setShowAuth(true)}
             isPremium={true}
             onUpgrade={() => setShowAuth(true)}
+            onNotebookCreated={(id) => setActiveNotebookId(id)}
             onPlay={(words: string[]) => { setVocabText(words.join('\n')); setPage('player'); }}
           />
         ) : (
           <>
-            {/* Tombol */}
             <div className="space-y-2">
               <Button
                 className="w-full bg-primary/10 border border-primary text-primary hover:bg-primary/20"
@@ -113,16 +104,10 @@ export default function App() {
               </Button>
             </div>
 
-            {/* Current Word */}
             <CurrentWord word={currentWord} />
-
-            {/* Playback */}
             <PlaybackControls status={status} onPlay={play} onPause={pause} onResume={resume} onStop={stop} onPrevious={previous} onNext={next} />
-
-            {/* Progress */}
             <Progress currentIndex={currentIndex} totalWords={words.length} />
 
-            {/* Kertas */}
             <textarea
               className="w-full min-h-[200px] p-4 rounded-lg border resize-y player-textarea"
               value={vocabText}
@@ -130,7 +115,6 @@ export default function App() {
               placeholder="Enter one vocabulary item per line."
             />
 
-            {/* Settings */}
             <SettingsPanel settings={settings} updateSettings={updateSettings} isPremium={true} />
           </>
         )}
