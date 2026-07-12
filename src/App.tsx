@@ -35,6 +35,7 @@ export default function App() {
   const [showLoginPrompt, setShowLoginPrompt] = useState(false);
   const [pendingTitle, setPendingTitle] = useState('Untitled Notebook');
   const [notebooks, setNotebooks] = useState<Notebook[]>([]);
+  const [readingMode, setReadingMode] = useState(false);
 
   useEffect(() => {
     notebookRepository.getAll(user?.id).then(setNotebooks).catch(() => setNotebooks([]));
@@ -84,6 +85,7 @@ export default function App() {
     setPendingTitle(title);
     setNotebookMode(mode);
     setActiveNotebookId(nb.id);
+    setReadingMode(false);
     setPage('editor');
   };
 
@@ -113,6 +115,12 @@ export default function App() {
 
   const handleNotebookDeleted = (id: string) => {
     setNotebooks(prev => prev.filter(n => n.id !== id));
+  };
+
+  const handleReadNotebook = (id: string) => {
+    setActiveNotebookId(id);
+    setReadingMode(true);
+    setPage('editor');
   };
 
   if (loading) return <main className="min-h-screen flex items-center justify-center"><p className="text-muted-foreground">Loading...</p></main>;
@@ -149,10 +157,13 @@ export default function App() {
           <LibraryPage
             notebooks={notebooks}
             onPlayNotebook={handlePlayFromLibrary}
-            onEditNotebook={(id) => { setActiveNotebookId(id); setPage('editor'); }}
+            onEditNotebook={(id) => { setActiveNotebookId(id); setReadingMode(false); setPage('editor'); }}
+            onReadNotebook={handleReadNotebook}
             onClose={() => setPage('player')}
             onNewNotebook={handleNewNotebookClick}
             onNotebookDeleted={handleNotebookDeleted}
+            onLoginPrompt={() => setShowLoginPrompt(true)}
+            isLoggedIn={!!user}
           />
         ) : page === 'editor' ? (
           <NotebookPage
@@ -172,6 +183,7 @@ export default function App() {
               setPage('player');
             }}
             onNotebookSaved={handleNotebookSaved}
+            readOnly={readingMode}
           />
         ) : (
           <>

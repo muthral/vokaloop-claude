@@ -18,6 +18,7 @@ interface NotebookPageProps {
   onUpgrade?: () => void;
   onPlay: (words: AudioWord[]) => void;
   onNotebookSaved: (id: string, updates: Partial<Notebook>) => void;
+  readOnly?: boolean;
 }
 
 function getDefaultContent(mode: NotebookMode, sourceLang: string, targetLang: string) {
@@ -70,6 +71,7 @@ export default function NotebookPage({
   onUpgrade,
   onPlay,
   onNotebookSaved,
+  readOnly = false,
 }: NotebookPageProps) {
   const [title, setTitle] = useState(initialTitle);
   const [sourceLang, setSourceLang] = useState('en-US');
@@ -81,7 +83,6 @@ export default function NotebookPage({
   const [hasSavedOnce, setHasSavedOnce] = useState(false);
   const [editorKey, setEditorKey] = useState(0);
 
-  // Load data dari notebook yang sudah ada
   useEffect(() => {
     if (notebookData) {
       setTitle(notebookData.title);
@@ -98,7 +99,7 @@ export default function NotebookPage({
   }, [notebookData?.id]);
 
   const save = useCallback(async () => {
-    if (saving || !notebookId) return;
+    if (saving || !notebookId || readOnly) return;
     setSaving(true);
     setSaveStatus('saving');
     try {
@@ -112,16 +113,16 @@ export default function NotebookPage({
     } finally {
       setSaving(false);
     }
-  }, [saving, notebookId, title, content, mode, sourceLang, targetLang, globalLang, onNotebookSaved]);
+  }, [saving, notebookId, title, content, mode, sourceLang, targetLang, globalLang, onNotebookSaved, readOnly]);
 
   useEffect(() => {
-    if (!notebookId) return;
+    if (!notebookId || readOnly) return;
     const timer = setTimeout(save, 5000);
     return () => clearTimeout(timer);
-  }, [title, content, sourceLang, targetLang, globalLang, save, notebookId]);
+  }, [title, content, sourceLang, targetLang, globalLang, save, notebookId, readOnly]);
 
   useEffect(() => {
-    if (notebookId) setSaveStatus('unsaved');
+    if (notebookId && !readOnly) setSaveStatus('unsaved');
   }, [title, content]);
 
   const words = parseAudioBlocks(content || getDefaultContent(mode, sourceLang, targetLang));
@@ -130,7 +131,7 @@ export default function NotebookPage({
 
   return (
     <div className="space-y-4">
-      {!userId && (
+      {!userId && !readOnly && (
         <div
           className="bg-gradient-to-r from-rose-50 to-pink-50 dark:from-rose-950 dark:to-pink-950 border border-rose-200 dark:border-rose-800 rounded-lg p-4 flex items-center justify-between cursor-pointer"
           onClick={onSavePrompt}
@@ -146,26 +147,32 @@ export default function NotebookPage({
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="icon" onClick={onBack}><ArrowLeft className="h-5 w-5" /></Button>
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className="text-xl font-bold bg-transparent border-b border-gray-300 dark:border-gray-600 outline-none px-1 py-0.5 w-full max-w-[300px] text-foreground"
-            placeholder="Notebook title"
-            spellCheck={false}
-          />
+          {readOnly ? (
+            <span className="text-xl font-bold text-foreground">{title}</span>
+          ) : (
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className="text-xl font-bold bg-transparent border-b border-gray-300 dark:border-gray-600 outline-none px-1 py-0.5 w-full max-w-[300px] text-foreground"
+              placeholder="Notebook title"
+              spellCheck={false}
+            />
+          )}
           <span className="text-xs bg-muted px-2 py-0.5 rounded-full text-muted-foreground">{modeLabel}</span>
         </div>
         <div className="flex items-center gap-2">
-          <Button size="sm" variant="outline" onClick={save} disabled={saving || !notebookId}>
-            <Save className="h-4 w-4 mr-1" /> Save
-          </Button>
+          {!readOnly && (
+            <Button size="sm" variant="outline" onClick={save} disabled={saving || !notebookId}>
+              <Save className="h-4 w-4 mr-1" /> Save
+            </Button>
+          )}
           {hasSavedOnce && (
             <Button size="sm" onClick={() => onPlay(words)}>
               <Play className="h-4 w-4 mr-1" /> Play
             </Button>
           )}
-          <span className="text-xs text-muted-foreground">{statusText}</span>
+          {!readOnly && <span className="text-xs text-muted-foreground">{statusText}</span>}
         </div>
       </div>
 
@@ -180,6 +187,7 @@ export default function NotebookPage({
         onTargetLangChange={setTargetLang}
         globalLang={globalLang}
         onGlobalLangChange={setGlobalLang}
+        editable={!readOnly}
       />
     </div>
   );

@@ -12,12 +12,25 @@ interface LibraryPageProps {
   notebooks: Notebook[];
   onPlayNotebook: (id: string) => void;
   onEditNotebook: (id: string) => void;
+  onReadNotebook: (id: string) => void;
   onClose: () => void;
   onNewNotebook?: () => void;
   onNotebookDeleted?: (id: string) => void;
+  onLoginPrompt?: () => void;
+  isLoggedIn?: boolean;
 }
 
-export default function LibraryPage({ notebooks, onPlayNotebook, onEditNotebook, onClose, onNewNotebook, onNotebookDeleted }: LibraryPageProps) {
+export default function LibraryPage({
+  notebooks,
+  onPlayNotebook,
+  onEditNotebook,
+  onReadNotebook,
+  onClose,
+  onNewNotebook,
+  onNotebookDeleted,
+  onLoginPrompt,
+  isLoggedIn,
+}: LibraryPageProps) {
   const { collections, loadCollections, createCollection, renameCollection, removeCollection } = useCollection('');
   const [newColName, setNewColName] = useState('');
   const [showNewCol, setShowNewCol] = useState(false);
@@ -27,6 +40,14 @@ export default function LibraryPage({ notebooks, onPlayNotebook, onEditNotebook,
   const handleDelete = async (id: string) => {
     await notebookRepository.remove(id);
     onNotebookDeleted?.(id);
+  };
+
+  const handleNewCollection = () => {
+    if (!isLoggedIn) {
+      onLoginPrompt?.();
+      return;
+    }
+    setShowNewCol(true);
   };
 
   return (
@@ -45,7 +66,7 @@ export default function LibraryPage({ notebooks, onPlayNotebook, onEditNotebook,
           <Button size="sm" variant="outline" onClick={() => setShowNewCol(false)}>Cancel</Button>
         </div>
       ) : (
-        <Button variant="link" size="sm" onClick={() => setShowNewCol(true)}>+ New Collection</Button>
+        <Button variant="link" size="sm" onClick={handleNewCollection}>+ New Collection</Button>
       )}
 
       <div className="space-y-2">
@@ -61,6 +82,7 @@ export default function LibraryPage({ notebooks, onPlayNotebook, onEditNotebook,
               onEdit={onEditNotebook}
               onDelete={handleDelete}
               onShare={(_id) => {}}
+              onClick={onReadNotebook}
             />
           ))
         )}
