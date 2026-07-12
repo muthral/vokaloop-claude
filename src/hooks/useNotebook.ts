@@ -1,69 +1,106 @@
 // src/hooks/useNotebook.ts
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import * as notebookService from '../services/notebook';
-import { useLocalNotebook } from './useLocalNotebook';
+import { localNotebookHelper } from './useLocalNotebook';
 import type { Notebook, NotebookMode } from '../types';
 
+// Module-level state biar semua komponen share data yang sama
+let globalNotebooks: Notebook[] = [];
+let listeners: Array<() => void> = [];
+
+function notifyListeners() {
+  listeners.forEach((fn) => fn());
+}
+
 export function useNotebook(userId: string | undefined) {
-  const [notebooks, setNotebooks] = useState<Notebook[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const localNotebook = useLocalNotebook();
+  const [, setTick] = useState(0);
+
+  // Subscribe ke perubahan global
+  useEffect(() => {
+    const listener = () => setTick((t) => t + 1);
+    listeners.push(listener);
+    return () => {
+      listeners = listeners.filter((l) => l !== listener);
+    };
+  }, []);
+
+  const notebooks = globalNotebooks;
 
   const loadNotebooks = useCallback(async () => {
-    if (userId) {
-      setLoading(true);
-      setError(null);
+    if (userId && userId !== '') {
       try {
-        const data = await notebookService.fetchNotebooks(userId);
-        setNotebooks(data);
-      } catch (err: any) {
-        setError(err.message);
-      } finally {
-        setLoading(false);
+        globalNotebooks = await notebookService.fetchNotebooks(userId);
+      } catch {
+        globalNotebooks = localNotebookHelper.getAll();
       }
     } else {
-      localNotebook.loadNotebooks();
-      setNotebooks(localNotebook.notebooks);
+      globalNotebooks = localNotebookHelper.getAll();
     }
-  }, [userId, localNotebook]);
+    notifyListeners();
+  }, [userId]);
 
-  const createNotebook = useCallback(async (title: string, mode: NotebookMode = 'vocabulary') => {
-    if (userId) {
-      const nb = await notebookService.createNotebook(userId, title, mode);
-      setNotebooks((prev) => [nb, ...prev]);
-      return nb;
-    } else {
-      const nb = localNotebook.createNotebook(title, mode);
-      setNotebooks(localNotebook.notebooks);
-      return nb;
-    }
-  }, [userId, localNotebook]);
-
-  const updateNotebook = useCallback(
-    async (id: string, updates: Partial<Pick<Notebook, 'title' | 'content' | 'mode'>>) => {
-      if (userId) {
-        const updated = await notebookService.updateNotebook(id, updates);
-        setNotebooks((prev) => prev.map((nb) => (nb.id === id ? { ...nb, ...updated } : nb)));
-        return updated;
+  const createNotebook = useCallback(
+    async (title: string, mode: NotebookMode = 'focus') => {
+      let nb: Notebook;
+      if (userId && userId !== '') {
+        try {
+          nb = await notebookService.createNotebook(userId, title, mode);
+        } catch {
+          nb = localNotebookHelper.create(title, mode);
+        }
       } else {
-        const updated = localNotebook.updateNotebook(id, updates);
-        setNotebooks(localNotebook.notebooks);
-        return updated;
+        nb = localNotebookHelper.create(title, mode);
       }
+      globalNotebooks = [nb, ...globalNotebooks];
+      notifyListeners();
+      return nb;
     },
-    [userId, localNotebook]
+    [userId]
   );
 
-  const removeNotebook = useCallback(async (id: string) => {
-    if (userId) {
-      await notebookService.deleteNotebook(id);
-      setNotebooks((prev) => prev.filter((nb) => nb.id !== id));
-    } else {
-      localNotebook.removeNotebook(id);
-      setNotebooks(localNotebook.notebooks);
-    }
-  }, [userId, localNotebook]);
+  const updateNotebook = useCallback(
+    async (id: string, updates: Partial<Notebook>) => {
+      let updated: Notebook;
+      if (userId && userId !== '' && !id.startsWith('local-')) {
+        try {
+          updated = await notebookService.updateNotebook(id, updates);
+        } catch {
+          updated = localNotebookHelper.update(id, updates);
+        }
+      } else {
+        updated = localNotebookHelper.update(id, updates);
+      }
+      globalNotebooks = globalNotebooks.map((nb) => (nb.id === id ? { ...nb, ...updated } : nb));
+      notifyListeners();
+      return updated;
+    },
+    [userId]
+  );
 
-  return { notebooks, loading, error, loadNotebooks, createNotebook, updateNotebook, removeNotebook };
+  const removeNotebook = useCallback(
+    async (id: string) => {
+      if (userId && userId !== '' && !id.startsWith('local-')) {
+        try {
+          await notebookService.deleteNotebook(id);
+        } catch {
+          localNotebookHelper.remove(id);
+        }
+      } else {
+        localNotebookHelper.remove(id);
+      }
+      globalNotebooks = globalNotebooks.filter((nb) => nb.id !== id);
+      notifyListeners();
+    },
+    [userId]
+  );
+
+  return {
+    notebooks,
+    loading: false,
+    error: null,
+    loadNotebooks,
+    createNotebook,
+    updateNotebook,
+    removeNotebook,
+  };
 }

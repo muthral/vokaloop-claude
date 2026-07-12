@@ -1,6 +1,6 @@
 // src/components/editor/AudioBlockView.tsx
 import { NodeViewWrapper } from '@tiptap/react';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 const FLAGS: Record<string, string> = {
   'en-US': '🇺🇸',
@@ -21,6 +21,7 @@ export default function AudioBlockView(props: any) {
   const { node, updateAttributes } = props;
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(node.attrs.word || '');
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const type = node.attrs.audioType || 'vocabulary';
   const lang = node.attrs.lang || '';
@@ -29,6 +30,11 @@ export default function AudioBlockView(props: any) {
     translation: 'bg-blue-100/70 border-blue-300 text-blue-800 dark:bg-[#1e2a3a] dark:border-[#3a4a5a] dark:text-blue-200',
     custom: 'bg-purple-100/70 border-purple-300 text-purple-800 dark:bg-[#2a1e3a] dark:border-[#5a3a6a] dark:text-purple-200',
   };
+
+  // Sinkronkan state text dengan node.attrs.word
+  useEffect(() => {
+    setText(node.attrs.word || '');
+  }, [node.attrs.word]);
 
   const handlePlay = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
@@ -43,10 +49,7 @@ export default function AudioBlockView(props: any) {
   const startEdit = useCallback(() => {
     setEditing(true);
     setText(node.attrs.word || '');
-    setTimeout(() => {
-      const input = document.querySelector<HTMLInputElement>('.audio-block-input');
-      input?.focus();
-    }, 10);
+    setTimeout(() => inputRef.current?.focus(), 10);
   }, [node.attrs.word]);
 
   const saveEdit = useCallback(() => {
@@ -64,12 +67,13 @@ export default function AudioBlockView(props: any) {
     >
       {editing ? (
         <input
+          ref={inputRef}
           type="text"
           value={text}
           onChange={(e) => setText(e.target.value)}
           onBlur={saveEdit}
           onKeyDown={(e) => { if (e.key === 'Enter') saveEdit(); }}
-          className="audio-block-input bg-transparent border-none outline-none text-sm p-0 m-0 text-inherit"
+          className="bg-transparent border-none outline-none text-sm p-0 m-0 text-inherit"
           style={{ minWidth: '40px', maxWidth: '150px', height: '22px', lineHeight: '22px' }}
           aria-label="Audio block word"
         />

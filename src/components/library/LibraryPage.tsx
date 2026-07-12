@@ -1,30 +1,41 @@
 // src/components/library/LibraryPage.tsx
-import { useEffect, useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { useNotebook } from '@/hooks/useNotebook';
 import { useCollection } from '@/hooks/useCollection';
+import { notebookRepository } from '@/services/notebookRepository';
 import NotebookCard from './NotebookCard';
 import CollectionList from './CollectionList';
+import type { Notebook } from '@/types';
 
 interface LibraryPageProps {
-  userId: string;
+  notebooks: Notebook[];
   onPlayNotebook: (id: string) => void;
   onEditNotebook: (id: string) => void;
   onClose: () => void;
+  onNewNotebook?: () => void;
+  onNotebookDeleted?: (id: string) => void;
 }
 
-export default function LibraryPage({ userId, onPlayNotebook, onEditNotebook, onClose }: LibraryPageProps) {
-  const { notebooks, loading, loadNotebooks, createNotebook, removeNotebook } = useNotebook(userId);
-  const { collections, loadCollections, createCollection, renameCollection, removeCollection } = useCollection(userId);
-  const [newTitle, setNewTitle] = useState('');
+export default function LibraryPage({ notebooks, onPlayNotebook, onEditNotebook, onClose, onNewNotebook, onNotebookDeleted }: LibraryPageProps) {
+  const { collections, loadCollections, createCollection, renameCollection, removeCollection } = useCollection('');
   const [newColName, setNewColName] = useState('');
   const [showNewCol, setShowNewCol] = useState(false);
 
-  useEffect(() => { loadNotebooks(); loadCollections(); }, [loadNotebooks, loadCollections]);
+  useEffect(() => { loadCollections(); }, [loadCollections]);
+
+  const handleDelete = async (id: string) => {
+    await notebookRepository.remove(id);
+    onNotebookDeleted?.(id);
+  };
 
   return (
     <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h2 className="text-2xl font-bold">Library</h2>
+        <Button variant="outline" size="sm" onClick={onNewNotebook}>+ New Notebook</Button>
+      </div>
+
       <CollectionList collections={collections} onRename={renameCollection} onDelete={removeCollection} />
 
       {showNewCol ? (
@@ -37,21 +48,22 @@ export default function LibraryPage({ userId, onPlayNotebook, onEditNotebook, on
         <Button variant="link" size="sm" onClick={() => setShowNewCol(true)}>+ New Collection</Button>
       )}
 
-      <div className="space-y-3">
-        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">New Notebook</h3>
-        <div className="flex gap-2">
-          <Input value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="Notebook title" onKeyDown={(e) => e.key === 'Enter' && (createNotebook(newTitle.trim()), setNewTitle(''))} />
-          <Button onClick={() => { createNotebook(newTitle.trim()); setNewTitle(''); }}>+ Create</Button>
-        </div>
-      </div>
-
       <div className="space-y-2">
         <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">All Notebooks</h3>
-        {loading ? <p className="text-muted-foreground text-center py-8">Loading...</p> :
-         notebooks.length === 0 ? <p className="text-muted-foreground text-center py-8">No notebooks yet.</p> :
-         notebooks.map((nb) => (
-           <NotebookCard key={nb.id} notebook={nb} onPlay={onPlayNotebook} onEdit={onEditNotebook} onDelete={removeNotebook} onShare={(_id) => {}} />
-         ))}
+        {notebooks.length === 0 ? (
+          <p className="text-muted-foreground text-center py-8">No notebooks yet.</p>
+        ) : (
+          notebooks.map((nb) => (
+            <NotebookCard
+              key={nb.id}
+              notebook={nb}
+              onPlay={onPlayNotebook}
+              onEdit={onEditNotebook}
+              onDelete={handleDelete}
+              onShare={(_id) => {}}
+            />
+          ))
+        )}
       </div>
     </div>
   );

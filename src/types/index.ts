@@ -52,6 +52,7 @@ export interface Notebook {
   content: any;
   sourceLang: string;
   targetLang: string;
+  globalLang: string;
   is_published: boolean;
   share_id: string | null;
   created_at: string;

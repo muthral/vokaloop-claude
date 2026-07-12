@@ -18,17 +18,17 @@ interface ToolbarProps {
 
 const LANGUAGES = [
   { code: 'en-US', label: 'English' },
-  { code: 'de-DE', label: 'Deutsch' },
-  { code: 'zh-CN', label: '中文' },
-  { code: 'ja-JP', label: '日本語' },
-  { code: 'id-ID', label: 'Indonesia' },
-  { code: 'es-ES', label: 'Español' },
-  { code: 'fr-FR', label: 'Français' },
-  { code: 'it-IT', label: 'Italiano' },
-  { code: 'ru-RU', label: 'Русский' },
-  { code: 'ar-SA', label: 'العربية' },
-  { code: 'ko-KR', label: '한국어' },
-  { code: 'pt-BR', label: 'Português' },
+  { code: 'de-DE', label: 'German' },
+  { code: 'zh-CN', label: 'Mandarin' },
+  { code: 'ja-JP', label: 'Japanese' },
+  { code: 'id-ID', label: 'Indonesian' },
+  { code: 'es-ES', label: 'Spanish' },
+  { code: 'fr-FR', label: 'French' },
+  { code: 'it-IT', label: 'Italian' },
+  { code: 'ru-RU', label: 'Russian' },
+  { code: 'ar-SA', label: 'Arabic' },
+  { code: 'ko-KR', label: 'Korean' },
+  { code: 'pt-BR', label: 'Portuguese' },
 ];
 
 export default function Toolbar({
@@ -41,52 +41,81 @@ export default function Toolbar({
   globalLang = 'en-US',
   onGlobalLangChange,
 }: ToolbarProps) {
-  const [showLangPicker, setShowLangPicker] = useState(false);
+  const [customLang, setCustomLang] = useState('en-US');
 
-  const updateAllBlocksOfType = useCallback(
-    (type: string, lang: string) => {
-      if (!editor) return;
-      editor.state.doc.descendants((node, pos) => {
-        if (node.type.name === 'audioBlock' && node.attrs.audioType === type) {
-          editor.commands.updateAttributes('audioBlock', { lang });
+  const handleGlobalLangChange = useCallback(
+    (v: string) => {
+      if (!v || !editor) return;
+      onGlobalLangChange?.(v);
+      const { state, view } = editor;
+      const { tr } = state;
+      let changed = false;
+      state.doc.descendants((node, pos) => {
+        if (node.type.name === 'audioBlock') {
+          tr.setNodeAttribute(pos, 'lang', v);
+          changed = true;
         }
       });
+      if (changed) view.dispatch(tr);
     },
-    [editor]
+    [editor, onGlobalLangChange]
+  );
+
+  const handleSourceLangChange = useCallback(
+    (v: string) => {
+      if (!v || !editor) return;
+      onSourceLangChange?.(v);
+      const { state, view } = editor;
+      const { tr } = state;
+      let changed = false;
+      state.doc.descendants((node, pos) => {
+        if (node.type.name === 'audioBlock' && node.attrs.audioType === 'vocabulary') {
+          tr.setNodeAttribute(pos, 'lang', v);
+          changed = true;
+        }
+      });
+      if (changed) view.dispatch(tr);
+    },
+    [editor, onSourceLangChange]
+  );
+
+  const handleTargetLangChange = useCallback(
+    (v: string) => {
+      if (!v || !editor) return;
+      onTargetLangChange?.(v);
+      const { state, view } = editor;
+      const { tr } = state;
+      let changed = false;
+      state.doc.descendants((node, pos) => {
+        if (node.type.name === 'audioBlock' && node.attrs.audioType === 'translation') {
+          tr.setNodeAttribute(pos, 'lang', v);
+          changed = true;
+        }
+      });
+      if (changed) view.dispatch(tr);
+    },
+    [editor, onTargetLangChange]
   );
 
   if (!editor) return null;
 
-  const insertWithLang = (audioType: string) => {
-    if (mode === 'custom') {
-      setShowLangPicker(true);
-    } else if (mode === 'translate') {
-      editor.chain().focus().insertAudioBlock(audioType, audioType === 'translation' ? targetLang : sourceLang).run();
-    } else {
-      editor.chain().focus().insertAudioBlock(audioType, globalLang).run();
-    }
+  const insertPair = () => {
+    const pairId = `pair-${Date.now()}`;
+    editor
+      .chain()
+      .focus()
+      .insertContent([
+        { type: 'text', text: ' ' },
+        { type: 'audioBlock', attrs: { word: '', audioType: 'vocabulary', lang: sourceLang, pairId } },
+        { type: 'text', text: ' ' },
+        { type: 'audioBlock', attrs: { word: '', audioType: 'translation', lang: targetLang, pairId } },
+        { type: 'text', text: ' ' },
+      ])
+      .run();
   };
 
-  const handleCustomLangSelect = (lang: string) => {
-    editor.chain().focus().insertAudioBlock('custom', lang).run();
-    setShowLangPicker(false);
-  };
-
-  const handleGlobalLangChange = (v: string) => {
-    onGlobalLangChange?.(v);
-    if (mode === 'focus') {
-      updateAllBlocksOfType('vocabulary', v);
-    }
-  };
-
-  const handleSourceLangChange = (v: string) => {
-    onSourceLangChange?.(v);
-    updateAllBlocksOfType('vocabulary', v);
-  };
-
-  const handleTargetLangChange = (v: string) => {
-    onTargetLangChange?.(v);
-    updateAllBlocksOfType('translation', v);
+  const insertCustomBlock = () => {
+    editor.chain().focus().insertAudioBlock('custom', customLang).run();
   };
 
   return (
@@ -99,30 +128,25 @@ export default function Toolbar({
       </Button>
       <div className="w-px h-6 bg-border dark:bg-[#5a4a3a] mx-1" />
 
-      {/* Focus Mode */}
       {mode === 'focus' && (
         <>
-          <Button variant="outline" size="sm" onClick={() => insertWithLang('vocabulary')} className="text-xs dark:border-[#5a4a3a] dark:text-gray-300 dark:hover:bg-[#3a2f28]">
+          <Button variant="outline" size="sm" onClick={() => editor.chain().focus().insertAudioBlock('vocabulary', globalLang).run()} className="text-xs dark:border-[#5a4a3a] dark:text-gray-300 dark:hover:bg-[#3a2f28]">
             <Plus className="h-3 w-3 mr-1" /> Vocab
           </Button>
           <Select value={globalLang} onValueChange={(v) => handleGlobalLangChange(v || 'en-US')}>
-            <SelectTrigger className="w-28 h-8 text-xs ml-1"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-28 h-8 text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>{LANGUAGES.map((l) => <SelectItem key={l.code} value={l.code}>{l.label}</SelectItem>)}</SelectContent>
           </Select>
         </>
       )}
 
-      {/* Translate Mode */}
       {mode === 'translate' && (
         <>
-          <Button variant="outline" size="sm" onClick={() => insertWithLang('vocabulary')} className="text-xs border-blue-300 text-blue-700 dark:border-blue-700 dark:text-blue-300">
-            <Plus className="h-3 w-3 mr-1" /> Source
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => insertWithLang('translation')} className="text-xs border-green-300 text-green-700 dark:border-green-700 dark:text-green-300">
-            <Plus className="h-3 w-3 mr-1" /> Translation
+          <Button variant="outline" size="sm" onClick={insertPair} className="text-xs border-blue-300 text-blue-700 dark:border-blue-700 dark:text-blue-300">
+            <Plus className="h-3 w-3 mr-1" /> Pair
           </Button>
           <Select value={sourceLang} onValueChange={(v) => handleSourceLangChange(v || 'en-US')}>
-            <SelectTrigger className="w-28 h-8 text-xs ml-1"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-28 h-8 text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>{LANGUAGES.map((l) => <SelectItem key={l.code} value={l.code}>{l.label}</SelectItem>)}</SelectContent>
           </Select>
           <span className="text-xs text-muted-foreground">→</span>
@@ -133,26 +157,15 @@ export default function Toolbar({
         </>
       )}
 
-      {/* Custom Mode */}
       {mode === 'custom' && (
         <>
-          <Button variant="outline" size="sm" onClick={() => setShowLangPicker(!showLangPicker)} className="text-xs dark:border-[#5a4a3a] dark:text-gray-300 dark:hover:bg-[#3a2f28]">
+          <Select value={customLang} onValueChange={(v) => setCustomLang(v || 'en-US')}>
+            <SelectTrigger className="w-28 h-8 text-xs"><SelectValue /></SelectTrigger>
+            <SelectContent>{LANGUAGES.map((l) => <SelectItem key={l.code} value={l.code}>{l.label}</SelectItem>)}</SelectContent>
+          </Select>
+          <Button variant="outline" size="sm" onClick={insertCustomBlock} className="text-xs dark:border-[#5a4a3a] dark:text-gray-300 dark:hover:bg-[#3a2f28]">
             <Plus className="h-3 w-3 mr-1" /> Vocab
           </Button>
-          {showLangPicker && (
-            <div className="flex gap-1 ml-1">
-              {LANGUAGES.map((l) => (
-                <button
-                  key={l.code}
-                  onClick={() => handleCustomLangSelect(l.code)}
-                  className="text-xs px-2 py-1 rounded border hover:bg-muted"
-                  title={l.label}
-                >
-                  {l.label}
-                </button>
-              ))}
-            </div>
-          )}
         </>
       )}
     </div>

@@ -2,6 +2,11 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import type { PlaybackStatus, PlaybackSettings, UseSpeechPlayerReturn } from '@/types';
 
+interface AudioWord {
+  word: string;
+  lang?: string;
+}
+
 const DEFAULT_SETTINGS: PlaybackSettings = {
   rate: 1,
   pauseDuration: 1000,
@@ -30,9 +35,14 @@ function shuffleArray<T>(arr: T[]): T[] {
 }
 
 export function useSpeechPlayer(
-  words: string[],
+  wordsInput: string[] | AudioWord[],
   initialSettings: Partial<PlaybackSettings> = {}
 ): UseSpeechPlayerReturn {
+  // Normalisasi input: bisa string[] atau AudioWord[]
+  const words: AudioWord[] = wordsInput.map((w) =>
+    typeof w === 'string' ? { word: w } : w
+  );
+
   const [status, setStatus] = useState<PlaybackStatus>('idle');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [settings, setSettings] = useState<PlaybackSettings>(() => ({
@@ -40,7 +50,7 @@ export function useSpeechPlayer(
     ...initialSettings,
   }));
   const [sleepRemaining, setSleepRemaining] = useState(0);
-  const [shuffledWords, setShuffledWords] = useState<string[]>([]);
+  const [shuffledWords, setShuffledWords] = useState<AudioWord[]>([]);
 
   const wordsRef = useRef(words);
   const statusRef = useRef(status);
@@ -53,7 +63,8 @@ export function useSpeechPlayer(
   });
   const sleepTimerRef = useRef<number | null>(null);
 
-  wordsRef.current = settings.shuffle ? shuffledWords : words;
+  const effectiveWords = settings.shuffle ? shuffledWords : words;
+  wordsRef.current = effectiveWords;
   statusRef.current = status;
   settingsRef.current = settings;
   speechRef.current.currentIndex = currentIndex;
@@ -125,13 +136,14 @@ export function useSpeechPlayer(
   };
 
   const speakWord = (index: number) => {
-    const wordList = settingsRef.current.shuffle ? shuffledWords : words;
-    const word = wordList[index];
-    if (word === undefined) { stopPlayback(); return; }
+    const wordList = effectiveWords;
+    const item = wordList[index];
+    if (!item) { stopPlayback(); return; }
 
-    const utterance = new SpeechSynthesisUtterance(word);
+    const utterance = new SpeechSynthesisUtterance(item.word);
     utterance.rate = settingsRef.current.rate;
-    utterance.lang = settingsRef.current.lang;
+    // Gunakan lang dari block, fallback ke settings global
+    utterance.lang = item.lang || settingsRef.current.lang;
     const voice = voices.find((v) => v.voiceURI === settingsRef.current.voiceURI) ?? null;
     if (voice) utterance.voice = voice;
 
@@ -166,7 +178,7 @@ export function useSpeechPlayer(
   };
 
   const advanceToNext = () => {
-    const wordList = settingsRef.current.shuffle ? shuffledWords : words;
+    const wordList = effectiveWords;
     const nextIndex = speechRef.current.currentIndex + 1;
     const total = wordList.length;
 
@@ -232,7 +244,7 @@ export function useSpeechPlayer(
   const stop = useCallback(() => stopPlayback(), []);
 
   const next = useCallback(() => {
-    const wordList = settingsRef.current.shuffle ? shuffledWords : words;
+    const wordList = effectiveWords;
     if (wordList.length === 0) return;
     clearTimers();
     cancelSpeech();
@@ -245,10 +257,10 @@ export function useSpeechPlayer(
     setCurrentIndex(target);
     setStatus('playing');
     setTimeout(() => speakWord(target), 50);
-  }, [words, shuffledWords, settings.shuffle]);
+  }, [effectiveWords, settings.shuffle]);
 
   const previous = useCallback(() => {
-    const wordList = settingsRef.current.shuffle ? shuffledWords : words;
+    const wordList = effectiveWords;
     if (wordList.length === 0) return;
     clearTimers();
     cancelSpeech();
@@ -258,14 +270,14 @@ export function useSpeechPlayer(
     setCurrentIndex(target);
     setStatus('playing');
     setTimeout(() => speakWord(target), 50);
-  }, [words, shuffledWords, settings.shuffle]);
+  }, [effectiveWords, settings.shuffle]);
 
   const updateSettings = useCallback((newSettings: Partial<PlaybackSettings>) => {
     setSettings((prev) => ({ ...prev, ...newSettings }));
   }, []);
 
-  const wordList = settings.shuffle ? shuffledWords : words;
-  const currentWord = wordList.length > 0 && status !== 'idle' ? wordList[currentIndex] ?? null : null;
+  const wordList = effectiveWords;
+  const currentWord = wordList.length > 0 && status !== 'idle' ? wordList[currentIndex]?.word ?? null : null;
 
   return {
     play, pause, resume, stop, next, previous,

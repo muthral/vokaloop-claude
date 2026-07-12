@@ -1,164 +1,148 @@
 // src/components/editor/NotebookPage.tsx
 import { useState, useEffect, useCallback } from 'react';
-import { ArrowLeft, Play } from 'lucide-react';
+import { ArrowLeft, Play, Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useNotebook } from '@/hooks/useNotebook';
-import { parseAudioBlocks } from '@/utils/parseAudioBlocks';
+import { parseAudioBlocks, type AudioWord } from '@/utils/parseAudioBlocks';
 import NotebookEditor from './NotebookEditor';
 import type { Notebook, NotebookMode } from '@/types';
 
 interface NotebookPageProps {
   notebookId: string | null;
+  notebookData: Notebook | null;
   userId: string;
   onBack: () => void;
   onSavePrompt: () => void;
+  mode: NotebookMode;
+  initialTitle?: string;
   isPremium?: boolean;
   onUpgrade?: () => void;
-  onPlay: (words: string[]) => void;
-  onNotebookCreated?: (id: string) => void;
+  onPlay: (words: AudioWord[]) => void;
+  onNotebookSaved: (id: string, updates: Partial<Notebook>) => void;
 }
 
-const LANGUAGES = [
-  { code: 'en-US', label: 'English' },
-  { code: 'de-DE', label: 'Deutsch' },
-  { code: 'zh-CN', label: '中文' },
-  { code: 'ja-JP', label: '日本語' },
-  { code: 'id-ID', label: 'Indonesia' },
-  { code: 'es-ES', label: 'Español' },
-  { code: 'fr-FR', label: 'Français' },
-  { code: 'it-IT', label: 'Italiano' },
-  { code: 'ru-RU', label: 'Русский' },
-  { code: 'ar-SA', label: 'العربية' },
-  { code: 'ko-KR', label: '한국어' },
-  { code: 'pt-BR', label: 'Português' },
-];
-
-function getDefaultContent(mode: NotebookMode) {
-  const block = (word = '', audioType = 'vocabulary') =>
-    ({ type: 'audioBlock', attrs: { word, audioType } });
-
-  if (mode === 'translate') {
-    const pairs: any[] = [];
-    for (let i = 0; i < 5; i++) {
-      pairs.push({ type: 'audioBlock', attrs: { word: '', audioType: 'vocabulary' } });
-      pairs.push({ type: 'text', text: ' — ' });
-      pairs.push({ type: 'audioBlock', attrs: { word: '', audioType: 'translation' } });
-      if (i < 4) pairs.push({ type: 'text', text: '   ' });
-    }
-    return { type: 'doc', content: [{ type: 'paragraph', content: pairs }] };
+function getDefaultContent(mode: NotebookMode, sourceLang: string, targetLang: string) {
+  if (mode === 'custom') {
+    return { type: 'doc', content: [{ type: 'paragraph', content: [] }] };
   }
 
-  const blocks = Array.from({ length: 5 }, () => block());
-  const content: any[] = [];
-  content.push({ type: 'text', text: '  ' });
-  blocks.forEach((b, i) => {
-    content.push(b);
-    if (i < blocks.length - 1) content.push({ type: 'text', text: '   ' });
-  });
-  content.push({ type: 'text', text: '  ' });
+  const block = (word = '', audioType = 'vocabulary', lang = '', pid?: string) =>
+    ({ type: 'audioBlock', attrs: { word, audioType, lang, pairId: pid || '' } });
 
-  return { type: 'doc', content: [{ type: 'paragraph', content }] };
+  const makeParagraph = (b: any) => ({
+    type: 'paragraph',
+    content: [{ type: 'text', text: '  ' }, b, { type: 'text', text: '  ' }],
+  });
+
+  if (mode === 'translate') {
+    const paragraphs: any[] = [];
+    for (let i = 0; i < 5; i++) {
+      const pid = `pair-${Date.now()}-${i}`;
+      paragraphs.push({
+        type: 'paragraph',
+        content: [
+          { type: 'text', text: ' ' },
+          { type: 'audioBlock', attrs: { word: '', audioType: 'vocabulary', lang: sourceLang, pairId: pid } },
+          { type: 'text', text: ' ' },
+          { type: 'audioBlock', attrs: { word: '', audioType: 'translation', lang: targetLang, pairId: pid } },
+          { type: 'text', text: ' ' },
+        ],
+      });
+    }
+    return { type: 'doc', content: paragraphs };
+  }
+
+  const paragraphs = Array.from({ length: 5 }, () =>
+    makeParagraph(block('', 'vocabulary', sourceLang))
+  );
+
+  return { type: 'doc', content: paragraphs };
 }
 
 export default function NotebookPage({
   notebookId,
+  notebookData,
   userId,
   onBack,
   onSavePrompt,
+  mode,
+  initialTitle = 'Untitled Notebook',
   isPremium = false,
   onUpgrade,
   onPlay,
-  onNotebookCreated,
+  onNotebookSaved,
 }: NotebookPageProps) {
-  const { loadNotebooks, updateNotebook, createNotebook, notebooks } = useNotebook(userId || undefined);
-  const [notebook, setNotebook] = useState<Notebook | null>(null);
-  const [title, setTitle] = useState('Untitled Notebook');
-  const [mode, setMode] = useState<NotebookMode>('focus');
-  const [content, setContent] = useState<any>(getDefaultContent('focus'));
+  const [title, setTitle] = useState(initialTitle);
   const [sourceLang, setSourceLang] = useState('en-US');
   const [targetLang, setTargetLang] = useState('id-ID');
   const [globalLang, setGlobalLang] = useState('en-US');
+  const [content, setContent] = useState<any>(getDefaultContent(mode, sourceLang, targetLang));
   const [saving, setSaving] = useState(false);
-  const [loaded, setLoaded] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'unsaved'>('saved');
+  const [hasSavedOnce, setHasSavedOnce] = useState(false);
+  const [editorKey, setEditorKey] = useState(0);
 
-  // Panggil loadNotebooks sekali saat mount
+  // Load data dari notebook yang sudah ada
   useEffect(() => {
-    loadNotebooks();
-  }, []); // hanya sekali
-
-  // Inisialisasi data notebook
-  useEffect(() => {
-    if (!notebookId) {
-      // Membuat notebook baru
-      setTitle('Untitled Notebook');
-      setMode('focus');
-      setContent(getDefaultContent('focus'));
-      setNotebook(null);
-      setLoaded(true);
-      return;
+    if (notebookData) {
+      setTitle(notebookData.title);
+      setSourceLang(notebookData.sourceLang || 'en-US');
+      setTargetLang(notebookData.targetLang || 'id-ID');
+      setGlobalLang(notebookData.globalLang || 'en-US');
+      const validContent = notebookData.content && notebookData.content.type === 'doc'
+        ? notebookData.content
+        : getDefaultContent(notebookData.mode, notebookData.sourceLang || 'en-US', notebookData.targetLang || 'id-ID');
+      setContent(validContent);
+      setHasSavedOnce(true);
+      setEditorKey(k => k + 1);
     }
-
-    const found = notebooks.find((nb) => nb.id === notebookId);
-    if (found) {
-      setNotebook(found);
-      setTitle(found.title);
-      setMode(found.mode);
-      setSourceLang(found.sourceLang || 'en-US');
-      setTargetLang(found.targetLang || 'id-ID');
-      setContent(found.content || getDefaultContent(found.mode));
-      setLoaded(true);
-    } else if (notebooks.length > 0) {
-      // Hanya panggil onBack jika benar-benar tidak ada dan daftar sudah dimuat
-      onBack();
-    }
-  }, [notebookId, notebooks, onBack]);
-
-  const handleModeChange = (newMode: NotebookMode) => {
-    if (newMode === 'custom' && !isPremium) {
-      onUpgrade?.();
-      return;
-    }
-    setMode(newMode);
-    setContent(getDefaultContent(newMode));
-  };
+  }, [notebookData?.id]);
 
   const save = useCallback(async () => {
-    if (saving || !loaded) return;
+    if (saving || !notebookId) return;
     setSaving(true);
+    setSaveStatus('saving');
     try {
-      const updates = { title, content, mode, sourceLang, targetLang } as any;
-      if (notebook) {
-        await updateNotebook(notebook.id, updates);
-      } else {
-        const nb = await createNotebook(title, mode);
-        setNotebook(nb);
-        onNotebookCreated?.(nb.id); // ⬅️ beri tahu parent
-        await updateNotebook(nb.id, updates);
-      }
+      const updates = { title, content, mode, sourceLang, targetLang, globalLang };
+      onNotebookSaved(notebookId, updates);
+      setSaveStatus('saved');
+      setHasSavedOnce(true);
     } catch (err) {
       console.error('Save failed:', err);
+      setSaveStatus('unsaved');
     } finally {
       setSaving(false);
     }
-  }, [saving, loaded, notebook, title, content, mode, sourceLang, targetLang, updateNotebook, createNotebook, onNotebookCreated]);
+  }, [saving, notebookId, title, content, mode, sourceLang, targetLang, globalLang, onNotebookSaved]);
 
-  // Auto-save setiap 2 detik jika ada perubahan
   useEffect(() => {
-    if (!loaded) return;
-    const timer = setTimeout(save, 2000);
+    if (!notebookId) return;
+    const timer = setTimeout(save, 5000);
     return () => clearTimeout(timer);
-  }, [title, content, mode, sourceLang, targetLang, save, loaded]);
+  }, [title, content, sourceLang, targetLang, globalLang, save, notebookId]);
 
-  const words = parseAudioBlocks(content);
+  useEffect(() => {
+    if (notebookId) setSaveStatus('unsaved');
+  }, [title, content]);
+
+  const words = parseAudioBlocks(content || getDefaultContent(mode, sourceLang, targetLang));
   const modeLabel = mode === 'focus' ? 'Focus' : mode === 'translate' ? 'Translate' : 'Custom';
-
-  if (!loaded) {
-    return <div className="text-center py-8 text-muted-foreground">Loading...</div>;
-  }
+  const statusText = saveStatus === 'saving' ? 'Saving...' : saveStatus === 'saved' ? 'Saved' : 'Unsaved';
 
   return (
     <div className="space-y-4">
+      {!userId && (
+        <div
+          className="bg-gradient-to-r from-rose-50 to-pink-50 dark:from-rose-950 dark:to-pink-950 border border-rose-200 dark:border-rose-800 rounded-lg p-4 flex items-center justify-between cursor-pointer"
+          onClick={onSavePrompt}
+        >
+          <div>
+            <p className="text-sm font-semibold text-rose-800 dark:text-rose-200">🔒 Sign in to keep your notebooks safe</p>
+            <p className="text-xs text-rose-600 dark:text-rose-400">Save to cloud & unlock premium features</p>
+          </div>
+          <Button size="sm" className="bg-rose-500 hover:bg-rose-600">Sign In</Button>
+        </div>
+      )}
+
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="icon" onClick={onBack}><ArrowLeft className="h-5 w-5" /></Button>
@@ -170,42 +154,23 @@ export default function NotebookPage({
             placeholder="Notebook title"
             spellCheck={false}
           />
+          <span className="text-xs bg-muted px-2 py-0.5 rounded-full text-muted-foreground">{modeLabel}</span>
         </div>
         <div className="flex items-center gap-2">
-          <Select value={mode} onValueChange={(v) => handleModeChange(v as NotebookMode)}>
-            <SelectTrigger className="w-36"><SelectValue>{modeLabel}</SelectValue></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="focus">Focus</SelectItem>
-              <SelectItem value="translate">Translate</SelectItem>
-              <SelectItem value="custom" disabled={!isPremium}>Custom {!isPremium && '⭐'}</SelectItem>
-            </SelectContent>
-          </Select>
-
-          {mode === 'translate' && (
-            <div className="flex items-center gap-1">
-              <Select value={sourceLang} onValueChange={(v) => setSourceLang(v || 'en-US')}>
-                <SelectTrigger className="w-28 h-8 text-xs"><SelectValue /></SelectTrigger>
-                <SelectContent>{LANGUAGES.map((l) => <SelectItem key={l.code} value={l.code}>{l.label}</SelectItem>)}</SelectContent>
-              </Select>
-              <span className="text-xs text-muted-foreground">→</span>
-              <Select value={targetLang} onValueChange={(v) => setTargetLang(v || 'id-ID')}>
-                <SelectTrigger className="w-28 h-8 text-xs"><SelectValue /></SelectTrigger>
-                <SelectContent>{LANGUAGES.map((l) => <SelectItem key={l.code} value={l.code}>{l.label}</SelectItem>)}</SelectContent>
-              </Select>
-            </div>
-          )}
-
-          {notebook && (
+          <Button size="sm" variant="outline" onClick={save} disabled={saving || !notebookId}>
+            <Save className="h-4 w-4 mr-1" /> Save
+          </Button>
+          {hasSavedOnce && (
             <Button size="sm" onClick={() => onPlay(words)}>
               <Play className="h-4 w-4 mr-1" /> Play
             </Button>
           )}
-          {!userId && <Button size="sm" variant="secondary" onClick={onSavePrompt}>Sign in to save</Button>}
-          <span className="text-xs text-muted-foreground">{saving ? 'Saving...' : userId ? 'Saved' : 'Saved locally'}</span>
+          <span className="text-xs text-muted-foreground">{statusText}</span>
         </div>
       </div>
 
       <NotebookEditor
+        key={editorKey}
         content={content}
         onChange={setContent}
         mode={mode}

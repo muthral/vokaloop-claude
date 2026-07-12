@@ -14,16 +14,31 @@ import LibraryPage from '@/components/library/LibraryPage';
 import NotebookPage from '@/components/editor/NotebookPage';
 import SharedNotebookPage from '@/pages/SharedNotebookPage';
 import DarkModeToggle from '@/components/DarkModeToggle';
+import CreateNotebookModal from '@/components/CreateNotebookModal';
+import { notebookRepository } from '@/services/notebookRepository';
+import { parseAudioBlocks, type AudioWord } from '@/utils/parseAudioBlocks';
+import type { Notebook, NotebookMode } from '@/types';
 
 type Page = 'player' | 'library' | 'editor' | 'shared';
 
 export default function App() {
   const { user, loading, signOut } = useAuth();
   const [vocabText, setVocabText] = useState('');
+  const [vocabWords, setVocabWords] = useState<AudioWord[]>([]);
   const [showAuth, setShowAuth] = useState(false);
   const [page, setPage] = useState<Page>('player');
   const [activeNotebookId, setActiveNotebookId] = useState<string | null>(null);
   const [sharedNotebookId, setSharedNotebookId] = useState<string | null>(null);
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [notebookMode, setNotebookMode] = useState<NotebookMode>('focus');
+  const [isFromNotebook, setIsFromNotebook] = useState(false);
+  const [showLoginPrompt, setShowLoginPrompt] = useState(false);
+  const [pendingTitle, setPendingTitle] = useState('Untitled Notebook');
+  const [notebooks, setNotebooks] = useState<Notebook[]>([]);
+
+  useEffect(() => {
+    notebookRepository.getAll(user?.id).then(setNotebooks).catch(() => setNotebooks([]));
+  }, [user?.id]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -31,17 +46,79 @@ export default function App() {
     if (shareId) { setSharedNotebookId(shareId); setPage('shared'); }
   }, []);
 
-  const words = useMemo(() => parseVocabulary(vocabText), [vocabText]);
+  const words = useMemo(() => {
+    if (isFromNotebook && vocabWords.length > 0) return vocabWords;
+    return parseVocabulary(vocabText).map(w => ({ word: w }));
+  }, [vocabText, vocabWords, isFromNotebook]);
+
   const { play, pause, resume, stop, next, previous, currentIndex, currentWord, status, settings, updateSettings } = useSpeechPlayer(words);
   useWakeLock(status);
 
-  // Keyboard shortcuts dinonaktifkan sementara untuk debug title
-  // const handleKeyDown = useCallback((e: KeyboardEvent) => { ... });
-  // useEffect(() => { window.addEventListener('keydown', handleKeyDown); ... });
+  const handleBackToLibrary = useCallback(() => setPage('library'), []);
+
+  const handleKeyDown = useCallback((e: KeyboardEvent) => {
+    const target = e.target as HTMLElement;
+    if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable) return;
+    if (e.key === ' ') { e.preventDefault(); if (status === 'idle') play(); else if (status === 'playing') pause(); else if (status === 'paused') resume(); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); previous(); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); next(); }
+    else if (e.key === 'Escape') { e.preventDefault(); stop(); }
+  }, [status, play, pause, resume, previous, next, stop]);
+
+  useEffect(() => { window.addEventListener('keydown', handleKeyDown); return () => window.removeEventListener('keydown', handleKeyDown); }, [handleKeyDown]);
+
+  const handleNewNotebookClick = () => {
+    if (!user) {
+      const count = notebooks.filter(n => n.user_id === 'guest').length;
+      if (count >= 1) {
+        setShowLoginPrompt(true);
+        return;
+      }
+    }
+    setShowCreateModal(true);
+  };
+
+  const handleCreateNotebook = async (title: string, mode: NotebookMode) => {
+    const nb = await notebookRepository.create(user?.id, title, mode);
+    setNotebooks(prev => [nb, ...prev]);
+    setPendingTitle(title);
+    setNotebookMode(mode);
+    setActiveNotebookId(nb.id);
+    setPage('editor');
+  };
+
+  const handlePlayFromLibrary = async (id: string) => {
+    const nb = notebooks.find(n => n.id === id);
+    if (nb) {
+      const blocks = parseAudioBlocks(nb.content);
+      setVocabWords(blocks);
+      setVocabText(blocks.map(b => b.word).join('\n'));
+      setActiveNotebookId(id);
+      setIsFromNotebook(true);
+      setPage('player');
+    }
+  };
+
+  const handleClearNotebook = () => {
+    setVocabText('');
+    setVocabWords([]);
+    setIsFromNotebook(false);
+    setActiveNotebookId(null);
+  };
+
+  const handleNotebookSaved = async (id: string, updates: Partial<Notebook>) => {
+    const updated = await notebookRepository.update(id, updates, user?.id);
+    setNotebooks(prev => prev.map(n => n.id === id ? { ...n, ...updated } : n));
+  };
+
+  const handleNotebookDeleted = (id: string) => {
+    setNotebooks(prev => prev.filter(n => n.id !== id));
+  };
 
   if (loading) return <main className="min-h-screen flex items-center justify-center"><p className="text-muted-foreground">Loading...</p></main>;
 
   const navLabel = page === 'library' ? 'Player' : 'Library';
+  const activeNotebook = notebooks.find(n => n.id === activeNotebookId) || null;
 
   return (
     <main className="min-h-screen bg-background">
@@ -70,28 +147,38 @@ export default function App() {
           <SharedNotebookPage shareId={sharedNotebookId} onSave={(id) => { if (!user) setShowAuth(true); else { setActiveNotebookId(id); setPage('library'); } }} onClose={() => setPage('player')} />
         ) : page === 'library' ? (
           <LibraryPage
-            userId={user?.id ?? ''}
-            onPlayNotebook={(id) => { setActiveNotebookId(id); setPage('player'); setVocabText(''); }}
+            notebooks={notebooks}
+            onPlayNotebook={handlePlayFromLibrary}
             onEditNotebook={(id) => { setActiveNotebookId(id); setPage('editor'); }}
             onClose={() => setPage('player')}
+            onNewNotebook={handleNewNotebookClick}
+            onNotebookDeleted={handleNotebookDeleted}
           />
         ) : page === 'editor' ? (
           <NotebookPage
             notebookId={activeNotebookId}
+            notebookData={activeNotebook}
             userId={user?.id ?? ''}
-            onBack={() => setPage('library')}
+            onBack={handleBackToLibrary}
             onSavePrompt={() => setShowAuth(true)}
+            mode={notebookMode}
+            initialTitle={pendingTitle}
             isPremium={true}
             onUpgrade={() => setShowAuth(true)}
-            onNotebookCreated={(id) => setActiveNotebookId(id)}
-            onPlay={(words: string[]) => { setVocabText(words.join('\n')); setPage('player'); }}
+            onPlay={(audioWords: AudioWord[]) => {
+              setVocabWords(audioWords);
+              setVocabText(audioWords.map(w => w.word).join('\n'));
+              setIsFromNotebook(true);
+              setPage('player');
+            }}
+            onNotebookSaved={handleNotebookSaved}
           />
         ) : (
           <>
             <div className="space-y-2">
               <Button
                 className="w-full bg-primary/10 border border-primary text-primary hover:bg-primary/20"
-                onClick={() => { setActiveNotebookId(null); setPage('editor'); }}
+                onClick={handleNewNotebookClick}
               >
                 + New Notebook
               </Button>
@@ -104,6 +191,13 @@ export default function App() {
               </Button>
             </div>
 
+            {isFromNotebook && (
+              <div className="flex items-center justify-between bg-muted/50 px-4 py-2 rounded-lg">
+                <span className="text-sm text-muted-foreground">📓 Playing from notebook</span>
+                <Button variant="ghost" size="sm" onClick={handleClearNotebook}>Clear</Button>
+              </div>
+            )}
+
             <CurrentWord word={currentWord} />
             <PlaybackControls status={status} onPlay={play} onPause={pause} onResume={resume} onStop={stop} onPrevious={previous} onNext={next} />
             <Progress currentIndex={currentIndex} totalWords={words.length} />
@@ -111,16 +205,35 @@ export default function App() {
             <textarea
               className="w-full min-h-[200px] p-4 rounded-lg border resize-y player-textarea"
               value={vocabText}
-              onChange={(e) => setVocabText(e.target.value)}
+              onChange={(e) => { setVocabText(e.target.value); setIsFromNotebook(false); }}
               placeholder="Enter one vocabulary item per line."
+              readOnly={isFromNotebook}
             />
 
-            <SettingsPanel settings={settings} updateSettings={updateSettings} isPremium={true} />
+            <SettingsPanel
+              settings={settings}
+              updateSettings={updateSettings}
+              isPremium={true}
+              disabled={isFromNotebook}
+            />
           </>
         )}
       </div>
 
-      <AuthModal isOpen={showAuth} onClose={() => setShowAuth(false)} />
+      <AuthModal
+        isOpen={showLoginPrompt}
+        onClose={() => setShowLoginPrompt(false)}
+        message="Create an account to unlock unlimited notebooks. Your first notebook is safe — sign in to save it to the cloud and create more."
+      />
+
+      <CreateNotebookModal
+        isOpen={showCreateModal}
+        onClose={() => setShowCreateModal(false)}
+        onCreate={handleCreateNotebook}
+        isPremium={true}
+      />
+
+      <AuthModal isOpen={showAuth && !showLoginPrompt} onClose={() => setShowAuth(false)} />
     </main>
   );
 }

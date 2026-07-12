@@ -12,6 +12,7 @@ interface SettingsPanelProps {
   isPremium?: boolean;
   onUpgrade?: () => void;
   sleepRemaining?: number;
+  disabled?: boolean;
 }
 
 const LANGUAGES: { code: string; label: string }[] = [
@@ -29,12 +30,12 @@ const LANGUAGES: { code: string; label: string }[] = [
   { code: 'pt-BR', label: 'Português' },
 ];
 
-export default function SettingsPanel({ settings, updateSettings, isPremium = false, onUpgrade, sleepRemaining = 0 }: SettingsPanelProps) {
+export default function SettingsPanel({ settings, updateSettings, isPremium = false, onUpgrade, sleepRemaining = 0, disabled = false }: SettingsPanelProps) {
   return (
     <div className="space-y-4 p-4 border rounded-lg">
       <div className="space-y-2">
-        <Label htmlFor="lang">Language</Label>
-        <Select value={settings.lang ?? 'en-US'} onValueChange={(value) => updateSettings({ lang: value || 'en-US' })}>
+        <Label htmlFor="lang">Language {disabled && <span className="text-xs text-muted-foreground">(set by notebook)</span>}</Label>
+        <Select value={settings.lang ?? 'en-US'} onValueChange={(value) => updateSettings({ lang: value || 'en-US' })} disabled={disabled}>
           <SelectTrigger id="lang"><SelectValue /></SelectTrigger>
           <SelectContent>{LANGUAGES.map((l) => <SelectItem key={l.code} value={l.code}>{l.label}</SelectItem>)}</SelectContent>
         </Select>
