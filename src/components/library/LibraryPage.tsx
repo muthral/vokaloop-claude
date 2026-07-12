@@ -10,6 +10,7 @@ import type { Notebook } from '@/types';
 
 interface LibraryPageProps {
   notebooks: Notebook[];
+  userId: string;
   onPlayNotebook: (id: string) => void;
   onEditNotebook: (id: string) => void;
   onReadNotebook: (id: string) => void;
@@ -22,6 +23,7 @@ interface LibraryPageProps {
 
 export default function LibraryPage({
   notebooks,
+  userId,
   onPlayNotebook,
   onEditNotebook,
   onReadNotebook,
@@ -31,7 +33,7 @@ export default function LibraryPage({
   onLoginPrompt,
   isLoggedIn,
 }: LibraryPageProps) {
-  const { collections, loadCollections, createCollection, renameCollection, removeCollection } = useCollection('');
+  const { collections, loadCollections, createCollection, renameCollection, removeCollection } = useCollection(userId);
   const [newColName, setNewColName] = useState('');
   const [showNewCol, setShowNewCol] = useState(false);
 

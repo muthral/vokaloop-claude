@@ -15,8 +15,10 @@ import NotebookPage from '@/components/editor/NotebookPage';
 import SharedNotebookPage from '@/pages/SharedNotebookPage';
 import DarkModeToggle from '@/components/DarkModeToggle';
 import CreateNotebookModal from '@/components/CreateNotebookModal';
+import ProfileModal from '@/components/ProfileModal';
 import { notebookRepository } from '@/services/notebookRepository';
 import { parseAudioBlocks, type AudioWord } from '@/utils/parseAudioBlocks';
+import { User } from 'lucide-react';
 import type { Notebook, NotebookMode } from '@/types';
 
 type Page = 'player' | 'library' | 'editor' | 'shared';
@@ -36,6 +38,7 @@ export default function App() {
   const [pendingTitle, setPendingTitle] = useState('Untitled Notebook');
   const [notebooks, setNotebooks] = useState<Notebook[]>([]);
   const [readingMode, setReadingMode] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
 
   useEffect(() => {
     notebookRepository.getAll(user?.id).then(setNotebooks).catch(() => setNotebooks([]));
@@ -80,13 +83,17 @@ export default function App() {
   };
 
   const handleCreateNotebook = async (title: string, mode: NotebookMode) => {
-    const nb = await notebookRepository.create(user?.id, title, mode);
-    setNotebooks(prev => [nb, ...prev]);
-    setPendingTitle(title);
-    setNotebookMode(mode);
-    setActiveNotebookId(nb.id);
-    setReadingMode(false);
-    setPage('editor');
+    try {
+      const nb = await notebookRepository.create(user?.id, title, mode);
+      setNotebooks(prev => [nb, ...prev]);
+      setPendingTitle(title);
+      setNotebookMode(mode);
+      setActiveNotebookId(nb.id);
+      setReadingMode(false);
+      setPage('editor');
+    } catch (err) {
+      console.error('Create notebook failed:', err);
+    }
   };
 
   const handlePlayFromLibrary = async (id: string) => {
@@ -139,10 +146,9 @@ export default function App() {
               {navLabel}
             </Button>
             {user ? (
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-muted-foreground">{user.username || user.email}</span>
-                <Button variant="link" size="sm" className="text-destructive" onClick={signOut}>Logout</Button>
-              </div>
+              <Button variant="ghost" size="icon" onClick={() => setShowProfile(true)} title="Profile">
+                <User className="h-5 w-5" />
+              </Button>
             ) : (
               <Button variant="link" size="sm" onClick={() => setShowAuth(true)}>Sign In</Button>
             )}
@@ -156,6 +162,7 @@ export default function App() {
         ) : page === 'library' ? (
           <LibraryPage
             notebooks={notebooks}
+            userId={user?.id ?? ''}
             onPlayNotebook={handlePlayFromLibrary}
             onEditNotebook={(id) => { setActiveNotebookId(id); setReadingMode(false); setPage('editor'); }}
             onReadNotebook={handleReadNotebook}
@@ -246,6 +253,13 @@ export default function App() {
       />
 
       <AuthModal isOpen={showAuth && !showLoginPrompt} onClose={() => setShowAuth(false)} />
+
+      <ProfileModal
+        isOpen={showProfile}
+        onClose={() => setShowProfile(false)}
+        user={user}
+        onLogout={signOut}
+      />
     </main>
   );
 }
