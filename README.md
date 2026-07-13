@@ -73,5 +73,5 @@ export default defineConfig([
 ])
 
 ```
-"LingoLoop - Audio vocabulary looping app" 
-"LingoLoop v1" 
+"vokaloop - Audio vocabulary looping app" 
+"vokaloop v1" 

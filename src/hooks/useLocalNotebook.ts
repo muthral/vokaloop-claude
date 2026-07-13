@@ -1,7 +1,7 @@
 // src/hooks/useLocalNotebook.ts
 import type { Notebook, NotebookMode } from '@/types';
 
-const STORAGE_KEY = 'lingoloop-notebooks';
+const STORAGE_KEY = 'vokaloop-notebooks';
 
 function loadAll(): Notebook[] {
   try {

@@ -1,6 +1,6 @@
 {
-  "name": "LingoLoop",
-  "short_name": "LingoLoop",
+  "name": "vokaloop",
+  "short_name": "vokaloop",
   "description": "Audio vocabulary looping tool for passive learning",
   "start_url": "/",
   "display": "standalone",
