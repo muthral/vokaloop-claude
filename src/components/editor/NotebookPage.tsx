@@ -1,8 +1,9 @@
 // src/components/editor/NotebookPage.tsx
 import { useState, useEffect, useCallback } from 'react';
-import { ArrowLeft, Play, Save } from 'lucide-react';
+import { ArrowLeft, Play, Save, BookmarkPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { parseAudioBlocks, type AudioWord } from '@/utils/parseAudioBlocks';
+import { notebookRepository } from '@/services/notebookRepository';
 import NotebookEditor from './NotebookEditor';
 import type { Notebook, NotebookMode } from '@/types';
 
@@ -82,6 +83,7 @@ export default function NotebookPage({
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'unsaved'>('saved');
   const [hasSavedOnce, setHasSavedOnce] = useState(false);
   const [editorKey, setEditorKey] = useState(0);
+  const [addedToLibrary, setAddedToLibrary] = useState(false);
 
   useEffect(() => {
     if (notebookData) {
@@ -124,6 +126,23 @@ export default function NotebookPage({
   useEffect(() => {
     if (notebookId && !readOnly) setSaveStatus('unsaved');
   }, [title, content]);
+
+  const handleSaveToLibrary = async () => {
+    if (!notebookData || !userId) return;
+    try {
+      const nb = await notebookRepository.create(userId, notebookData.title, notebookData.mode);
+      await notebookRepository.update(nb.id, {
+        content: notebookData.content,
+        sourceLang: notebookData.sourceLang || 'en-US',
+        targetLang: notebookData.targetLang || 'id-ID',
+        globalLang: notebookData.globalLang || 'en-US',
+      });
+      setAddedToLibrary(true);
+      onNotebookSaved(nb.id, {});
+    } catch (err) {
+      console.error('Save to library failed:', err);
+    }
+  };
 
   const words = parseAudioBlocks(content || getDefaultContent(mode, sourceLang, targetLang));
   const modeLabel = mode === 'focus' ? 'Focus' : mode === 'translate' ? 'Translate' : 'Custom';
@@ -171,6 +190,19 @@ export default function NotebookPage({
             <Button size="sm" onClick={() => onPlay(words)}>
               <Play className="h-4 w-4 mr-1" /> Play
             </Button>
+          )}
+          {readOnly && !userId && (
+            <Button size="sm" onClick={onSavePrompt}>
+              <BookmarkPlus className="h-4 w-4 mr-1" /> Sign in to save
+            </Button>
+          )}
+          {readOnly && userId && !addedToLibrary && (
+            <Button size="sm" onClick={handleSaveToLibrary}>
+              <BookmarkPlus className="h-4 w-4 mr-1" /> Add to Library
+            </Button>
+          )}
+          {addedToLibrary && (
+            <span className="text-xs text-emerald-600 font-medium">✓ Added</span>
           )}
           {!readOnly && <span className="text-xs text-muted-foreground">{statusText}</span>}
         </div>
