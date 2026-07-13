@@ -22,7 +22,7 @@ import { parseAudioBlocks, type AudioWord } from '@/utils/parseAudioBlocks';
 import { User } from 'lucide-react';
 import type { Notebook, NotebookMode } from '@/types';
 
-type Page = 'player' | 'library' | 'editor' | 'shared';
+type Page = 'player' | 'library' | 'editor' | 'shared' | 'reader';
 
 export default function App() {
   const { user, loading, signOut } = useAuth();
@@ -48,7 +48,7 @@ export default function App() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const shareId = params.get('share');
-    if (shareId) { setSharedNotebookId(shareId); setPage('shared'); }
+    if (shareId) { setSharedNotebookId(shareId); setPage('reader'); }
   }, []);
 
   const words = useMemo(() => {
@@ -135,6 +135,7 @@ export default function App() {
 
   const navLabel = page === 'library' ? 'Player' : 'Library';
   const activeNotebook = notebooks.find(n => n.id === activeNotebookId) || null;
+  const sharedNotebook = notebooks.find(n => n.id === sharedNotebookId) || null;
 
   return (
     <main className="min-h-screen bg-background">
@@ -143,9 +144,11 @@ export default function App() {
           <h1 className="text-3xl font-bold text-foreground">VokaLoop</h1>
           <div className="flex items-center gap-3">
             <DarkModeToggle />
-            <Button variant="link" onClick={() => setPage(page === 'library' ? 'player' : 'library')}>
-              {navLabel}
-            </Button>
+            {page !== 'reader' && (
+              <Button variant="link" onClick={() => setPage(page === 'library' ? 'player' : 'library')}>
+                {navLabel}
+              </Button>
+            )}
             {user ? (
               <Button variant="ghost" size="icon" onClick={() => setShowProfile(true)} title="Profile">
                 <User className="h-5 w-5" />
@@ -160,6 +163,25 @@ export default function App() {
       <div className="max-w-xl mx-auto p-6 space-y-6">
         {window.location.pathname === '/reset-password' ? (
           <ResetPasswordPage />
+        ) : page === 'reader' && sharedNotebook ? (
+          <NotebookPage
+            notebookId={sharedNotebookId}
+            notebookData={sharedNotebook}
+            userId={user?.id ?? ''}
+            onBack={() => { setSharedNotebookId(null); setPage('player'); }}
+            onSavePrompt={() => setShowAuth(true)}
+            mode={sharedNotebook.mode}
+            isPremium={true}
+            onUpgrade={() => setShowAuth(true)}
+            onPlay={(audioWords: AudioWord[]) => {
+              setVocabWords(audioWords);
+              setVocabText(audioWords.map(w => w.word).join('\n'));
+              setIsFromNotebook(true);
+              setPage('player');
+            }}
+            onNotebookSaved={() => {}}
+            readOnly={true}
+          />
         ) : page === 'shared' && sharedNotebookId ? (
           <SharedNotebookPage shareId={sharedNotebookId} onSave={(id) => { if (!user) setShowAuth(true); else { setActiveNotebookId(id); setPage('library'); } }} onClose={() => setPage('player')} />
         ) : page === 'library' ? (
