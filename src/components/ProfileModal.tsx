@@ -6,7 +6,7 @@ import { LogOut, User } from 'lucide-react';
 interface ProfileModalProps {
   isOpen: boolean;
   onClose: () => void;
-  user: { email: string; username: string; full_name: string; is_premium: boolean } | null;
+  user: { email: string; full_name: string; is_premium: boolean } | null;
   onLogout: () => void;
 }
 
@@ -25,16 +25,12 @@ export default function ProfileModal({ isOpen, onClose, user, onLogout }: Profil
               <User className="h-6 w-6 text-primary" />
             </div>
             <div>
-              <p className="font-semibold">{user.full_name || user.username || 'User'}</p>
+              <p className="font-semibold">{user.full_name || 'User'}</p>
               <p className="text-sm text-muted-foreground">{user.email}</p>
             </div>
           </div>
 
           <div className="border-t pt-4 space-y-2">
-            <div className="flex justify-between">
-              <span className="text-sm text-muted-foreground">Username</span>
-              <span className="text-sm">{user.username || '-'}</span>
-            </div>
             <div className="flex justify-between">
               <span className="text-sm text-muted-foreground">Subscription</span>
               <span className="text-sm">{user.is_premium ? 'Premium' : 'Free'}</span>

@@ -13,7 +13,7 @@ export async function signUp({ email, password, username, full_name }: SignUpPar
     email,
     password,
     options: {
-      data: { username, full_name },
+      data: { full_name, username: username || '' },
     },
   });
   if (error) throw error;

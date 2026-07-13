@@ -15,7 +15,6 @@ export function useAuth() {
           setUser({
             id: session.user.id,
             email: session.user.email ?? '',
-            username: session.user.user_metadata?.username ?? '',
             full_name: session.user.user_metadata?.full_name ?? '',
             avatar_url: session.user.user_metadata?.avatar_url ?? '',
             is_premium: false,
@@ -35,7 +34,6 @@ export function useAuth() {
         setUser({
           id: session.user.id,
           email: session.user.email ?? '',
-          username: session.user.user_metadata?.username ?? '',
           full_name: session.user.user_metadata?.full_name ?? '',
           avatar_url: session.user.user_metadata?.avatar_url ?? '',
           is_premium: false,

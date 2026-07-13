@@ -19,7 +19,6 @@ export default function AuthModal({ isOpen, onClose, message }: AuthModalProps) 
   const [isForgotPassword, setIsForgotPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [username, setUsername] = useState('');
   const [fullName, setFullName] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -39,7 +38,7 @@ export default function AuthModal({ isOpen, onClose, message }: AuthModalProps) 
         if (error) throw error;
         setSuccess('Check your email for the password reset link.');
       } else if (isRegister) {
-        await signUp({ email, password, username, full_name: fullName });
+        await signUp({ email, password, username: '', full_name: fullName });
         setSuccess('Check your email to confirm your account.');
       } else {
         await signIn(email, password);
@@ -80,16 +79,10 @@ export default function AuthModal({ isOpen, onClose, message }: AuthModalProps) 
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             {isRegister && (
-              <>
-                <div className="space-y-2">
-                  <Label htmlFor="name">Full Name</Label>
-                  <Input id="name" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="username">Username</Label>
-                  <Input id="username" value={username} onChange={(e) => setUsername(e.target.value)} required />
-                </div>
-              </>
+              <div className="space-y-2">
+                <Label htmlFor="name">Full Name</Label>
+                <Input id="name" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
+              </div>
             )}
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
