@@ -13,6 +13,7 @@ import AuthModal from '@/components/AuthModal';
 import LibraryPage from '@/components/library/LibraryPage';
 import NotebookPage from '@/components/editor/NotebookPage';
 import SharedNotebookPage from '@/pages/SharedNotebookPage';
+import ResetPasswordPage from '@/pages/ResetPasswordPage';
 import DarkModeToggle from '@/components/DarkModeToggle';
 import CreateNotebookModal from '@/components/CreateNotebookModal';
 import ProfileModal from '@/components/ProfileModal';
@@ -139,7 +140,7 @@ export default function App() {
     <main className="min-h-screen bg-background">
       <nav className="sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b px-6 py-4">
         <div className="max-w-xl mx-auto flex items-center justify-between">
-          <h1 className="text-3xl font-bold text-foreground">LingoLoop</h1>
+          <h1 className="text-3xl font-bold text-foreground">VokaLoop</h1>
           <div className="flex items-center gap-3">
             <DarkModeToggle />
             <Button variant="link" onClick={() => setPage(page === 'library' ? 'player' : 'library')}>
@@ -157,7 +158,9 @@ export default function App() {
       </nav>
 
       <div className="max-w-xl mx-auto p-6 space-y-6">
-        {page === 'shared' && sharedNotebookId ? (
+        {window.location.pathname === '/reset-password' ? (
+          <ResetPasswordPage />
+        ) : page === 'shared' && sharedNotebookId ? (
           <SharedNotebookPage shareId={sharedNotebookId} onSave={(id) => { if (!user) setShowAuth(true); else { setActiveNotebookId(id); setPage('library'); } }} onClose={() => setPage('player')} />
         ) : page === 'library' ? (
           <LibraryPage
