@@ -4,8 +4,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useCollection } from '@/hooks/useCollection';
 import { notebookRepository } from '@/services/notebookRepository';
+import { publishNotebook, unpublishNotebook } from '@/services/notebook';
 import NotebookCard from './NotebookCard';
 import CollectionList from './CollectionList';
+import ShareModal from './ShareModal';
 import type { Notebook } from '@/types';
 
 interface LibraryPageProps {
@@ -36,6 +38,7 @@ export default function LibraryPage({
   const { collections, loadCollections, createCollection, renameCollection, removeCollection } = useCollection(userId);
   const [newColName, setNewColName] = useState('');
   const [showNewCol, setShowNewCol] = useState(false);
+  const [shareNotebook, setShareNotebook] = useState<Notebook | null>(null);
 
   useEffect(() => { loadCollections(); }, [loadCollections]);
 
@@ -51,6 +54,27 @@ export default function LibraryPage({
     }
     setShowNewCol(true);
   };
+
+  const handleShare = (id: string) => {
+    const nb = notebooks.find((n) => n.id === id);
+    if (nb) setShareNotebook(nb);
+  };
+
+  const handlePublish = async () => {
+    if (!shareNotebook) return;
+    const shareId = await publishNotebook(shareNotebook.id);
+    setShareNotebook({ ...shareNotebook, is_published: true, share_id: shareId });
+  };
+
+  const handleUnpublish = async () => {
+    if (!shareNotebook) return;
+    await unpublishNotebook(shareNotebook.id);
+    setShareNotebook({ ...shareNotebook, is_published: false, share_id: null });
+  };
+
+  const shareUrl = shareNotebook?.share_id
+    ? `${window.location.origin}/?share=${shareNotebook.share_id}`
+    : '';
 
   return (
     <div className="space-y-6">
@@ -83,12 +107,23 @@ export default function LibraryPage({
               onPlay={onPlayNotebook}
               onEdit={onEditNotebook}
               onDelete={handleDelete}
-              onShare={(_id) => {}}
+              onShare={handleShare}
               onClick={onReadNotebook}
             />
           ))
         )}
       </div>
+
+      {shareNotebook && (
+        <ShareModal
+          isOpen={!!shareNotebook}
+          shareUrl={shareUrl}
+          isPublished={shareNotebook.is_published}
+          onPublish={handlePublish}
+          onUnpublish={handleUnpublish}
+          onClose={() => setShareNotebook(null)}
+        />
+      )}
     </div>
   );
 }
