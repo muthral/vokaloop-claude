@@ -40,28 +40,26 @@ export default function App() {
   const [notebooks, setNotebooks] = useState<Notebook[]>([]);
   const [readingMode, setReadingMode] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
+  const [sharedNotebook, setSharedNotebook] = useState<Notebook | null>(null);
 
   useEffect(() => {
     notebookRepository.getAll(user?.id).then(setNotebooks).catch(() => setNotebooks([]));
   }, [user?.id]);
 
   useEffect(() => {
-  const params = new URLSearchParams(window.location.search);
-  const shareId = params.get('share');
-  if (shareId) {
-    notebookRepository.getByShareId(shareId).then(nb => {
-      if (nb) {
-        setNotebooks(prev => {
-          const exists = prev.find(n => n.id === nb.id);
-          return exists ? prev : [nb, ...prev];
-        });
-        setActiveNotebookId(nb.id);
-        setReadingMode(true);
-        setPage('editor');
-      }
-    }).catch(console.error);
-  }
-}, []);
+    const params = new URLSearchParams(window.location.search);
+    const shareId = params.get('share');
+    if (shareId) {
+      notebookRepository.getByShareId(shareId).then(nb => {
+        if (nb) {
+          setSharedNotebook(nb);
+          setActiveNotebookId(nb.id);
+          setReadingMode(true);
+          setPage('editor');
+        }
+      }).catch(console.error);
+    }
+  }, []);
 
   const words = useMemo(() => {
     if (isFromNotebook && vocabWords.length > 0) return vocabWords;
@@ -190,7 +188,7 @@ export default function App() {
         ) : page === 'editor' ? (
           <NotebookPage
             notebookId={activeNotebookId}
-            notebookData={activeNotebook}
+            notebookData={sharedNotebook || activeNotebook}
             userId={user?.id ?? ''}
             onBack={handleBackToLibrary}
             onSavePrompt={() => setShowAuth(true)}
