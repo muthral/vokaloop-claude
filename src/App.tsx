@@ -46,14 +46,22 @@ export default function App() {
   }, [user?.id]);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const shareId = params.get('share');
-    if (shareId) {
-      setActiveNotebookId(shareId);
-      setReadingMode(true);
-      setPage('editor');
-    }
-  }, []);
+  const params = new URLSearchParams(window.location.search);
+  const shareId = params.get('share');
+  if (shareId) {
+    notebookRepository.getByShareId(shareId).then(nb => {
+      if (nb) {
+        setNotebooks(prev => {
+          const exists = prev.find(n => n.id === nb.id);
+          return exists ? prev : [nb, ...prev];
+        });
+        setActiveNotebookId(nb.id);
+        setReadingMode(true);
+        setPage('editor');
+      }
+    }).catch(console.error);
+  }
+}, []);
 
   const words = useMemo(() => {
     if (isFromNotebook && vocabWords.length > 0) return vocabWords;

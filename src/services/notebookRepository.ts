@@ -21,6 +21,17 @@ export const notebookRepository = {
     return localNotebookHelper.getAll();
   },
 
+  async getByShareId(shareId: string): Promise<Notebook | null> {
+    const { data, error } = await supabase
+      .from('notebooks')
+      .select('*')
+      .eq('share_id', shareId)
+      .eq('is_published', true)
+      .single();
+    if (error) return null;
+    return data;
+  },
+
   async create(userId: string | undefined, title: string, mode: NotebookMode): Promise<Notebook> {
     if (isLoggedIn(userId)) {
       const { data, error } = await supabase
