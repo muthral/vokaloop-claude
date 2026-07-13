@@ -53,6 +53,37 @@ export const notebookRepository = {
     return localNotebookHelper.create(title, mode);
   },
 
+  async createWithContent(
+    userId: string,
+    data: {
+      title: string;
+      mode: NotebookMode;
+      content: any;
+      sourceLang: string;
+      targetLang: string;
+      globalLang: string;
+    }
+  ): Promise<Notebook> {
+    if (isLoggedIn(userId)) {
+      const { data: nb, error } = await supabase
+        .from('notebooks')
+        .insert({
+          user_id: userId,
+          title: data.title,
+          mode: data.mode,
+          content: data.content,
+          sourceLang: data.sourceLang,
+          targetLang: data.targetLang,
+          globalLang: data.globalLang,
+        })
+        .select()
+        .single();
+      if (error) throw error;
+      return nb;
+    }
+    return localNotebookHelper.create(data.title, data.mode);
+  },
+
   async update(id: string, updates: Partial<Notebook>, userId?: string): Promise<Notebook> {
     if (isLoggedIn(userId) && !id.startsWith('local-')) {
       const { data, error } = await supabase
