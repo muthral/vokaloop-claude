@@ -128,21 +128,26 @@ export default function NotebookPage({
   }, [title, content]);
 
   const handleSaveToLibrary = async () => {
-    if (!notebookData || !userId) return;
-    try {
-      const nb = await notebookRepository.create(userId, notebookData.title, notebookData.mode);
-      await notebookRepository.update(nb.id, {
-        content: notebookData.content,
-        sourceLang: notebookData.sourceLang || 'en-US',
-        targetLang: notebookData.targetLang || 'id-ID',
-        globalLang: notebookData.globalLang || 'en-US',
-      });
-      setAddedToLibrary(true);
-      onNotebookSaved(nb.id, {});
-    } catch (err) {
-      console.error('Save to library failed:', err);
-    }
-  };
+  if (!notebookData || !userId) {
+    console.log('Missing data:', { notebookData, userId });
+    return;
+  }
+  try {
+    console.log('Saving to library...', notebookData.title);
+    const nb = await notebookRepository.create(userId, notebookData.title, notebookData.mode);
+    console.log('Created:', nb.id);
+    await notebookRepository.update(nb.id, {
+      content: notebookData.content,
+      sourceLang: notebookData.sourceLang || 'en-US',
+      targetLang: notebookData.targetLang || 'id-ID',
+      globalLang: notebookData.globalLang || 'en-US',
+    });
+    setAddedToLibrary(true);
+    onNotebookSaved(nb.id, {});
+  } catch (err) {
+    console.error('Save to library failed:', err);
+  }
+};
 
   const words = parseAudioBlocks(content || getDefaultContent(mode, sourceLang, targetLang));
   const modeLabel = mode === 'focus' ? 'Focus' : mode === 'translate' ? 'Translate' : 'Custom';
