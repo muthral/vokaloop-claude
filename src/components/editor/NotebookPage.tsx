@@ -133,7 +133,7 @@ export default function NotebookPage({
   const statusText = saveStatus === 'saving' ? 'Saving...' : saveStatus === 'saved' ? 'Saved' : 'Unsaved';
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {!userId && !readOnly && (
         <div
           className="bg-gradient-to-r from-rose-50 to-pink-50 dark:from-rose-950 dark:to-pink-950 border border-rose-200 dark:border-rose-800 rounded-lg p-4 flex items-center justify-between cursor-pointer"
@@ -147,23 +147,32 @@ export default function NotebookPage({
         </div>
       )}
 
+      {/* Baris 1: Back + Judul */}
+      <div className="flex items-center gap-2">
+        <Button variant="ghost" size="icon" className="flex-shrink-0" onClick={onBack}><ArrowLeft className="h-5 w-5" /></Button>
+        {readOnly ? (
+          <h1 className="text-xl font-bold text-foreground truncate">{title}</h1>
+        ) : (
+          <input
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="text-xl font-bold bg-transparent border-b border-gray-300 dark:border-gray-600 outline-none px-1 py-0.5 flex-1 min-w-0 text-foreground"
+            placeholder="Notebook title"
+            spellCheck={false}
+          />
+        )}
+      </div>
+
+      {/* Baris 2: Mode badge + Action buttons */}
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={onBack}><ArrowLeft className="h-5 w-5" /></Button>
-          {readOnly ? (
-            <span className="text-xl font-bold text-foreground">{title}</span>
-          ) : (
-            <input
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="text-xl font-bold bg-transparent border-b border-gray-300 dark:border-gray-600 outline-none px-1 py-0.5 w-full max-w-[300px] text-foreground"
-              placeholder="Notebook title"
-              spellCheck={false}
-            />
+        <div className="flex items-center gap-2">
+          <span className="text-xs bg-muted px-2.5 py-1 rounded-full text-muted-foreground font-medium">{modeLabel}</span>
+          {!readOnly && (
+            <span className="text-xs text-muted-foreground">{statusText}</span>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           {!readOnly && (
             <Button size="sm" variant="outline" onClick={save} disabled={saving || !notebookId}>
               <Save className="h-4 w-4 mr-1" /> Save
@@ -175,16 +184,12 @@ export default function NotebookPage({
             </Button>
           )}
           {readOnly && onEdit && (
-            <Button variant="ghost" size="icon" onClick={onEdit} title="Edit">
-              <Pencil className="h-4 w-4" />
+            <Button variant="outline" size="sm" onClick={onEdit}>
+              <Pencil className="h-4 w-4 mr-1" /> Edit
             </Button>
           )}
-          {!readOnly && <span className="text-xs text-muted-foreground">{statusText}</span>}
         </div>
       </div>
-
-      {/* Mode label di bawah judul */}
-      <div className="text-xs text-muted-foreground -mt-2">{modeLabel}</div>
 
       <NotebookEditor
         key={editorKey}
