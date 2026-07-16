@@ -42,7 +42,7 @@ export default function CollectionList({
     e.dataTransfer.dropEffect = 'move';
     setDragOverId(collectionId);
 
-    const SCROLL_THRESHOLD = 150;
+    const SCROLL_THRESHOLD = 500;
     const SCROLL_SPEED = 25;
     const y = e.clientY;
 
