@@ -13,6 +13,7 @@ import AuthModal from '@/components/AuthModal';
 import LibraryPage from '@/components/library/LibraryPage';
 import NotebookPage from '@/components/editor/NotebookPage';
 import SharedNotebookPage from '@/pages/SharedNotebookPage';
+import SharedCollectionPage from '@/pages/SharedCollectionPage';
 import ResetPasswordPage from '@/pages/ResetPasswordPage';
 import DarkModeToggle from '@/components/DarkModeToggle';
 import CreateNotebookModal from '@/components/CreateNotebookModal';
@@ -22,7 +23,7 @@ import { parseAudioBlocks, type AudioWord } from '@/utils/parseAudioBlocks';
 import { User } from 'lucide-react';
 import type { Notebook, NotebookMode } from '@/types';
 
-type Page = 'player' | 'library' | 'editor' | 'shared';
+type Page = 'player' | 'library' | 'editor' | 'shared' | 'shared-folder';
 
 export default function App() {
   const { user, loading, signOut } = useAuth();
@@ -32,6 +33,7 @@ export default function App() {
   const [page, setPage] = useState<Page>('player');
   const [activeNotebookId, setActiveNotebookId] = useState<string | null>(null);
   const [sharedNotebookId, setSharedNotebookId] = useState<string | null>(null);
+  const [sharedCollectionId, setSharedCollectionId] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [notebookMode, setNotebookMode] = useState<NotebookMode>('focus');
   const [isFromNotebook, setIsFromNotebook] = useState(false);
@@ -49,7 +51,11 @@ export default function App() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const shareId = params.get('share');
-    if (shareId) {
+    const folderId = params.get('folder');
+    if (folderId) {
+      setSharedCollectionId(folderId);
+      setPage('shared-folder');
+    } else if (shareId) {
       notebookRepository.getByShareId(shareId).then(nb => {
         if (nb) {
           setSharedNotebook(nb);
@@ -177,6 +183,8 @@ export default function App() {
       <div className="max-w-xl mx-auto p-6 space-y-6">
         {window.location.pathname === '/reset-password' ? (
           <ResetPasswordPage />
+        ) : page === 'shared-folder' && sharedCollectionId ? (
+          <SharedCollectionPage shareId={sharedCollectionId} onClose={() => setPage('player')} />
         ) : page === 'shared' && sharedNotebookId ? (
           <SharedNotebookPage shareId={sharedNotebookId} onSave={(id) => { if (!user) setShowAuth(true); else { setActiveNotebookId(id); setPage('library'); } }} onClose={() => setPage('player')} />
         ) : page === 'library' ? (

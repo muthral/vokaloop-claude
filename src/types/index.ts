@@ -95,3 +95,13 @@ export interface AudioBlockData {
   lang?: string;
   pairId?: string;
 }
+
+export interface Collection {
+  id: string;
+  user_id: string;
+  name: string;
+  share_id?: string | null;
+  is_published?: boolean;
+  created_at: string;
+  notebook_count?: number;
+}

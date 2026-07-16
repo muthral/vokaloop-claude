@@ -56,3 +56,41 @@ export async function removeNotebookFromCollection(collectionId: string, noteboo
     .eq('notebook_id', notebookId);
   if (error) throw error;
 }
+
+export async function getCollectionByShareId(shareId: string): Promise<{ collection: any; notebooks: any[] } | null> {
+  const { data: collection, error } = await supabase
+    .from('collections')
+    .select('*')
+    .eq('share_id', shareId)
+    .eq('is_published', true)
+    .single();
+  if (error) return null;
+
+  const { data: notebooks } = await supabase
+    .from('collection_notebooks')
+    .select('notebook:notebooks(*)')
+    .eq('collection_id', collection.id);
+
+  return {
+    collection,
+    notebooks: (notebooks || []).map((item: any) => item.notebook),
+  };
+}
+
+export async function publishCollection(collectionId: string): Promise<string> {
+  const shareId = crypto.randomUUID();
+  const { error } = await supabase
+    .from('collections')
+    .update({ share_id: shareId, is_published: true })
+    .eq('id', collectionId);
+  if (error) throw error;
+  return shareId;
+}
+
+export async function unpublishCollection(collectionId: string): Promise<void> {
+  const { error } = await supabase
+    .from('collections')
+    .update({ share_id: null, is_published: false })
+    .eq('id', collectionId);
+  if (error) throw error;
+}

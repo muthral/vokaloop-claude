@@ -5,10 +5,12 @@ import { Input } from '@/components/ui/input';
 import { useCollection } from '@/hooks/useCollection';
 import { notebookRepository } from '@/services/notebookRepository';
 import { publishNotebook, unpublishNotebook } from '@/services/notebook';
+import { publishCollection, unpublishCollection } from '@/services/collection';
 import NotebookCard from './NotebookCard';
 import CollectionList from './CollectionList';
 import ShareModal from './ShareModal';
-import type { Notebook } from '@/types';
+import ConfirmModal from '@/components/ConfirmModal';
+import type { Notebook, Collection } from '@/types';
 
 interface LibraryPageProps {
   notebooks: Notebook[];
@@ -41,12 +43,31 @@ export default function LibraryPage({
   const [newColName, setNewColName] = useState('');
   const [showNewCol, setShowNewCol] = useState(false);
   const [shareNotebook, setShareNotebook] = useState<Notebook | null>(null);
+  const [shareCollection, setShareCollection] = useState<Collection | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ type: 'notebook' | 'collection'; id: string; name: string } | null>(null);
 
   useEffect(() => { loadCollections(); }, [loadCollections]);
 
   const handleDelete = async (id: string) => {
-    await notebookRepository.remove(id);
-    onNotebookDeleted?.(id);
+    const nb = notebooks.find(n => n.id === id);
+    setDeleteTarget({ type: 'notebook', id, name: nb?.title || 'this notebook' });
+  };
+
+  const handleDeleteCollection = (id: string) => {
+    const col = collections.find(c => c.id === id);
+    setDeleteTarget({ type: 'collection', id, name: col?.name || 'this collection' });
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    if (deleteTarget.type === 'notebook') {
+      await notebookRepository.remove(deleteTarget.id);
+      onNotebookDeleted?.(deleteTarget.id);
+    } else {
+      await removeCollection(deleteTarget.id);
+      loadCollections();
+    }
+    setDeleteTarget(null);
   };
 
   const handleNewCollection = () => {
@@ -62,26 +83,46 @@ export default function LibraryPage({
     if (nb) setShareNotebook(nb);
   };
 
-  const handlePublish = async () => {
+  const handleShareCollection = (id: string) => {
+    const col = collections.find(c => c.id === id);
+    if (col) setShareCollection(col);
+  };
+
+  const handlePublishNotebook = async () => {
     if (!shareNotebook) return;
     const shareId = await publishNotebook(shareNotebook.id);
     setShareNotebook({ ...shareNotebook, is_published: true, share_id: shareId });
   };
 
-  const handleUnpublish = async () => {
+  const handleUnpublishNotebook = async () => {
     if (!shareNotebook) return;
     await unpublishNotebook(shareNotebook.id);
     setShareNotebook({ ...shareNotebook, is_published: false, share_id: null });
   };
 
+  const handlePublishCollection = async () => {
+    if (!shareCollection) return;
+    const shareId = await publishCollection(shareCollection.id);
+    setShareCollection({ ...shareCollection, share_id: shareId, is_published: true });
+  };
+
+  const handleUnpublishCollection = async () => {
+    if (!shareCollection) return;
+    await unpublishCollection(shareCollection.id);
+    setShareCollection({ ...shareCollection, share_id: null, is_published: false });
+  };
+
   const handleDropOnCollection = async (collectionId: string, notebookId: string) => {
     await addToCollection(collectionId, notebookId);
-    // Update local state
     onNotebookUpdated?.(notebookId, { user_id: collectionId } as any);
   };
 
-  const shareUrl = shareNotebook?.share_id
+  const shareNotebookUrl = shareNotebook?.share_id
     ? `${window.location.origin}/?share=${shareNotebook.share_id}`
+    : '';
+
+  const shareCollectionUrl = shareCollection?.share_id
+    ? `${window.location.origin}/?folder=${shareCollection.share_id}`
     : '';
 
   return (
@@ -95,8 +136,10 @@ export default function LibraryPage({
         collections={collections}
         notebooks={notebooks}
         onRename={renameCollection}
-        onDelete={removeCollection}
+        onDelete={handleDeleteCollection}
         onDrop={handleDropOnCollection}
+        onReadNotebook={onReadNotebook}
+        onShareCollection={handleShareCollection}
       />
 
       {showNewCol ? (
@@ -131,13 +174,32 @@ export default function LibraryPage({
       {shareNotebook && (
         <ShareModal
           isOpen={!!shareNotebook}
-          shareUrl={shareUrl}
+          shareUrl={shareNotebookUrl}
           isPublished={shareNotebook.is_published}
-          onPublish={handlePublish}
-          onUnpublish={handleUnpublish}
+          onPublish={handlePublishNotebook}
+          onUnpublish={handleUnpublishNotebook}
           onClose={() => setShareNotebook(null)}
         />
       )}
+
+      {shareCollection && (
+        <ShareModal
+          isOpen={!!shareCollection}
+          shareUrl={shareCollectionUrl}
+          isPublished={shareCollection.is_published ?? false}
+          onPublish={handlePublishCollection}
+          onUnpublish={handleUnpublishCollection}
+          onClose={() => setShareCollection(null)}
+        />
+      )}
+
+      <ConfirmModal
+        isOpen={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={confirmDelete}
+        title={deleteTarget?.type === 'notebook' ? 'Delete Notebook' : 'Delete Collection'}
+        description={deleteTarget ? `Are you sure you want to delete "${deleteTarget.name}"? ${deleteTarget.type === 'collection' ? 'The notebooks inside will not be deleted.' : 'This action cannot be undone.'}` : ''}
+      />
     </div>
   );
 }
