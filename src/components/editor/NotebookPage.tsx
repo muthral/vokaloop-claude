@@ -1,6 +1,6 @@
 // src/components/editor/NotebookPage.tsx
 import { useState, useEffect, useCallback } from 'react';
-import { ArrowLeft, Play, Save, BookmarkPlus } from 'lucide-react';
+import { ArrowLeft, Play, Save, Pencil } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { parseAudioBlocks, type AudioWord } from '@/utils/parseAudioBlocks';
 import { notebookRepository } from '@/services/notebookRepository';
@@ -13,6 +13,7 @@ interface NotebookPageProps {
   userId: string;
   onBack: () => void;
   onSavePrompt: () => void;
+  onEdit?: () => void;
   mode: NotebookMode;
   initialTitle?: string;
   isPremium?: boolean;
@@ -66,6 +67,7 @@ export default function NotebookPage({
   userId,
   onBack,
   onSavePrompt,
+  onEdit,
   mode,
   initialTitle = 'Untitled Notebook',
   isPremium = false,
@@ -83,7 +85,6 @@ export default function NotebookPage({
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'unsaved'>('saved');
   const [hasSavedOnce, setHasSavedOnce] = useState(false);
   const [editorKey, setEditorKey] = useState(0);
-  const [addedToLibrary, setAddedToLibrary] = useState(false);
 
   useEffect(() => {
     if (notebookData) {
@@ -127,26 +128,6 @@ export default function NotebookPage({
     if (notebookId && !readOnly) setSaveStatus('unsaved');
   }, [title, content]);
 
-  const handleSaveToLibrary = async () => {
-    if (!notebookData || !userId) return;
-    try {
-      const nb = await notebookRepository.createWithContent(userId, {
-        title: notebookData.title,
-        mode: notebookData.mode,
-        content: notebookData.content,
-        sourceLang: notebookData.sourceLang || 'en-US',
-        targetLang: notebookData.targetLang || 'id-ID',
-        globalLang: notebookData.globalLang || 'en-US',
-      });
-      setAddedToLibrary(true);
-      onNotebookSaved(nb.id, {});
-      window.history.replaceState({}, '', '/');
-      setTimeout(() => onBack(), 1000);
-    } catch (err) {
-      console.error('Save to library failed:', err);
-    }
-  };
-
   const words = parseAudioBlocks(content || getDefaultContent(mode, sourceLang, targetLang));
   const modeLabel = mode === 'focus' ? 'Focus' : mode === 'translate' ? 'Translate' : 'Custom';
   const statusText = saveStatus === 'saving' ? 'Saving...' : saveStatus === 'saved' ? 'Saved' : 'Unsaved';
@@ -181,7 +162,6 @@ export default function NotebookPage({
               spellCheck={false}
             />
           )}
-          <span className="text-xs bg-muted px-2 py-0.5 rounded-full text-muted-foreground">{modeLabel}</span>
         </div>
         <div className="flex items-center gap-2">
           {!readOnly && (
@@ -194,22 +174,17 @@ export default function NotebookPage({
               <Play className="h-4 w-4 mr-1" /> Play
             </Button>
           )}
-          {readOnly && !userId && (
-            <Button size="sm" onClick={onSavePrompt}>
-              <BookmarkPlus className="h-4 w-4 mr-1" /> Sign in to save
+          {readOnly && onEdit && (
+            <Button variant="ghost" size="icon" onClick={onEdit} title="Edit">
+              <Pencil className="h-4 w-4" />
             </Button>
-          )}
-          {readOnly && userId && !addedToLibrary && (
-            <Button size="sm" onClick={handleSaveToLibrary}>
-              <BookmarkPlus className="h-4 w-4 mr-1" /> Add to Library
-            </Button>
-          )}
-          {addedToLibrary && (
-            <span className="text-xs text-emerald-600 font-medium">✓ Added</span>
           )}
           {!readOnly && <span className="text-xs text-muted-foreground">{statusText}</span>}
         </div>
       </div>
+
+      {/* Mode label di bawah judul */}
+      <div className="text-xs text-muted-foreground -mt-2">{modeLabel}</div>
 
       <NotebookEditor
         key={editorKey}
