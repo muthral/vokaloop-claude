@@ -28,7 +28,7 @@ type Page = 'player' | 'library' | 'editor' | 'shared' | 'shared-folder';
 const PAGE_PATHS: Record<Page, string> = {
   'player': '/',
   'library': '/library',
-  'editor': '/editor',
+  'editor': '/library',
   'shared': '/share',
   'shared-folder': '/folder',
 };
@@ -41,7 +41,6 @@ export default function App() {
   const [page, setPage] = useState<Page>(() => {
     const path = window.location.pathname;
     if (path === '/library') return 'library';
-    if (path === '/editor') return 'editor';
     return 'player';
   });
   const [activeNotebookId, setActiveNotebookId] = useState<string | null>(null);
@@ -66,7 +65,7 @@ export default function App() {
     const handlePopState = () => {
       const path = window.location.pathname;
       if (path === '/library') setPage('library');
-      else if (path === '/editor') setPage('editor');
+      else if (path === '/share') setPage('shared');
       else setPage('player');
     };
     window.addEventListener('popstate', handlePopState);
