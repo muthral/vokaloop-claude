@@ -39,7 +39,7 @@ export default function LibraryPage({
   onLoginPrompt,
   isLoggedIn,
 }: LibraryPageProps) {
-  const { collections, loadCollections, createCollection, renameCollection, removeCollection, addToCollection } = useCollection(userId);
+  const { collections, collectionNotebooks, loadCollections, createCollection, renameCollection, removeCollection, addToCollection, removeFromCollection } = useCollection(userId);
   const [newColName, setNewColName] = useState('');
   const [showNewCol, setShowNewCol] = useState(false);
   const [shareNotebook, setShareNotebook] = useState<Notebook | null>(null);
@@ -61,7 +61,7 @@ export default function LibraryPage({
   const confirmDelete = async () => {
     if (!deleteTarget) return;
     if (deleteTarget.type === 'notebook') {
-      await notebookRepository.remove(deleteTarget.id);
+      await notebookRepository.remove(deleteTarget.id, userId);
       onNotebookDeleted?.(deleteTarget.id);
     } else {
       await removeCollection(deleteTarget.id);
@@ -117,6 +117,11 @@ export default function LibraryPage({
     onNotebookUpdated?.(notebookId, { user_id: collectionId } as any);
   };
 
+  const handleRemoveFromCollection = async (collectionId: string, notebookId: string) => {
+    await removeFromCollection(collectionId, notebookId);
+    loadCollections();
+  };
+
   const shareNotebookUrl = shareNotebook?.share_id
     ? `${window.location.origin}/?share=${shareNotebook.share_id}`
     : '';
@@ -135,11 +140,13 @@ export default function LibraryPage({
       <CollectionList
         collections={collections}
         notebooks={notebooks}
+        collectionNotebooks={collectionNotebooks}
         onRename={renameCollection}
         onDelete={handleDeleteCollection}
         onDrop={handleDropOnCollection}
         onReadNotebook={onReadNotebook}
         onShareCollection={handleShareCollection}
+        onRemoveNotebook={handleRemoveFromCollection}
       />
 
       {showNewCol ? (
@@ -175,7 +182,7 @@ export default function LibraryPage({
         <ShareModal
           isOpen={!!shareNotebook}
           shareUrl={shareNotebookUrl}
-          isPublished={shareNotebook.is_published}
+          isPublished={shareNotebook.is_published ?? false}
           onPublish={handlePublishNotebook}
           onUnpublish={handleUnpublishNotebook}
           onClose={() => setShareNotebook(null)}

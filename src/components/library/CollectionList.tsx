@@ -8,15 +8,17 @@ import type { Collection, Notebook } from '@/types';
 interface CollectionListProps {
   collections: Collection[];
   notebooks: Notebook[];
+  collectionNotebooks: Record<string, string[]>;
   onRename: (id: string, name: string) => void;
   onDelete: (id: string) => void;
   onDrop: (collectionId: string, notebookId: string) => void;
   onReadNotebook: (id: string) => void;
   onShareCollection: (id: string) => void;
+  onRemoveNotebook?: (collectionId: string, notebookId: string) => void;
 }
 
 export default function CollectionList({
-  collections, notebooks, onRename, onDelete, onDrop, onReadNotebook, onShareCollection
+  collections, notebooks, collectionNotebooks, onRename, onDelete, onDrop, onReadNotebook, onShareCollection, onRemoveNotebook
 }: CollectionListProps) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -44,8 +46,10 @@ export default function CollectionList({
     setEditName('');
   };
 
-  const collectionNotebooks = (collectionId: string) =>
-    notebooks.filter((nb) => nb.user_id === collectionId);
+  const getNotebooksInCol = (colId: string): Notebook[] => {
+    const ids = collectionNotebooks[colId] || [];
+    return ids.map(id => notebooks.find(n => n.id === id)).filter(Boolean) as Notebook[];
+  };
 
   return (
     <div className="space-y-2">
@@ -78,7 +82,7 @@ export default function CollectionList({
                 ) : (
                   <span className="text-sm font-medium">{col.name}</span>
                 )}
-                <span className="text-xs text-muted-foreground">({collectionNotebooks(col.id).length})</span>
+                <span className="text-xs text-muted-foreground">({getNotebooksInCol(col.id).length})</span>
               </div>
               {editingId !== col.id && (
                 <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
@@ -93,16 +97,23 @@ export default function CollectionList({
             </div>
             {expandedId === col.id && (
               <div className="p-3 border-t space-y-2">
-                {collectionNotebooks(col.id).length === 0 ? (
+                {getNotebooksInCol(col.id).length === 0 ? (
                   <p className="text-xs text-muted-foreground italic">Drag notebooks here</p>
                 ) : (
-                  collectionNotebooks(col.id).map((nb) => (
+                  getNotebooksInCol(col.id).map((nb) => (
                     <div
                       key={nb.id}
-                      className="text-sm px-2 py-1 bg-muted/30 rounded cursor-pointer hover:bg-muted/50"
-                      onClick={() => onReadNotebook(nb.id)}
+                      className="text-sm px-2 py-1 bg-muted/30 rounded flex items-center justify-between hover:bg-muted/50"
                     >
-                      📓 {nb.title}
+                      <span className="cursor-pointer" onClick={() => onReadNotebook(nb.id)}>📓 {nb.title}</span>
+                      {onRemoveNotebook && (
+                        <button
+                          className="text-xs text-muted-foreground hover:text-destructive ml-2"
+                          onClick={(e) => { e.stopPropagation(); onRemoveNotebook(col.id, nb.id); }}
+                        >
+                          ✕
+                        </button>
+                      )}
                     </div>
                   ))
                 )}

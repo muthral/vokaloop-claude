@@ -94,3 +94,12 @@ export async function unpublishCollection(collectionId: string): Promise<void> {
     .eq('id', collectionId);
   if (error) throw error;
 }
+
+export async function fetchNotebookIdsByCollection(collectionId: string): Promise<string[]> {
+  const { data, error } = await supabase
+    .from('collection_notebooks')
+    .select('notebook_id')
+    .eq('collection_id', collectionId);
+  if (error) return [];
+  return (data || []).map((item: any) => item.notebook_id);
+}
