@@ -193,27 +193,28 @@ export default function App() {
 
   return (
     <main className="min-h-screen bg-background">
-      <nav className="sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b px-6 py-4">
-        <div className="max-w-xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <img src="/logo.svg" alt="VokaLoop" className="h-10 w-10 -mb-2" />
-            <h1 className="text-2xl font-bold text-foreground">vokaloop</h1>
-          </div>
-          <div className="flex items-center gap-3">
-            <DarkModeToggle />
-            <Button variant="link" onClick={() => navigate(page === 'library' ? 'player' : 'library')}>
-              {navLabel}
-            </Button>
-            {user ? (
-              <Button variant="ghost" size="icon" onClick={() => setShowProfile(true)} title="Profile">
-                <User className="h-5 w-5" />
-              </Button>
-            ) : (
-              <Button variant="link" size="sm" onClick={() => setShowAuth(true)}>Sign In</Button>
-            )}
-          </div>
-        </div>
-      </nav>
+     <nav className="sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b px-3 sm:px-6 py-2.5 sm:py-4">
+  <div className="max-w-xl mx-auto flex items-center justify-between gap-1">
+    <div className="flex items-center gap-1 sm:gap-2 flex-shrink min-w-0">
+      <img src="/logo.svg" alt="VokaLoop" className="h-6 w-6 sm:h-10 sm:w-10 -mb-0.5 sm:-mb-2 block dark:hidden flex-shrink-0" />
+      <img src="/logo-dark.svg" alt="VokaLoop" className="h-6 w-6 sm:h-10 sm:w-10 -mb-0.5 sm:-mb-2 hidden dark:block flex-shrink-0" />
+      <h1 className="text-sm sm:text-2xl font-bold text-foreground truncate">vokaloop</h1>
+    </div>
+    <div className="flex items-center gap-0.5 sm:gap-3 flex-shrink-0">
+      <DarkModeToggle />
+      <Button variant="link" className="text-xs sm:text-sm px-0.5 sm:px-2 h-auto" onClick={() => navigate(page === 'library' ? 'player' : 'library')}>
+        {navLabel}
+      </Button>
+      {user ? (
+        <Button variant="ghost" size="icon" className="h-7 w-7 sm:h-5 sm:w-5" onClick={() => setShowProfile(true)} title="Profile">
+          <User className="h-3.5 w-3.5 sm:h-5 sm:w-5" />
+        </Button>
+      ) : (
+        <Button variant="link" size="sm" className="text-xs sm:text-sm px-0.5 sm:px-2 h-auto" onClick={() => setShowAuth(true)}>Sign In</Button>
+      )}
+    </div>
+  </div>
+</nav>
 
       <div className="max-w-xl mx-auto p-6 space-y-6">
         {window.location.pathname === '/reset-password' ? (
