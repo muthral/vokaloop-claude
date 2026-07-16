@@ -25,12 +25,25 @@ import type { Notebook, NotebookMode } from '@/types';
 
 type Page = 'player' | 'library' | 'editor' | 'shared' | 'shared-folder';
 
+const PAGE_PATHS: Record<Page, string> = {
+  'player': '/',
+  'library': '/library',
+  'editor': '/editor',
+  'shared': '/share',
+  'shared-folder': '/folder',
+};
+
 export default function App() {
   const { user, loading, signOut } = useAuth();
   const [vocabText, setVocabText] = useState('');
   const [vocabWords, setVocabWords] = useState<AudioWord[]>([]);
   const [showAuth, setShowAuth] = useState(false);
-  const [page, setPage] = useState<Page>('player');
+  const [page, setPage] = useState<Page>(() => {
+    const path = window.location.pathname;
+    if (path === '/library') return 'library';
+    if (path === '/editor') return 'editor';
+    return 'player';
+  });
   const [activeNotebookId, setActiveNotebookId] = useState<string | null>(null);
   const [sharedNotebookId, setSharedNotebookId] = useState<string | null>(null);
   const [sharedCollectionId, setSharedCollectionId] = useState<string | null>(null);
@@ -43,6 +56,22 @@ export default function App() {
   const [readingMode, setReadingMode] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [sharedNotebook, setSharedNotebook] = useState<Notebook | null>(null);
+
+  const navigate = useCallback((newPage: Page) => {
+    window.history.pushState({}, '', PAGE_PATHS[newPage]);
+    setPage(newPage);
+  }, []);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const path = window.location.pathname;
+      if (path === '/library') setPage('library');
+      else if (path === '/editor') setPage('editor');
+      else setPage('player');
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   useEffect(() => {
     notebookRepository.getAll(user?.id).then(setNotebooks).catch(() => setNotebooks([]));
@@ -76,14 +105,12 @@ export default function App() {
   useWakeLock(status);
 
   const handleBackToLibrary = useCallback(() => {
-    window.history.replaceState({}, '', '/');
-    setPage('library');
-  }, []);
+    navigate('library');
+  }, [navigate]);
 
   const handleBackToPlayer = useCallback(() => {
-    window.history.replaceState({}, '', '/');
-    setPage('player');
-  }, []);
+    navigate('player');
+  }, [navigate]);
 
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     const target = e.target as HTMLElement;
@@ -115,7 +142,7 @@ export default function App() {
       setNotebookMode(mode);
       setActiveNotebookId(nb.id);
       setReadingMode(false);
-      setPage('editor');
+      navigate('editor');
     } catch (err) {
       console.error('Create notebook failed:', err);
     }
@@ -129,7 +156,7 @@ export default function App() {
       setVocabText(blocks.map(b => b.word).join('\n'));
       setActiveNotebookId(id);
       setIsFromNotebook(true);
-      setPage('player');
+      navigate('player');
     }
   };
 
@@ -156,7 +183,7 @@ export default function App() {
   const handleReadNotebook = (id: string) => {
     setActiveNotebookId(id);
     setReadingMode(true);
-    setPage('editor');
+    navigate('editor');
   };
 
   if (loading) return <main className="min-h-screen flex items-center justify-center"><p className="text-muted-foreground">Loading...</p></main>;
@@ -174,10 +201,7 @@ export default function App() {
           </div>
           <div className="flex items-center gap-3">
             <DarkModeToggle />
-            <Button variant="link" onClick={() => {
-              window.history.replaceState({}, '', '/');
-              setPage(page === 'library' ? 'player' : 'library');
-            }}>
+            <Button variant="link" onClick={() => navigate(page === 'library' ? 'player' : 'library')}>
               {navLabel}
             </Button>
             {user ? (
@@ -195,19 +219,15 @@ export default function App() {
         {window.location.pathname === '/reset-password' ? (
           <ResetPasswordPage />
         ) : page === 'shared-folder' && sharedCollectionId ? (
-          <SharedCollectionPage
-            shareId={sharedCollectionId}
-            onClose={handleBackToPlayer}
-            onBack={handleBackToPlayer}
-          />
+          <SharedCollectionPage shareId={sharedCollectionId} onClose={handleBackToPlayer} onBack={handleBackToPlayer} />
         ) : page === 'shared' && sharedNotebookId ? (
-          <SharedNotebookPage shareId={sharedNotebookId} onSave={(id) => { if (!user) setShowAuth(true); else { setActiveNotebookId(id); setPage('library'); } }} onClose={handleBackToPlayer} />
+          <SharedNotebookPage shareId={sharedNotebookId} onSave={(id) => { if (!user) setShowAuth(true); else { setActiveNotebookId(id); navigate('library'); } }} onClose={handleBackToPlayer} />
         ) : page === 'library' ? (
           <LibraryPage
             notebooks={notebooks}
             userId={user?.id ?? ''}
             onPlayNotebook={handlePlayFromLibrary}
-            onEditNotebook={(id) => { setActiveNotebookId(id); setReadingMode(false); setPage('editor'); }}
+            onEditNotebook={(id) => { setActiveNotebookId(id); setReadingMode(false); navigate('editor'); }}
             onReadNotebook={handleReadNotebook}
             onClose={handleBackToPlayer}
             onNewNotebook={handleNewNotebookClick}
@@ -231,7 +251,7 @@ export default function App() {
               setVocabWords(audioWords);
               setVocabText(audioWords.map(w => w.word).join('\n'));
               setIsFromNotebook(true);
-              setPage('player');
+              navigate('player');
             }}
             onNotebookSaved={handleNotebookSaved}
             readOnly={readingMode}
@@ -239,71 +259,28 @@ export default function App() {
         ) : (
           <>
             <div className="space-y-2">
-              <Button
-                className="w-full bg-primary/10 border border-primary text-primary hover:bg-primary/20"
-                onClick={handleNewNotebookClick}
-              >
-                + New Notebook
-              </Button>
-              <Button
-                variant="outline"
-                className="w-full"
-                onClick={() => setPage('library')}
-              >
-                Import from Notebook
-              </Button>
+              <Button className="w-full bg-primary/10 border border-primary text-primary hover:bg-primary/20" onClick={handleNewNotebookClick}>+ New Notebook</Button>
+              <Button variant="outline" className="w-full" onClick={() => navigate('library')}>Import from Notebook</Button>
             </div>
-
             {isFromNotebook && (
               <div className="flex items-center justify-between bg-muted/50 px-4 py-2 rounded-lg">
                 <span className="text-sm text-muted-foreground">📓 Playing from notebook</span>
                 <Button variant="ghost" size="sm" onClick={handleClearNotebook}>Clear</Button>
               </div>
             )}
-
             <CurrentWord word={currentWord} />
             <PlaybackControls status={status} onPlay={play} onPause={pause} onResume={resume} onStop={stop} onPrevious={previous} onNext={next} />
             <Progress currentIndex={currentIndex} totalWords={words.length} />
-
-            <textarea
-              className="w-full min-h-[200px] p-4 rounded-lg border resize-y player-textarea"
-              value={vocabText}
-              onChange={(e) => { setVocabText(e.target.value); setIsFromNotebook(false); }}
-              placeholder="Enter one vocabulary item per line."
-              readOnly={isFromNotebook}
-            />
-
-            <SettingsPanel
-              settings={settings}
-              updateSettings={updateSettings}
-              isPremium={true}
-              disabled={isFromNotebook}
-            />
+            <textarea className="w-full min-h-[200px] p-4 rounded-lg border resize-y player-textarea" value={vocabText} onChange={(e) => { setVocabText(e.target.value); setIsFromNotebook(false); }} placeholder="Enter one vocabulary item per line." readOnly={isFromNotebook} />
+            <SettingsPanel settings={settings} updateSettings={updateSettings} isPremium={true} disabled={isFromNotebook} />
           </>
         )}
       </div>
 
-      <AuthModal
-        isOpen={showLoginPrompt}
-        onClose={() => setShowLoginPrompt(false)}
-        message="Create an account to unlock unlimited notebooks. Your first notebook is safe — sign in to save it to the cloud and create more."
-      />
-
-      <CreateNotebookModal
-        isOpen={showCreateModal}
-        onClose={() => setShowCreateModal(false)}
-        onCreate={handleCreateNotebook}
-        isPremium={true}
-      />
-
+      <AuthModal isOpen={showLoginPrompt} onClose={() => setShowLoginPrompt(false)} message="Create an account to unlock unlimited notebooks. Your first notebook is safe — sign in to save it to the cloud and create more." />
+      <CreateNotebookModal isOpen={showCreateModal} onClose={() => setShowCreateModal(false)} onCreate={handleCreateNotebook} isPremium={true} />
       <AuthModal isOpen={showAuth && !showLoginPrompt} onClose={() => setShowAuth(false)} />
-
-      <ProfileModal
-        isOpen={showProfile}
-        onClose={() => setShowProfile(false)}
-        user={user}
-        onLogout={signOut}
-      />
+      <ProfileModal isOpen={showProfile} onClose={() => setShowProfile(false)} user={user} onLogout={signOut} />
     </main>
   );
 }

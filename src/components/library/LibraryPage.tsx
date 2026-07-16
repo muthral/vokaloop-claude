@@ -114,7 +114,7 @@ export default function LibraryPage({
 
   const handleDropOnCollection = async (collectionId: string, notebookId: string) => {
     await addToCollection(collectionId, notebookId);
-    onNotebookUpdated?.(notebookId, { user_id: collectionId } as any);
+    loadCollections();
   };
 
   const handleRemoveFromCollection = async (collectionId: string, notebookId: string) => {

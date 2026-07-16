@@ -29,6 +29,16 @@ export default function CollectionList({
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
     setDragOverId(collectionId);
+
+    // Auto-scroll ke atas kalau mouse dekat atas layar
+    const y = e.clientY;
+    if (y < 150) {
+      window.scrollBy({ top: -10, behavior: 'smooth' });
+    }
+    // Auto-scroll ke bawah kalau mouse dekat bawah layar
+    if (y > window.innerHeight - 150) {
+      window.scrollBy({ top: 10, behavior: 'smooth' });
+    }
   };
 
   const handleDragLeave = () => setDragOverId(null);
