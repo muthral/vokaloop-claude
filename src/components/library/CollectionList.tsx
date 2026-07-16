@@ -30,14 +30,16 @@ export default function CollectionList({
     e.dataTransfer.dropEffect = 'move';
     setDragOverId(collectionId);
 
-    // Auto-scroll ke atas kalau mouse dekat atas layar
-    const y = e.clientY;
-    if (y < 150) {
-      window.scrollBy({ top: -10, behavior: 'smooth' });
-    }
-    // Auto-scroll ke bawah kalau mouse dekat bawah layar
-    if (y > window.innerHeight - 150) {
-      window.scrollBy({ top: 10, behavior: 'smooth' });
+    // Auto-scroll
+    const el = document.getElementById(`collection-${collectionId}`);
+    if (el) {
+      const rect = el.getBoundingClientRect();
+      if (rect.top < 120) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      if (rect.bottom > window.innerHeight - 120) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'end' });
+      }
     }
   };
 
@@ -63,6 +65,12 @@ export default function CollectionList({
 
   return (
     <div className="space-y-2">
+      {/* Scroll up indicator */}
+      <div className="flex justify-center py-1">
+       <div className="w-8 h-8 rounded-full border border-gray-300 dark:border-gray-600 flex items-center justify-center bg-white dark:bg-gray-800 shadow-sm">
+        <ChevronRight className="h-4 w-4 text-gray-400 -rotate-90" />
+       </div>
+      </div>
       <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Collections</h3>
       {collections.length === 0 ? (
         <p className="text-sm text-muted-foreground">No collections yet</p>
@@ -70,6 +78,7 @@ export default function CollectionList({
         collections.map((col) => (
           <div
             key={col.id}
+            id={`collection-${col.id}`}
             className={`border rounded-lg overflow-hidden transition-colors ${dragOverId === col.id ? 'border-primary bg-primary/5' : ''}`}
             onDragOver={(e) => handleDragOver(e, col.id)}
             onDragLeave={handleDragLeave}
