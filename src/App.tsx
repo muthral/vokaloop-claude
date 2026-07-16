@@ -155,8 +155,8 @@ export default function App() {
       <nav className="sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b px-6 py-4">
         <div className="max-w-xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <img src="/logo.svg" alt="VokaLoop" className="h-9 w-9 -mb-1" />
-            <h1 className="text-2xl font-bold text-foreground">VokaLoop</h1>
+            <img src="/logo.svg" alt="VokaLoop" className="h-10 w-10 -mb-2" />
+            <h1 className="text-2xl font-bold text-foreground">vokaloop</h1>
           </div>
           <div className="flex items-center gap-3">
             <DarkModeToggle />
