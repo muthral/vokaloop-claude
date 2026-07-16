@@ -1,5 +1,5 @@
 // src/components/library/CollectionList.tsx
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Folder, FolderOpen, Pencil, Trash2, ChevronRight, Check, X, Share2, ChevronUp } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -25,59 +25,54 @@ export default function CollectionList({
   const [editName, setEditName] = useState('');
   const [dragOverId, setDragOverId] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const scrollIntervalRef = useRef<number | null>(null);
 
   useEffect(() => {
-  const onDragStart = () => {
-    setIsDragging(true);
-    document.body.classList.add('dragging');
-  };
-  const onDragEnd = () => {
-    setIsDragging(false);
-    document.body.classList.remove('dragging');
-  };
-  document.addEventListener('dragstart', onDragStart);
-  document.addEventListener('dragend', onDragEnd);
-  return () => {
-    document.removeEventListener('dragstart', onDragStart);
-    document.removeEventListener('dragend', onDragEnd);
-    document.body.classList.remove('dragging');
-  };
-}, []);
+    const onDragStart = () => {
+      setIsDragging(true);
+      document.body.classList.add('dragging');
+    };
+    const onDragEnd = () => {
+      setIsDragging(false);
+      document.body.classList.remove('dragging');
+      if (scrollIntervalRef.current) {
+        cancelAnimationFrame(scrollIntervalRef.current);
+        scrollIntervalRef.current = null;
+      }
+    };
+    document.addEventListener('dragstart', onDragStart);
+    document.addEventListener('dragend', onDragEnd);
+    return () => {
+      document.removeEventListener('dragstart', onDragStart);
+      document.removeEventListener('dragend', onDragEnd);
+      document.body.classList.remove('dragging');
+      if (scrollIntervalRef.current) {
+        cancelAnimationFrame(scrollIntervalRef.current);
+      }
+    };
+  }, []);
 
-  // Auto-scroll terus-menerus selama drag
+  // Auto-scroll saat drag
   useEffect(() => {
     if (!isDragging) return;
 
-    let rafId: number;
-    const speed = 20;
-
     const scroll = () => {
-      // Ga bisa deteksi posisi mouse di luar dragOver, 
-      // jadi kita pakai approach: scroll ke atas kalau dragOverId kosong & user di atas
-      // Tapi lebih simpel: ga auto-scroll terus, cuma pas dragOver
-      rafId = requestAnimationFrame(scroll);
+      document.documentElement.scrollTop = Math.max(0, document.documentElement.scrollTop - 8);
+      scrollIntervalRef.current = requestAnimationFrame(scroll);
     };
 
-    // Start
-    rafId = requestAnimationFrame(scroll);
-    return () => cancelAnimationFrame(rafId);
+    scrollIntervalRef.current = requestAnimationFrame(scroll);
+    return () => {
+      if (scrollIntervalRef.current) {
+        cancelAnimationFrame(scrollIntervalRef.current);
+      }
+    };
   }, [isDragging]);
 
   const handleDragOver = (e: React.DragEvent, collectionId: string) => {
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
     setDragOverId(collectionId);
-
-    const y = e.clientY;
-    const TOP_ZONE = window.innerHeight * 0.35; // 40% atas layar
-    const BOTTOM_ZONE = window.innerHeight * 0.35; // 40% bawah layar
-    const SCROLL_SPEED = 40;
-
-    if (y < TOP_ZONE) {
-      document.documentElement.scrollTop = Math.max(0, document.documentElement.scrollTop - SCROLL_SPEED);
-    } else if (y > window.innerHeight - BOTTOM_ZONE) {
-      document.documentElement.scrollTop += SCROLL_SPEED;
-    }
   };
 
   const handleDragLeave = () => setDragOverId(null);
