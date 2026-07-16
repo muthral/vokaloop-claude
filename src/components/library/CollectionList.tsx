@@ -27,15 +27,22 @@ export default function CollectionList({
   const [isDragging, setIsDragging] = useState(false);
 
   useEffect(() => {
-    const onDragStart = () => setIsDragging(true);
-    const onDragEnd = () => setIsDragging(false);
-    document.addEventListener('dragstart', onDragStart);
-    document.addEventListener('dragend', onDragEnd);
-    return () => {
-      document.removeEventListener('dragstart', onDragStart);
-      document.removeEventListener('dragend', onDragEnd);
-    };
-  }, []);
+  const onDragStart = () => {
+    setIsDragging(true);
+    document.body.classList.add('dragging');
+  };
+  const onDragEnd = () => {
+    setIsDragging(false);
+    document.body.classList.remove('dragging');
+  };
+  document.addEventListener('dragstart', onDragStart);
+  document.addEventListener('dragend', onDragEnd);
+  return () => {
+    document.removeEventListener('dragstart', onDragStart);
+    document.removeEventListener('dragend', onDragEnd);
+    document.body.classList.remove('dragging');
+  };
+}, []);
 
   // Auto-scroll terus-menerus selama drag
   useEffect(() => {
@@ -62,8 +69,8 @@ export default function CollectionList({
     setDragOverId(collectionId);
 
     const y = e.clientY;
-    const TOP_ZONE = window.innerHeight * 0.4; // 40% atas layar
-    const BOTTOM_ZONE = window.innerHeight * 0.4; // 40% bawah layar
+    const TOP_ZONE = window.innerHeight * 0.35; // 40% atas layar
+    const BOTTOM_ZONE = window.innerHeight * 0.35; // 40% bawah layar
     const SCROLL_SPEED = 40;
 
     if (y < TOP_ZONE) {
