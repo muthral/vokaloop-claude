@@ -35,12 +35,16 @@ export default function SharedCollectionPage({ shareId, onClose, onBack }: Share
     if (!user) return;
     setSaving(true);
     try {
-      // Bikin collection baru
-      const { data: newCol } = await supabase
+      const { data: newCol, error: colError } = await supabase
         .from('collections')
         .insert({ user_id: user.id, name: `${collection?.name || 'Shared'} (from share)` })
         .select()
         .single();
+
+      if (colError || !newCol) {
+        console.error('Failed to create collection:', colError);
+        return;
+      }
 
       for (const nb of notebooks) {
         const newNb = await notebookRepository.createWithContent(user.id, {
@@ -51,11 +55,14 @@ export default function SharedCollectionPage({ shareId, onClose, onBack }: Share
           targetLang: nb.targetLang || 'id-ID',
           globalLang: nb.globalLang || 'en-US',
         });
-        if (newCol) {
-          await supabase.from('collection_notebooks').insert({
-            collection_id: newCol.id,
-            notebook_id: newNb.id,
-          });
+
+        const { error: linkError } = await supabase.from('collection_notebooks').insert({
+          collection_id: newCol.id,
+          notebook_id: newNb.id,
+        });
+
+        if (linkError) {
+          console.error('Failed to link notebook to collection:', linkError);
         }
       }
       setSaved(true);
