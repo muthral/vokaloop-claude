@@ -75,7 +75,15 @@ export default function App() {
   const { play, pause, resume, stop, next, previous, currentIndex, currentWord, status, settings, updateSettings } = useSpeechPlayer(words);
   useWakeLock(status);
 
-  const handleBackToLibrary = useCallback(() => setPage('library'), []);
+  const handleBackToLibrary = useCallback(() => {
+    window.history.replaceState({}, '', '/');
+    setPage('library');
+  }, []);
+
+  const handleBackToPlayer = useCallback(() => {
+    window.history.replaceState({}, '', '/');
+    setPage('player');
+  }, []);
 
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     const target = e.target as HTMLElement;
@@ -184,9 +192,13 @@ export default function App() {
         {window.location.pathname === '/reset-password' ? (
           <ResetPasswordPage />
         ) : page === 'shared-folder' && sharedCollectionId ? (
-          <SharedCollectionPage shareId={sharedCollectionId} onClose={() => setPage('player')} />
+          <SharedCollectionPage
+            shareId={sharedCollectionId}
+            onClose={handleBackToPlayer}
+            onBack={handleBackToPlayer}
+          />
         ) : page === 'shared' && sharedNotebookId ? (
-          <SharedNotebookPage shareId={sharedNotebookId} onSave={(id) => { if (!user) setShowAuth(true); else { setActiveNotebookId(id); setPage('library'); } }} onClose={() => setPage('player')} />
+          <SharedNotebookPage shareId={sharedNotebookId} onSave={(id) => { if (!user) setShowAuth(true); else { setActiveNotebookId(id); setPage('library'); } }} onClose={handleBackToPlayer} />
         ) : page === 'library' ? (
           <LibraryPage
             notebooks={notebooks}
@@ -194,7 +206,7 @@ export default function App() {
             onPlayNotebook={handlePlayFromLibrary}
             onEditNotebook={(id) => { setActiveNotebookId(id); setReadingMode(false); setPage('editor'); }}
             onReadNotebook={handleReadNotebook}
-            onClose={() => setPage('player')}
+            onClose={handleBackToPlayer}
             onNewNotebook={handleNewNotebookClick}
             onNotebookDeleted={handleNotebookDeleted}
             onNotebookUpdated={handleNotebookUpdated}

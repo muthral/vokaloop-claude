@@ -10,9 +10,10 @@ import type { Collection, Notebook } from '@/types';
 interface SharedCollectionPageProps {
   shareId: string;
   onClose: () => void;
+  onBack: () => void;
 }
 
-export default function SharedCollectionPage({ shareId, onClose }: SharedCollectionPageProps) {
+export default function SharedCollectionPage({ shareId, onClose, onBack }: SharedCollectionPageProps) {
   const { user } = useAuth();
   const [collection, setCollection] = useState<Collection | null>(null);
   const [notebooks, setNotebooks] = useState<Notebook[]>([]);
@@ -51,13 +52,18 @@ export default function SharedCollectionPage({ shareId, onClose }: SharedCollect
     }
   };
 
+  const handleBack = () => {
+    window.history.replaceState({}, '', '/');
+    onBack();
+  };
+
   if (loading) return <div className="text-center py-8 text-muted-foreground">Loading...</div>;
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={onClose}><ArrowLeft className="h-5 w-5" /></Button>
+          <Button variant="ghost" size="icon" onClick={handleBack}><ArrowLeft className="h-5 w-5" /></Button>
           <div>
             <h2 className="text-xl font-bold">{collection?.name || 'Shared Collection'}</h2>
             <p className="text-xs text-muted-foreground">{notebooks.length} notebooks</p>
