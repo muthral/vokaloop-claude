@@ -43,9 +43,9 @@ export default function CollectionList({
     setDragOverId(collectionId);
 
     const y = e.clientY;
-    if (y < 120) {
+    if (y < 80) {
       window.scrollBy({ top: -15, behavior: 'instant' });
-    } else if (y > window.innerHeight - 120) {
+    } else if (y > window.innerHeight - 80) {
       window.scrollBy({ top: 15, behavior: 'instant' });
     }
   };
