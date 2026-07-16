@@ -1,6 +1,6 @@
 // src/components/library/CollectionList.tsx
-import { useState } from 'react';
-import { Folder, FolderOpen, Pencil, Trash2, ChevronRight, Check, X, Share2 } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Folder, FolderOpen, Pencil, Trash2, ChevronRight, Check, X, Share2, ChevronUp } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import type { Collection, Notebook } from '@/types';
@@ -24,22 +24,29 @@ export default function CollectionList({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
   const [dragOverId, setDragOverId] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+
+  useEffect(() => {
+    const onDragStart = () => setIsDragging(true);
+    const onDragEnd = () => setIsDragging(false);
+    document.addEventListener('dragstart', onDragStart);
+    document.addEventListener('dragend', onDragEnd);
+    return () => {
+      document.removeEventListener('dragstart', onDragStart);
+      document.removeEventListener('dragend', onDragEnd);
+    };
+  }, []);
 
   const handleDragOver = (e: React.DragEvent, collectionId: string) => {
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
     setDragOverId(collectionId);
 
-    // Auto-scroll
-    const el = document.getElementById(`collection-${collectionId}`);
-    if (el) {
-      const rect = el.getBoundingClientRect();
-      if (rect.top < 120) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-      if (rect.bottom > window.innerHeight - 120) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'end' });
-      }
+    const y = e.clientY;
+    if (y < 120) {
+      window.scrollBy({ top: -15, behavior: 'instant' });
+    } else if (y > window.innerHeight - 120) {
+      window.scrollBy({ top: 15, behavior: 'instant' });
     }
   };
 
@@ -65,12 +72,14 @@ export default function CollectionList({
 
   return (
     <div className="space-y-2">
-      {/* Scroll up indicator */}
-      <div className="flex justify-center py-1">
-       <div className="w-8 h-8 rounded-full border border-gray-300 dark:border-gray-600 flex items-center justify-center bg-white dark:bg-gray-800 shadow-sm">
-        <ChevronRight className="h-4 w-4 text-gray-400 -rotate-90" />
-       </div>
-      </div>
+      {isDragging && (
+        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none">
+          <div className="w-10 h-10 rounded-full border border-gray-300 dark:border-gray-600 flex items-center justify-center bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm shadow-md">
+            <ChevronUp className="h-5 w-5 text-gray-400" />
+          </div>
+        </div>
+      )}
+
       <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Collections</h3>
       {collections.length === 0 ? (
         <p className="text-sm text-muted-foreground">No collections yet</p>
@@ -120,16 +129,10 @@ export default function CollectionList({
                   <p className="text-xs text-muted-foreground italic">Drag notebooks here</p>
                 ) : (
                   getNotebooksInCol(col.id).map((nb) => (
-                    <div
-                      key={nb.id}
-                      className="text-sm px-2 py-1 bg-muted/30 rounded flex items-center justify-between hover:bg-muted/50"
-                    >
+                    <div key={nb.id} className="text-sm px-2 py-1 bg-muted/30 rounded flex items-center justify-between hover:bg-muted/50">
                       <span className="cursor-pointer" onClick={() => onReadNotebook(nb.id)}>📓 {nb.title}</span>
                       {onRemoveNotebook && (
-                        <button
-                          className="text-xs text-muted-foreground hover:text-destructive ml-2"
-                          onClick={(e) => { e.stopPropagation(); onRemoveNotebook(col.id, nb.id); }}
-                        >
+                        <button className="text-xs text-muted-foreground hover:text-destructive ml-2" onClick={(e) => { e.stopPropagation(); onRemoveNotebook(col.id, nb.id); }}>
                           ✕
                         </button>
                       )}

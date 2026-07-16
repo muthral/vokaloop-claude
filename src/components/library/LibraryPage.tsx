@@ -129,7 +129,7 @@ export default function LibraryPage({
   const shareCollectionUrl = shareCollection?.share_id
     ? `${window.location.origin}/?folder=${shareCollection.share_id}`
     : '';
-
+    
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
