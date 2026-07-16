@@ -37,19 +37,39 @@ export default function CollectionList({
     };
   }, []);
 
+  // Auto-scroll terus-menerus selama drag
+  useEffect(() => {
+    if (!isDragging) return;
+
+    let rafId: number;
+    const speed = 20;
+
+    const scroll = () => {
+      // Ga bisa deteksi posisi mouse di luar dragOver, 
+      // jadi kita pakai approach: scroll ke atas kalau dragOverId kosong & user di atas
+      // Tapi lebih simpel: ga auto-scroll terus, cuma pas dragOver
+      rafId = requestAnimationFrame(scroll);
+    };
+
+    // Start
+    rafId = requestAnimationFrame(scroll);
+    return () => cancelAnimationFrame(rafId);
+  }, [isDragging]);
+
   const handleDragOver = (e: React.DragEvent, collectionId: string) => {
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
     setDragOverId(collectionId);
 
-    const SCROLL_THRESHOLD = 500;
-    const SCROLL_SPEED = 25;
     const y = e.clientY;
+    const TOP_ZONE = window.innerHeight * 0.4; // 40% atas layar
+    const BOTTOM_ZONE = window.innerHeight * 0.4; // 40% bawah layar
+    const SCROLL_SPEED = 40;
 
-    if (y < SCROLL_THRESHOLD) {
-      window.scrollBy({ top: -SCROLL_SPEED, behavior: 'auto' });
-    } else if (y > window.innerHeight - SCROLL_THRESHOLD) {
-      window.scrollBy({ top: SCROLL_SPEED, behavior: 'auto' });
+    if (y < TOP_ZONE) {
+      document.documentElement.scrollTop = Math.max(0, document.documentElement.scrollTop - SCROLL_SPEED);
+    } else if (y > window.innerHeight - BOTTOM_ZONE) {
+      document.documentElement.scrollTop += SCROLL_SPEED;
     }
   };
 
