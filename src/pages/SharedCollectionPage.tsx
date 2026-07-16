@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/useAuth';
 import { notebookRepository } from '@/services/notebookRepository';
 import { getCollectionByShareId } from '@/services/collection';
+import { supabase } from '@/lib/supabase';
 import type { Collection, Notebook } from '@/types';
 
 interface SharedCollectionPageProps {
@@ -34,8 +35,15 @@ export default function SharedCollectionPage({ shareId, onClose, onBack }: Share
     if (!user) return;
     setSaving(true);
     try {
+      // Bikin collection baru
+      const { data: newCol } = await supabase
+        .from('collections')
+        .insert({ user_id: user.id, name: `${collection?.name || 'Shared'} (from share)` })
+        .select()
+        .single();
+
       for (const nb of notebooks) {
-        await notebookRepository.createWithContent(user.id, {
+        const newNb = await notebookRepository.createWithContent(user.id, {
           title: nb.title,
           mode: nb.mode,
           content: nb.content,
@@ -43,6 +51,12 @@ export default function SharedCollectionPage({ shareId, onClose, onBack }: Share
           targetLang: nb.targetLang || 'id-ID',
           globalLang: nb.globalLang || 'en-US',
         });
+        if (newCol) {
+          await supabase.from('collection_notebooks').insert({
+            collection_id: newCol.id,
+            notebook_id: newNb.id,
+          });
+        }
       }
       setSaved(true);
     } catch (err) {

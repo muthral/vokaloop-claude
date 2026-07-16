@@ -174,7 +174,10 @@ export default function App() {
           </div>
           <div className="flex items-center gap-3">
             <DarkModeToggle />
-            <Button variant="link" onClick={() => setPage(page === 'library' ? 'player' : 'library')}>
+            <Button variant="link" onClick={() => {
+              window.history.replaceState({}, '', '/');
+              setPage(page === 'library' ? 'player' : 'library');
+            }}>
               {navLabel}
             </Button>
             {user ? (
