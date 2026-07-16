@@ -135,6 +135,10 @@ export default function App() {
     setNotebooks(prev => prev.filter(n => n.id !== id));
   };
 
+  const handleNotebookUpdated = (id: string, updates: Partial<Notebook>) => {
+    setNotebooks(prev => prev.map(n => n.id === id ? { ...n, ...updates } : n));
+  };
+
   const handleReadNotebook = (id: string) => {
     setActiveNotebookId(id);
     setReadingMode(true);
@@ -150,7 +154,10 @@ export default function App() {
     <main className="min-h-screen bg-background">
       <nav className="sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b px-6 py-4">
         <div className="max-w-xl mx-auto flex items-center justify-between">
-          <h1 className="text-3xl font-bold text-foreground">VokaLoop</h1>
+          <div className="flex items-center gap-2">
+            <img src="/logo.svg" alt="VokaLoop" className="h-9 w-9 -mb-1" />
+            <h1 className="text-2xl font-bold text-foreground">VokaLoop</h1>
+          </div>
           <div className="flex items-center gap-3">
             <DarkModeToggle />
             <Button variant="link" onClick={() => setPage(page === 'library' ? 'player' : 'library')}>
@@ -182,6 +189,7 @@ export default function App() {
             onClose={() => setPage('player')}
             onNewNotebook={handleNewNotebookClick}
             onNotebookDeleted={handleNotebookDeleted}
+            onNotebookUpdated={handleNotebookUpdated}
             onLoginPrompt={() => setShowLoginPrompt(true)}
             isLoggedIn={!!user}
           />

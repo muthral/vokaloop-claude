@@ -19,6 +19,7 @@ interface LibraryPageProps {
   onClose: () => void;
   onNewNotebook?: () => void;
   onNotebookDeleted?: (id: string) => void;
+  onNotebookUpdated?: (id: string, updates: Partial<Notebook>) => void;
   onLoginPrompt?: () => void;
   isLoggedIn?: boolean;
 }
@@ -32,10 +33,11 @@ export default function LibraryPage({
   onClose,
   onNewNotebook,
   onNotebookDeleted,
+  onNotebookUpdated,
   onLoginPrompt,
   isLoggedIn,
 }: LibraryPageProps) {
-  const { collections, loadCollections, createCollection, renameCollection, removeCollection } = useCollection(userId);
+  const { collections, loadCollections, createCollection, renameCollection, removeCollection, addToCollection } = useCollection(userId);
   const [newColName, setNewColName] = useState('');
   const [showNewCol, setShowNewCol] = useState(false);
   const [shareNotebook, setShareNotebook] = useState<Notebook | null>(null);
@@ -72,6 +74,12 @@ export default function LibraryPage({
     setShareNotebook({ ...shareNotebook, is_published: false, share_id: null });
   };
 
+  const handleDropOnCollection = async (collectionId: string, notebookId: string) => {
+    await addToCollection(collectionId, notebookId);
+    // Update local state
+    onNotebookUpdated?.(notebookId, { user_id: collectionId } as any);
+  };
+
   const shareUrl = shareNotebook?.share_id
     ? `${window.location.origin}/?share=${shareNotebook.share_id}`
     : '';
@@ -83,7 +91,13 @@ export default function LibraryPage({
         <Button variant="outline" size="sm" onClick={onNewNotebook}>+ New Notebook</Button>
       </div>
 
-      <CollectionList collections={collections} onRename={renameCollection} onDelete={removeCollection} />
+      <CollectionList
+        collections={collections}
+        notebooks={notebooks}
+        onRename={renameCollection}
+        onDelete={removeCollection}
+        onDrop={handleDropOnCollection}
+      />
 
       {showNewCol ? (
         <div className="flex gap-2">
