@@ -42,11 +42,14 @@ export default function CollectionList({
     e.dataTransfer.dropEffect = 'move';
     setDragOverId(collectionId);
 
+    const SCROLL_THRESHOLD = 150;
+    const SCROLL_SPEED = 25;
     const y = e.clientY;
-    if (y < 80) {
-      window.scrollBy({ top: -15, behavior: 'instant' });
-    } else if (y > window.innerHeight - 80) {
-      window.scrollBy({ top: 15, behavior: 'instant' });
+
+    if (y < SCROLL_THRESHOLD) {
+      window.scrollBy({ top: -SCROLL_SPEED, behavior: 'auto' });
+    } else if (y > window.innerHeight - SCROLL_THRESHOLD) {
+      window.scrollBy({ top: SCROLL_SPEED, behavior: 'auto' });
     }
   };
 
@@ -73,7 +76,7 @@ export default function CollectionList({
   return (
     <div className="space-y-2">
       {isDragging && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none">
+        <div className="fixed top-24 left-1/2 -translate-x-1/2 z-50 pointer-events-none">
           <div className="w-10 h-10 rounded-full border border-gray-300 dark:border-gray-600 flex items-center justify-center bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm shadow-md">
             <ChevronUp className="h-5 w-5 text-gray-400" />
           </div>
