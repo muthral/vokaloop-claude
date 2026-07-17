@@ -206,3 +206,10 @@ input[type="range"] {
 body.dragging {
   overflow: auto !important;
 }
+
+/* Disable transitions on dark mode toggle */
+.no-transitions * {
+  transition: none !important;
+}
+
+

@@ -56,16 +56,19 @@ export default function App() {
   const [showProfile, setShowProfile] = useState(false);
   const [sharedNotebook, setSharedNotebook] = useState<Notebook | null>(null);
 
-  // Dark mode state
   const [darkMode, setDarkMode] = useState(() => {
     if (typeof window === 'undefined') return false;
     return document.documentElement.classList.contains('dark');
   });
 
   const handleToggleDarkMode = () => {
+    document.documentElement.classList.add('no-transitions');
     setDarkMode(!darkMode);
     document.documentElement.classList.toggle('dark');
     localStorage.setItem('theme', !darkMode ? 'dark' : 'light');
+    setTimeout(() => {
+      document.documentElement.classList.remove('no-transitions');
+    }, 50);
   };
 
   const navigate = useCallback((newPage: Page) => {
@@ -202,8 +205,8 @@ export default function App() {
       <nav className="sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b px-4 sm:px-6 py-3 sm:py-4">
         <div className="max-w-xl mx-auto flex items-center justify-between gap-2 sm:gap-3">
           <div className="flex items-center gap-2 sm:gap-2 flex-shrink min-w-0">
-            <img src="/logo.svg" alt="VokaLoop" className="h-8 w-8 sm:h-10 sm:w-10 block dark:hidden flex-shrink-0" />
-            <img src="/logo-dark.svg" alt="VokaLoop" className="h-8 w-8 sm:h-10 sm:w-10 hidden dark:block flex-shrink-0" />
+            <img src="/logo.svg" alt="vokaloop" className="h-8 w-8 sm:h-10 sm:w-10 block dark:hidden flex-shrink-0" />
+            <img src="/logo-dark.svg" alt="vokaloop" className="h-8 w-8 sm:h-10 sm:w-10 hidden dark:block flex-shrink-0" />
             <h1 className="text-lg sm:text-2xl font-bold text-foreground truncate">vokaloop</h1>
           </div>
           <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
@@ -276,10 +279,16 @@ export default function App() {
                 <Button variant="ghost" size="sm" onClick={handleClearNotebook}>Clear</Button>
               </div>
             )}
-            <CurrentWord word={currentWord} />
+            <CurrentWord word={currentWord} hasContent={vocabText.trim().length > 0} />
             <PlaybackControls status={status} onPlay={play} onPause={pause} onResume={resume} onStop={stop} onPrevious={previous} onNext={next} />
             <Progress currentIndex={currentIndex} totalWords={words.length} />
-            <textarea className="w-full min-h-[200px] p-4 rounded-lg border resize-y player-textarea" value={vocabText} onChange={(e) => { setVocabText(e.target.value); setIsFromNotebook(false); }} placeholder="Enter one vocabulary item per line." readOnly={isFromNotebook} />
+            <textarea
+              className="w-full min-h-[200px] p-4 rounded-lg border resize-y player-textarea"
+              value={vocabText}
+              onChange={(e) => { setVocabText(e.target.value); setIsFromNotebook(false); }}
+              placeholder={"1. Type your first word here\n2. Add another word on this line\n3. Keep going"}
+              readOnly={isFromNotebook}
+            />
             <SettingsPanel settings={settings} updateSettings={updateSettings} isPremium={true} disabled={isFromNotebook} />
           </>
         )}
