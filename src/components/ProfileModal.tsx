@@ -43,17 +43,17 @@ export default function ProfileModal({ isOpen, onClose, user, onLogout, darkMode
             <span className="text-sm text-muted-foreground">Appearance</span>
             <div className="flex gap-2 mt-2">
               <button
-                onClick={() => !darkMode && onToggleDarkMode()}
+                onClick={() => darkMode && onToggleDarkMode()}
                 className={`flex-1 py-2 px-3 rounded-lg border text-sm flex items-center justify-center gap-2 transition-colors ${
-                  !darkMode ? 'bg-primary text-primary-foreground border-primary' : 'border-gray-300 dark:border-gray-600'
+                  !darkMode ? 'bg-primary text-primary-foreground border-primary' : 'border-gray-300 dark:border-gray-600 hover:bg-muted'
                 }`}
               >
                 <Sun className="h-4 w-4" /> Light
               </button>
               <button
-                onClick={() => darkMode && onToggleDarkMode()}
+                onClick={() => !darkMode && onToggleDarkMode()}
                 className={`flex-1 py-2 px-3 rounded-lg border text-sm flex items-center justify-center gap-2 transition-colors ${
-                  darkMode ? 'bg-primary text-primary-foreground border-primary' : 'border-gray-300 dark:border-gray-600'
+                  darkMode ? 'bg-primary text-primary-foreground border-primary' : 'border-gray-300 dark:border-gray-600 hover:bg-muted'
                 }`}
               >
                 <Moon className="h-4 w-4" /> Dark
