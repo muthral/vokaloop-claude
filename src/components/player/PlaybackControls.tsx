@@ -30,8 +30,8 @@ export default function PlaybackControls({
 
       {status === 'playing' && (
         <>
-          <Button size="lg" onClick={onPause} className="rounded-full h-14 w-14">
-            <Pause className="h-6 w-6" />
+          <Button variant="outline" size="icon" onClick={onPause} aria-label="Pause">
+            <Pause className="h-5 w-5" />
           </Button>
           <Button variant="outline" size="icon" onClick={onStop} aria-label="Stop">
             <StopCircle className="h-5 w-5" />
