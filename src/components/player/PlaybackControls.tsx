@@ -41,8 +41,8 @@ export default function PlaybackControls({
 
       {status === 'paused' && (
         <>
-          <Button size="lg" onClick={onResume} className="rounded-full h-14 w-14">
-            <Play className="h-6 w-6" />
+          <Button variant="outline" size="icon" onClick={onResume} aria-label="Resume">
+            <Play className="h-5 w-5" />
           </Button>
           <Button variant="outline" size="icon" onClick={onStop} aria-label="Stop">
             <StopCircle className="h-5 w-5" />

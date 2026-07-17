@@ -1,7 +1,7 @@
 // src/components/library/CollectionList.tsx
 import { useState, useEffect, useRef } from 'react';
 import { Folder, FolderOpen, Pencil, Trash2, ChevronRight, Check, X, Share2, ChevronUp } from 'lucide-react';
-import { Input } from '@/components/ui/input';
+import { Input } from '@/components/ui/input'; 
 import { Button } from '@/components/ui/button';
 import type { Collection, Notebook } from '@/types';
 
@@ -9,6 +9,7 @@ interface CollectionListProps {
   collections: Collection[];
   notebooks: Notebook[];
   collectionNotebooks: Record<string, string[]>;
+  loading?: boolean;
   onRename: (id: string, name: string) => void;
   onDelete: (id: string) => void;
   onDrop: (collectionId: string, notebookId: string) => void;
@@ -18,15 +19,15 @@ interface CollectionListProps {
 }
 
 export default function CollectionList({
-  collections, notebooks, collectionNotebooks, onRename, onDelete, onDrop, onReadNotebook, onShareCollection, onRemoveNotebook
+  collections, notebooks, collectionNotebooks, loading, onRename, onDelete, onDrop, onReadNotebook, onShareCollection, onRemoveNotebook
 }: CollectionListProps) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
   const [dragOverId, setDragOverId] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const scrollIntervalRef = useRef<number | null>(null);
 
+  
   useEffect(() => {
     const onDragStart = () => {
       setIsDragging(true);
@@ -52,15 +53,14 @@ export default function CollectionList({
     };
   }, []);
 
-  // Auto-scroll saat drag
+  const scrollIntervalRef = useRef<number | null>(null);
+
   useEffect(() => {
     if (!isDragging) return;
-
     const scroll = () => {
       document.documentElement.scrollTop = Math.max(0, document.documentElement.scrollTop - 8);
       scrollIntervalRef.current = requestAnimationFrame(scroll);
     };
-
     scrollIntervalRef.current = requestAnimationFrame(scroll);
     return () => {
       if (scrollIntervalRef.current) {
@@ -106,7 +106,14 @@ export default function CollectionList({
       )}
 
       <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Collections</h3>
-      {collections.length === 0 ? (
+
+      {loading ? (
+        <div className="space-y-2">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-12 bg-muted animate-pulse rounded-lg" />
+          ))}
+        </div>
+      ) : collections.length === 0 ? (
         <p className="text-sm text-muted-foreground">No collections yet</p>
       ) : (
         collections.map((col) => (

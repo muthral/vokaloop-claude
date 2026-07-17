@@ -210,7 +210,7 @@ export default function App() {
             <h1 className="text-lg sm:text-2xl font-bold text-foreground truncate">vokaloop</h1>
           </div>
           <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
-            <DarkModeToggle />
+            <DarkModeToggle darkMode={darkMode} onToggle={handleToggleDarkMode} />
             <Button variant="link" className="text-sm sm:text-base px-1 sm:px-2 h-auto" onClick={() => navigate(page === 'library' ? 'player' : 'library')}>
               {navLabel}
             </Button>

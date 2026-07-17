@@ -39,7 +39,7 @@ export default function LibraryPage({
   onLoginPrompt,
   isLoggedIn,
 }: LibraryPageProps) {
-  const { collections, collectionNotebooks, loadCollections, createCollection, renameCollection, removeCollection, addToCollection, removeFromCollection } = useCollection(userId);
+  const { collections, collectionNotebooks, loading, loadCollections, createCollection, renameCollection, removeCollection, addToCollection, removeFromCollection } = useCollection(userId);
   const [newColName, setNewColName] = useState('');
   const [showNewCol, setShowNewCol] = useState(false);
   const [shareNotebook, setShareNotebook] = useState<Notebook | null>(null);
@@ -129,7 +129,7 @@ export default function LibraryPage({
   const shareCollectionUrl = shareCollection?.share_id
     ? `${window.location.origin}/?folder=${shareCollection.share_id}`
     : '';
-    
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -141,6 +141,7 @@ export default function LibraryPage({
         collections={collections}
         notebooks={notebooks}
         collectionNotebooks={collectionNotebooks}
+        loading={loading}
         onRename={renameCollection}
         onDelete={handleDeleteCollection}
         onDrop={handleDropOnCollection}
