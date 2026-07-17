@@ -56,6 +56,18 @@ export default function App() {
   const [showProfile, setShowProfile] = useState(false);
   const [sharedNotebook, setSharedNotebook] = useState<Notebook | null>(null);
 
+  // Dark mode state
+  const [darkMode, setDarkMode] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return document.documentElement.classList.contains('dark');
+  });
+
+  const handleToggleDarkMode = () => {
+    setDarkMode(!darkMode);
+    document.documentElement.classList.toggle('dark');
+    localStorage.setItem('theme', !darkMode ? 'dark' : 'light');
+  };
+
   const navigate = useCallback((newPage: Page) => {
     window.history.pushState({}, '', PAGE_PATHS[newPage]);
     setPage(newPage);
@@ -187,24 +199,24 @@ export default function App() {
 
   return (
     <main className="min-h-screen bg-background">
-      <nav className="sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b px-3 sm:px-6 py-2.5 sm:py-4">
-        <div className="max-w-xl mx-auto flex items-center justify-between gap-1">
-          <div className="flex items-center gap-1 sm:gap-2 flex-shrink min-w-0">
-            <img src="/logo.svg" alt="VokaLoop" className="h-6 w-6 sm:h-10 sm:w-10 -mb-0.5 sm:-mb-2 block dark:hidden flex-shrink-0" />
-            <img src="/logo-dark.svg" alt="VokaLoop" className="h-6 w-6 sm:h-10 sm:w-10 -mb-0.5 sm:-mb-2 hidden dark:block flex-shrink-0" />
-            <h1 className="text-sm sm:text-2xl font-bold text-foreground truncate">vokaloop</h1>
+      <nav className="sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b px-4 sm:px-6 py-3 sm:py-4">
+        <div className="max-w-xl mx-auto flex items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-2 flex-shrink min-w-0">
+            <img src="/logo.svg" alt="VokaLoop" className="h-8 w-8 sm:h-10 sm:w-10 block dark:hidden flex-shrink-0" />
+            <img src="/logo-dark.svg" alt="VokaLoop" className="h-8 w-8 sm:h-10 sm:w-10 hidden dark:block flex-shrink-0" />
+            <h1 className="text-lg sm:text-2xl font-bold text-foreground truncate">vokaloop</h1>
           </div>
-          <div className="flex items-center gap-0.5 sm:gap-3 flex-shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
             <DarkModeToggle />
-            <Button variant="link" className="text-xs sm:text-sm px-0.5 sm:px-2 h-auto" onClick={() => navigate(page === 'library' ? 'player' : 'library')}>
+            <Button variant="link" className="text-sm sm:text-base px-1 sm:px-2 h-auto" onClick={() => navigate(page === 'library' ? 'player' : 'library')}>
               {navLabel}
             </Button>
             {user ? (
-              <Button variant="ghost" size="icon" className="h-7 w-7 sm:h-5 sm:w-5" onClick={() => setShowProfile(true)} title="Profile">
-                <User className="h-3.5 w-3.5 sm:h-5 sm:w-5" />
+              <Button variant="ghost" size="icon" className="h-9 w-9 sm:h-10 sm:w-10" onClick={() => setShowProfile(true)} title="Profile">
+                <User className="h-4 w-4 sm:h-5 sm:w-5" />
               </Button>
             ) : (
-              <Button variant="link" size="sm" className="text-xs sm:text-sm px-0.5 sm:px-2 h-auto" onClick={() => setShowAuth(true)}>Sign In</Button>
+              <Button variant="link" size="sm" className="text-sm sm:text-base px-1 sm:px-2 h-auto" onClick={() => setShowAuth(true)}>Sign In</Button>
             )}
           </div>
         </div>
@@ -256,7 +268,7 @@ export default function App() {
           <>
             <div className="space-y-2">
               <Button className="w-full bg-primary/10 border border-primary text-primary hover:bg-primary/20" onClick={handleNewNotebookClick}>+ New Notebook</Button>
-              <Button variant="outline" className="w-full" onClick={() => navigate('library')}>Import from Notebook</Button>
+              <Button variant="outline" className="w-full border-dashed border-gray-400 dark:border-gray-500" onClick={() => navigate('library')}>Import from Notebook</Button>
             </div>
             {isFromNotebook && (
               <div className="flex items-center justify-between bg-muted/50 px-4 py-2 rounded-lg">
@@ -276,7 +288,14 @@ export default function App() {
       <AuthModal isOpen={showLoginPrompt} onClose={() => setShowLoginPrompt(false)} message="Create an account to unlock unlimited notebooks. Your first notebook is safe — sign in to save it to the cloud and create more." />
       <CreateNotebookModal isOpen={showCreateModal} onClose={() => setShowCreateModal(false)} onCreate={handleCreateNotebook} isPremium={true} />
       <AuthModal isOpen={showAuth && !showLoginPrompt} onClose={() => setShowAuth(false)} />
-      <ProfileModal isOpen={showProfile} onClose={() => setShowProfile(false)} user={user} onLogout={signOut} />
+      <ProfileModal
+        isOpen={showProfile}
+        onClose={() => setShowProfile(false)}
+        user={user}
+        onLogout={signOut}
+        darkMode={darkMode}
+        onToggleDarkMode={handleToggleDarkMode}
+      />
     </main>
   );
 }

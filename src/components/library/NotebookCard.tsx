@@ -106,3 +106,5 @@ export default function NotebookCard({ notebook, onPlay, onEdit, onDelete, onSha
     </Card>
   );
 }
+
+

@@ -1,23 +1,25 @@
 // src/components/ProfileModal.tsx
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { LogOut, User } from 'lucide-react';
+import { LogOut, User, Sun, Moon, FileText, Shield } from 'lucide-react';
 
 interface ProfileModalProps {
   isOpen: boolean;
   onClose: () => void;
   user: { email: string; full_name: string; is_premium: boolean } | null;
   onLogout: () => void;
+  darkMode: boolean;
+  onToggleDarkMode: () => void;
 }
 
-export default function ProfileModal({ isOpen, onClose, user, onLogout }: ProfileModalProps) {
+export default function ProfileModal({ isOpen, onClose, user, onLogout, darkMode, onToggleDarkMode }: ProfileModalProps) {
   if (!user) return null;
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>Profile</DialogTitle>
+          <DialogTitle>Settings</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
           <div className="flex items-center gap-3">
@@ -30,11 +32,42 @@ export default function ProfileModal({ isOpen, onClose, user, onLogout }: Profil
             </div>
           </div>
 
-          <div className="border-t pt-4 space-y-2">
+          <div className="border-t pt-4">
             <div className="flex justify-between">
               <span className="text-sm text-muted-foreground">Subscription</span>
               <span className="text-sm">{user.is_premium ? 'Premium' : 'Free'}</span>
             </div>
+          </div>
+
+          <div className="border-t pt-4">
+            <span className="text-sm text-muted-foreground">Appearance</span>
+            <div className="flex gap-2 mt-2">
+              <button
+                onClick={() => !darkMode && onToggleDarkMode()}
+                className={`flex-1 py-2 px-3 rounded-lg border text-sm flex items-center justify-center gap-2 transition-colors ${
+                  !darkMode ? 'bg-primary text-primary-foreground border-primary' : 'border-gray-300 dark:border-gray-600'
+                }`}
+              >
+                <Sun className="h-4 w-4" /> Light
+              </button>
+              <button
+                onClick={() => darkMode && onToggleDarkMode()}
+                className={`flex-1 py-2 px-3 rounded-lg border text-sm flex items-center justify-center gap-2 transition-colors ${
+                  darkMode ? 'bg-primary text-primary-foreground border-primary' : 'border-gray-300 dark:border-gray-600'
+                }`}
+              >
+                <Moon className="h-4 w-4" /> Dark
+              </button>
+            </div>
+          </div>
+
+          <div className="border-t pt-4 space-y-2">
+            <a href="/terms" target="_blank" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
+              <FileText className="h-4 w-4" /> Terms & Conditions
+            </a>
+            <a href="/privacy" target="_blank" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
+              <Shield className="h-4 w-4" /> Privacy Policy
+            </a>
           </div>
 
           <Button variant="outline" className="w-full text-destructive" onClick={onLogout}>
