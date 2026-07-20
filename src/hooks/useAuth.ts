@@ -1,6 +1,7 @@
 // src/hooks/useAuth.ts
 import { useState, useEffect, useCallback } from 'react';
 import * as authService from '../services/auth';
+import { supabase } from '../lib/supabase';
 import type { User } from '../types';
 
 export function useAuth() {
@@ -12,12 +13,19 @@ export function useAuth() {
       try {
         const session = await authService.getSession();
         if (session?.user) {
+          // Fetch premium status dari profiles
+          const { data: profile } = await supabase
+            .from('profiles')
+            .select('is_premium')
+            .eq('id', session.user.id)
+            .single();
+
           setUser({
             id: session.user.id,
             email: session.user.email ?? '',
             full_name: session.user.user_metadata?.full_name ?? '',
             avatar_url: session.user.user_metadata?.avatar_url ?? '',
-            is_premium: false,
+            is_premium: profile?.is_premium ?? false,
           });
         }
       } catch {
@@ -29,14 +37,20 @@ export function useAuth() {
 
     checkSession();
 
-    const subscription = authService.onAuthStateChange((session) => {
+    const subscription = authService.onAuthStateChange(async (session) => {
       if (session?.user) {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('is_premium')
+          .eq('id', session.user.id)
+          .single();
+
         setUser({
           id: session.user.id,
           email: session.user.email ?? '',
           full_name: session.user.user_metadata?.full_name ?? '',
           avatar_url: session.user.user_metadata?.avatar_url ?? '',
-          is_premium: false,
+          is_premium: profile?.is_premium ?? false,
         });
       } else {
         setUser(null);
