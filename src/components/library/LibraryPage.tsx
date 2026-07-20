@@ -10,6 +10,7 @@ import NotebookCard from './NotebookCard';
 import CollectionList from './CollectionList';
 import ShareModal from './ShareModal';
 import ConfirmModal from '@/components/ConfirmModal';
+import ImportModal from '@/components/ImportModal';
 import type { Notebook, Collection } from '@/types';
 
 interface LibraryPageProps {
@@ -46,6 +47,7 @@ export default function LibraryPage({
   const { collections, collectionNotebooks, loading, loadCollections, createCollection, renameCollection, removeCollection, addToCollection, removeFromCollection } = useCollection(userId);
   const [newColName, setNewColName] = useState('');
   const [showNewCol, setShowNewCol] = useState(false);
+  const [showImport, setShowImport] = useState(false);
   const [shareNotebook, setShareNotebook] = useState<Notebook | null>(null);
   const [shareCollection, setShareCollection] = useState<Collection | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ type: 'notebook' | 'collection'; id: string; name: string } | null>(null);
@@ -130,6 +132,21 @@ export default function LibraryPage({
     loadCollections();
   };
 
+  const handleImport = async (importedNotebooks: any[]) => {
+    for (const nb of importedNotebooks) {
+      await notebookRepository.createWithContent(userId, {
+        title: nb.title,
+        mode: nb.mode,
+        content: nb.content,
+        sourceLang: nb.sourceLang,
+        targetLang: nb.targetLang,
+        globalLang: nb.globalLang,
+      });
+    }
+    setShowImport(false);
+    loadCollections();
+  };
+
   const shareNotebookUrl = shareNotebook?.share_id
     ? `${window.location.origin}/?share=${shareNotebook.share_id}`
     : '';
@@ -142,7 +159,10 @@ export default function LibraryPage({
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h2 className="text-2xl font-bold">Library</h2>
-        <Button variant="outline" size="sm" onClick={onNewNotebook}>+ New Notebook</Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={onNewNotebook}>+ New Notebook</Button>
+          <Button variant="outline" size="sm" onClick={() => setShowImport(true)}>Import File</Button>
+        </div>
       </div>
 
       <CollectionList
@@ -215,6 +235,12 @@ export default function LibraryPage({
         onConfirm={confirmDelete}
         title={deleteTarget?.type === 'notebook' ? 'Delete Notebook' : 'Delete Collection'}
         description={deleteTarget ? `Are you sure you want to delete "${deleteTarget.name}"? ${deleteTarget.type === 'collection' ? 'The notebooks inside will not be deleted.' : 'This action cannot be undone.'}` : ''}
+      />
+
+      <ImportModal
+        isOpen={showImport}
+        onClose={() => setShowImport(false)}
+        onImport={handleImport}
       />
     </div>
   );

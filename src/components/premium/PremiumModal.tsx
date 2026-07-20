@@ -21,11 +21,9 @@ const FEATURES = [
 ];
 
 function getPrice(): { price: string; label: string } {
-  const locale = navigator.language || 'en-US';
-  const isIndonesia = locale === 'id-ID';
   return {
-    price: isIndonesia ? 'Rp 29.000' : '$4',
-    label: isIndonesia ? 'Rp 29.000/month' : '$4/month',
+    price: 'Rp 29.000',
+    label: 'Rp 29.000/month',
   };
 }
 

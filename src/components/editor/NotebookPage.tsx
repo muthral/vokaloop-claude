@@ -1,6 +1,6 @@
 // src/components/editor/NotebookPage.tsx
 import { useState, useEffect, useCallback } from 'react';
-import { ArrowLeft, Play, Save, Pencil } from 'lucide-react';
+import { ArrowLeft, Play, Save, Pencil, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { parseAudioBlocks, type AudioWord } from '@/utils/parseAudioBlocks';
 import { notebookRepository } from '@/services/notebookRepository';
@@ -128,6 +128,33 @@ export default function NotebookPage({
     if (notebookId && !readOnly) setSaveStatus('unsaved');
   }, [title, content]);
 
+  const handleExport = () => {
+    if (!notebookData) return;
+    const row: any = {
+      id: notebookData.id,
+      user_id: notebookData.user_id,
+      title: notebookData.title,
+      mode: notebookData.mode,
+      content: JSON.stringify(notebookData.content).replace(/"/g, '""'),
+      is_published: notebookData.is_published,
+      share_id: notebookData.share_id || '',
+      created_at: notebookData.created_at,
+      updated_at: notebookData.updated_at,
+      sourceLang: notebookData.sourceLang,
+      targetLang: notebookData.targetLang,
+      globalLang: notebookData.globalLang,
+    };
+    const headers = Object.keys(row);
+    const csv = headers.join(',') + '\n' + headers.map(h => `"${row[h]}"`).join(',');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${notebookData.title}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const words = parseAudioBlocks(content || getDefaultContent(mode, sourceLang, targetLang));
   const modeLabel = mode === 'focus' ? 'Focus' : mode === 'translate' ? 'Translate' : 'Custom';
   const statusText = saveStatus === 'saving' ? 'Saving...' : saveStatus === 'saved' ? 'Saved' : 'Unsaved';
@@ -147,29 +174,20 @@ export default function NotebookPage({
         </div>
       )}
 
-      {/* Baris 1: Back + Judul */}
-      <div className="flex items-center gap-2">
-        <Button variant="ghost" size="icon" className="flex-shrink-0" onClick={onBack}><ArrowLeft className="h-5 w-5" /></Button>
-        {readOnly ? (
-          <h1 className="text-xl font-bold text-foreground truncate">{title}</h1>
-        ) : (
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className="text-xl font-bold bg-transparent border-b border-gray-300 dark:border-gray-600 outline-none px-1 py-0.5 flex-1 min-w-0 text-foreground"
-            placeholder="Notebook title"
-            spellCheck={false}
-          />
-        )}
-      </div>
-
-      {/* Baris 2: Mode badge + Action buttons */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="text-xs bg-muted px-2.5 py-1 rounded-full text-muted-foreground font-medium">{modeLabel}</span>
-          {!readOnly && (
-            <span className="text-xs text-muted-foreground">{statusText}</span>
+          <Button variant="ghost" size="icon" className="flex-shrink-0" onClick={onBack}><ArrowLeft className="h-5 w-5" /></Button>
+          {readOnly ? (
+            <h1 className="text-xl font-bold text-foreground truncate">{title}</h1>
+          ) : (
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className="text-xl font-bold bg-transparent border-b border-gray-300 dark:border-gray-600 outline-none px-1 py-0.5 flex-1 min-w-0 text-foreground"
+              placeholder="Notebook title"
+              spellCheck={false}
+            />
           )}
         </div>
         <div className="flex items-center gap-1.5">
@@ -187,6 +205,20 @@ export default function NotebookPage({
             <Button variant="outline" size="sm" onClick={onEdit}>
               <Pencil className="h-4 w-4 mr-1" /> Edit
             </Button>
+          )}
+          {readOnly && (
+            <Button variant="ghost" size="icon" onClick={handleExport} title="Export">
+              <Download className="h-4 w-4" />
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <span className="text-xs bg-muted px-2.5 py-1 rounded-full text-muted-foreground font-medium">{modeLabel}</span>
+          {!readOnly && (
+            <span className="text-xs text-muted-foreground">{statusText}</span>
           )}
         </div>
       </div>
