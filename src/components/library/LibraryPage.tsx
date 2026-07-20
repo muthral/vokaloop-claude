@@ -23,7 +23,9 @@ interface LibraryPageProps {
   onNotebookDeleted?: (id: string) => void;
   onNotebookUpdated?: (id: string, updates: Partial<Notebook>) => void;
   onLoginPrompt?: () => void;
+  onUpgrade?: () => void;
   isLoggedIn?: boolean;
+  isPremium?: boolean;
 }
 
 export default function LibraryPage({
@@ -37,7 +39,9 @@ export default function LibraryPage({
   onNotebookDeleted,
   onNotebookUpdated,
   onLoginPrompt,
+  onUpgrade,
   isLoggedIn,
+  isPremium,
 }: LibraryPageProps) {
   const { collections, collectionNotebooks, loading, loadCollections, createCollection, renameCollection, removeCollection, addToCollection, removeFromCollection } = useCollection(userId);
   const [newColName, setNewColName] = useState('');
@@ -73,6 +77,10 @@ export default function LibraryPage({
   const handleNewCollection = () => {
     if (!isLoggedIn) {
       onLoginPrompt?.();
+      return;
+    }
+    if (!isPremium && collections.length >= 3) {
+      onUpgrade?.();
       return;
     }
     setShowNewCol(true);

@@ -34,11 +34,29 @@ function shuffleArray<T>(arr: T[]): T[] {
   return shuffled;
 }
 
+// Play time tracking
+const PLAY_TIME_KEY = 'vokaloop-play-time';
+function getTodayKey(): string {
+  return new Date().toISOString().split('T')[0];
+}
+function getPlayTime(): number {
+  try {
+    const data = JSON.parse(localStorage.getItem(PLAY_TIME_KEY) || '{}');
+    return data[getTodayKey()] || 0;
+  } catch { return 0; }
+}
+function addPlayTime(seconds: number): number {
+  const today = getTodayKey();
+  const data = JSON.parse(localStorage.getItem(PLAY_TIME_KEY) || '{}');
+  data[today] = (data[today] || 0) + seconds;
+  localStorage.setItem(PLAY_TIME_KEY, JSON.stringify(data));
+  return data[today];
+}
+
 export function useSpeechPlayer(
   wordsInput: string[] | AudioWord[],
   initialSettings: Partial<PlaybackSettings> = {}
-): UseSpeechPlayerReturn {
-  // Normalisasi input: bisa string[] atau AudioWord[]
+): UseSpeechPlayerReturn & { totalPlayTime: number; onPlayTimeLimit: () => void } {
   const words: AudioWord[] = wordsInput.map((w) =>
     typeof w === 'string' ? { word: w } : w
   );
@@ -51,6 +69,7 @@ export function useSpeechPlayer(
   }));
   const [sleepRemaining, setSleepRemaining] = useState(0);
   const [shuffledWords, setShuffledWords] = useState<AudioWord[]>([]);
+  const [totalPlayTime, setTotalPlayTime] = useState(getPlayTime());
 
   const wordsRef = useRef(words);
   const statusRef = useRef(status);
@@ -62,6 +81,8 @@ export function useSpeechPlayer(
     repeatCount: 0,
   });
   const sleepTimerRef = useRef<number | null>(null);
+  const playStartRef = useRef<number | null>(null);
+  const playTimeIntervalRef = useRef<number | null>(null);
 
   const effectiveWords = settings.shuffle ? shuffledWords : words;
   wordsRef.current = effectiveWords;
@@ -103,8 +124,28 @@ export function useSpeechPlayer(
       clearTimers();
       cancelSpeech();
       if (sleepTimerRef.current) clearInterval(sleepTimerRef.current);
+      if (playTimeIntervalRef.current) clearInterval(playTimeIntervalRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (status === 'playing') {
+      playStartRef.current = Date.now();
+      playTimeIntervalRef.current = window.setInterval(() => {
+        if (playStartRef.current) {
+          const elapsed = Math.floor((Date.now() - playStartRef.current) / 1000);
+          const total = addPlayTime(1);
+          setTotalPlayTime(total);
+        }
+      }, 1000);
+    } else {
+      playStartRef.current = null;
+      if (playTimeIntervalRef.current) {
+        clearInterval(playTimeIntervalRef.current);
+        playTimeIntervalRef.current = null;
+      }
+    }
+  }, [status]);
 
   useEffect(() => {
     if (status === 'playing' && settings.sleepTimer > 0) {
@@ -142,7 +183,6 @@ export function useSpeechPlayer(
 
     const utterance = new SpeechSynthesisUtterance(item.word);
     utterance.rate = settingsRef.current.rate;
-    // Gunakan lang dari block, fallback ke settings global
     utterance.lang = item.lang || settingsRef.current.lang;
     const voice = voices.find((v) => v.voiceURI === settingsRef.current.voiceURI) ?? null;
     if (voice) utterance.voice = voice;
@@ -276,6 +316,10 @@ export function useSpeechPlayer(
     setSettings((prev) => ({ ...prev, ...newSettings }));
   }, []);
 
+  const onPlayTimeLimit = useCallback(() => {
+    // Triggered from App when play time exceeds 1 hour
+  }, []);
+
   const wordList = effectiveWords;
   const currentWord = wordList.length > 0 && status !== 'idle' ? wordList[currentIndex]?.word ?? null : null;
 
@@ -283,5 +327,6 @@ export function useSpeechPlayer(
     play, pause, resume, stop, next, previous,
     currentIndex, currentWord, status, settings,
     updateSettings, sleepRemaining,
+    totalPlayTime, onPlayTimeLimit,
   };
 }

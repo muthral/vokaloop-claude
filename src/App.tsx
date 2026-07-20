@@ -18,6 +18,7 @@ import ResetPasswordPage from '@/pages/ResetPasswordPage';
 import DarkModeToggle from '@/components/DarkModeToggle';
 import CreateNotebookModal from '@/components/CreateNotebookModal';
 import ProfileModal from '@/components/ProfileModal';
+import PremiumModal from '@/components/premium/PremiumModal';
 import { notebookRepository } from '@/services/notebookRepository';
 import { parseAudioBlocks, type AudioWord } from '@/utils/parseAudioBlocks';
 import { User } from 'lucide-react';
@@ -55,6 +56,7 @@ export default function App() {
   const [readingMode, setReadingMode] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [sharedNotebook, setSharedNotebook] = useState<Notebook | null>(null);
+  const [showPremium, setShowPremium] = useState(false);
 
   const [darkMode, setDarkMode] = useState(() => {
     if (typeof window === 'undefined') return false;
@@ -115,8 +117,20 @@ export default function App() {
     return parseVocabulary(vocabText).map(w => ({ word: w }));
   }, [vocabText, vocabWords, isFromNotebook]);
 
-  const { play, pause, resume, stop, next, previous, currentIndex, currentWord, status, settings, updateSettings } = useSpeechPlayer(words);
+  const { play, pause, resume, stop, next, previous, currentIndex, currentWord, status, settings, updateSettings, totalPlayTime } = useSpeechPlayer(words);
   useWakeLock(status);
+
+  // Premium triggers
+  const handlePremiumFeature = () => {
+    if (!user?.is_premium) setShowPremium(true);
+  };
+
+  useEffect(() => {
+    if (!user?.is_premium && totalPlayTime > 3600) {
+      setShowPremium(true);
+      pause();
+    }
+  }, [totalPlayTime, user?.is_premium]);
 
   const handleBackToLibrary = useCallback(() => navigate('library'), [navigate]);
   const handleBackToPlayer = useCallback(() => navigate('player'), [navigate]);
@@ -143,7 +157,7 @@ export default function App() {
 
     const notebookCount = notebooks.filter(n => n.user_id === (user?.id ?? 'guest')).length;
     if (!user?.is_premium && notebookCount >= 50) {
-      setShowLoginPrompt(true);
+      setShowPremium(true);
       return;
     }
 
@@ -264,7 +278,7 @@ export default function App() {
             mode={notebookMode}
             initialTitle={pendingTitle}
             isPremium={user?.is_premium ?? false}
-            onUpgrade={() => setShowAuth(true)}
+            onUpgrade={() => setShowPremium(true)}
             onPlay={(audioWords: AudioWord[]) => {
               setVocabWords(audioWords);
               setVocabText(audioWords.map(w => w.word).join('\n'));
@@ -296,7 +310,13 @@ export default function App() {
               placeholder={"1. Type your first word here\n2. Add another word on this line\n3. Keep going"}
               readOnly={isFromNotebook}
             />
-            <SettingsPanel settings={settings} updateSettings={updateSettings} isPremium={user?.is_premium ?? false} disabled={isFromNotebook} />
+            <SettingsPanel
+              settings={settings}
+              updateSettings={updateSettings}
+              isPremium={user?.is_premium ?? false}
+              onUpgrade={() => setShowPremium(true)}
+              disabled={isFromNotebook}
+            />
           </>
         )}
       </div>
@@ -312,6 +332,7 @@ export default function App() {
         darkMode={darkMode}
         onToggleDarkMode={handleToggleDarkMode}
       />
+      <PremiumModal isOpen={showPremium} onClose={() => setShowPremium(false)} />
     </main>
   );
 }

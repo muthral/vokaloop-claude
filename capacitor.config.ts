@@ -1,3 +1,4 @@
+// capacitor.config.ts
 import { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
@@ -6,12 +7,11 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   server: {
     androidScheme: 'https',
-    hostname: 'vokaloop.netlify.app',
   },
   plugins: {
-    StatusBar: {
-      style: 'dark',
-      backgroundColor: '#ffffff',
+    GoogleAuth: {
+      scopes: ['profile', 'email'],
+      serverClientId: 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com',
     },
   },
 };
