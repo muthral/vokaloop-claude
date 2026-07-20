@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Crown } from 'lucide-react';
 import type { NotebookMode } from '@/types';
 
 interface CreateNotebookModalProps {
@@ -20,6 +21,7 @@ export default function CreateNotebookModal({ isOpen, onClose, onCreate, isPremi
 
   const handleCreate = () => {
     if (mode === 'custom' && !isPremium) return;
+    if (mode === 'translate' && !isPremium) return;
     onCreate(title.trim() || 'Untitled Notebook', mode);
     onClose();
   };
@@ -55,8 +57,12 @@ export default function CreateNotebookModal({ isOpen, onClose, onCreate, isPremi
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="focus">Focus</SelectItem>
-                <SelectItem value="translate">Translate</SelectItem>
-                <SelectItem value="custom" disabled={!isPremium}>Custom {!isPremium && '⭐'}</SelectItem>
+                <SelectItem value="translate" disabled={!isPremium}>
+                  Translate {!isPremium && <Crown className="h-3 w-3 inline text-amber-500 ml-1" />}
+                </SelectItem>
+                <SelectItem value="custom" disabled={!isPremium}>
+                  Custom {!isPremium && <Crown className="h-3 w-3 inline text-amber-500 ml-1" />}
+                </SelectItem>
               </SelectContent>
             </Select>
           </div>

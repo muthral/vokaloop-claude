@@ -140,6 +140,13 @@ export default function App() {
         return;
       }
     }
+
+    const notebookCount = notebooks.filter(n => n.user_id === (user?.id ?? 'guest')).length;
+    if (!user?.is_premium && notebookCount >= 50) {
+      setShowLoginPrompt(true);
+      return;
+    }
+
     setShowCreateModal(true);
   };
 
@@ -205,8 +212,8 @@ export default function App() {
       <nav className="sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b px-4 sm:px-6 py-3 sm:py-4">
         <div className="max-w-xl mx-auto flex items-center justify-between gap-2 sm:gap-3">
           <div className="flex items-center gap-2 sm:gap-2 flex-shrink min-w-0">
-            <img src="/logo.svg" alt="vokaloop" className="h-8 w-8 sm:h-10 sm:w-10 block dark:hidden flex-shrink-0" />
-            <img src="/logo-dark.svg" alt="vokaloop" className="h-8 w-8 sm:h-10 sm:w-10 hidden dark:block flex-shrink-0" />
+            <img src="/logo.svg" alt="vokaloop" className="h-8 w-8 sm:h-10 sm:w-10 block dark:hidden flex-shrink-0 -mb-1 sm:-mb-2" />
+            <img src="/logo-dark.svg" alt="vokaloop" className="h-8 w-8 sm:h-10 sm:w-10 hidden dark:block flex-shrink-0 -mb-1 sm:-mb-2" />
             <h1 className="text-lg sm:text-2xl font-bold text-foreground truncate">vokaloop</h1>
           </div>
           <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
@@ -256,7 +263,7 @@ export default function App() {
             onEdit={() => setReadingMode(false)}
             mode={notebookMode}
             initialTitle={pendingTitle}
-            isPremium={true}
+            isPremium={user?.is_premium ?? false}
             onUpgrade={() => setShowAuth(true)}
             onPlay={(audioWords: AudioWord[]) => {
               setVocabWords(audioWords);
@@ -289,13 +296,13 @@ export default function App() {
               placeholder={"1. Type your first word here\n2. Add another word on this line\n3. Keep going"}
               readOnly={isFromNotebook}
             />
-            <SettingsPanel settings={settings} updateSettings={updateSettings} isPremium={true} disabled={isFromNotebook} />
+            <SettingsPanel settings={settings} updateSettings={updateSettings} isPremium={user?.is_premium ?? false} disabled={isFromNotebook} />
           </>
         )}
       </div>
 
       <AuthModal isOpen={showLoginPrompt} onClose={() => setShowLoginPrompt(false)} message="Create an account to unlock unlimited notebooks. Your first notebook is safe — sign in to save it to the cloud and create more." />
-      <CreateNotebookModal isOpen={showCreateModal} onClose={() => setShowCreateModal(false)} onCreate={handleCreateNotebook} isPremium={true} />
+      <CreateNotebookModal isOpen={showCreateModal} onClose={() => setShowCreateModal(false)} onCreate={handleCreateNotebook} isPremium={user?.is_premium ?? false} />
       <AuthModal isOpen={showAuth && !showLoginPrompt} onClose={() => setShowAuth(false)} />
       <ProfileModal
         isOpen={showProfile}

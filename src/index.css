@@ -211,5 +211,3 @@ body.dragging {
 .no-transitions * {
   transition: none !important;
 }
-
-

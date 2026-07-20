@@ -45,28 +45,45 @@ export default function SettingsPanel({ settings, updateSettings, isPremium = fa
         </Select>
       </div>
 
-      {/* Speed */}
-<div className="space-y-2">
-  <Label>Speech Rate: {settings.rate.toFixed(1)}</Label>
-  <div className="relative">
-    <Input type="range" min="0.5" max={isPremium ? 3.0 : 1.0} step="0.1" value={settings.rate}
-      onChange={(e) => { const v = parseFloat(e.target.value); if (!isPremium && v > 1.0) { onUpgrade?.(); return; } updateSettings({ rate: v }); }} />
-    <div className="relative h-5 mt-1">
-      <span className="absolute left-[5%] text-xs text-muted-foreground -translate-x-1/2">0.5x</span>
-      <span className="absolute left-[22%] text-xs text-muted-foreground -translate-x-1/2">1x</span>
-      {isPremium ? (
-        <>
-          <span className="absolute left-[59%] text-xs text-muted-foreground -translate-x-1/2">2x</span>
-          <span className="absolute left-[96%] text-xs text-muted-foreground -translate-x-1/2">3x</span>
-        </>
-      ) : (
-        <span className="absolute left-[60%] text-xs text-muted-foreground -translate-x-1/2 flex items-center gap-0.5">
-          2x <Crown className="h-3 w-3 text-amber-500" />
-        </span>
-      )}
-    </div>
-  </div>
-</div>
+      {/* Speech Rate — SLIDER SELALU 0.5–3.0 */}
+      <div className="space-y-2">
+        <Label>Speech Rate: {settings.rate.toFixed(1)}</Label>
+        <Input
+          type="range"
+          min="0.5"
+          max="3.0"
+          step="0.1"
+          value={settings.rate}
+          onChange={(e) => {
+            const v = parseFloat(e.target.value);
+            if (!isPremium && v > 1.0) {
+              onUpgrade?.();
+              updateSettings({ rate: 1.0 });
+              return;
+            }
+            updateSettings({ rate: v });
+          }}
+        />
+        <div className="relative h-5 mt-1">
+          <span className="absolute left-[5%] text-xs text-muted-foreground -translate-x-1/2">0.5x</span>
+          <span className="absolute left-[22.5%] text-xs text-muted-foreground -translate-x-1/2">1x</span>
+          {isPremium ? (
+            <>
+              <span className="absolute left-[58%] text-xs text-muted-foreground -translate-x-1/2">2x</span>
+              <span className="absolute left-[96%] text-xs text-muted-foreground -translate-x-1/2">3x</span>
+            </>
+          ) : (
+            <>
+              <span className="absolute left-[58%] text-xs text-muted-foreground -translate-x-1/2 flex items-center gap-0.5">
+                2x <Crown className="h-3 w-3 text-amber-500" />
+              </span>
+              <span className="absolute left-[96%] text-xs text-muted-foreground -translate-x-1/2 flex items-center gap-0.5">
+                3x <Crown className="h-3 w-3 text-amber-500" />
+              </span>
+            </>
+          )}
+        </div>
+      </div>
 
       {/* Pause */}
       <div className="space-y-2">
@@ -91,61 +108,61 @@ export default function SettingsPanel({ settings, updateSettings, isPremium = fa
       </div>
 
       {/* Sleep Timer */}
-<div className="space-y-2">
-  <Label>Sleep Timer {!isPremium && <Crown className="h-3 w-3 inline text-amber-500" />}</Label>
-  <div className="flex flex-wrap gap-2">
-    {presetTimes.map((min) => (
-      <button
-        key={min}
-        onClick={() => {
-          if (!isPremium) { onUpgrade?.(); return; }
-          updateSettings({ sleepTimer: min });
-        }}
-        className={`px-3 py-1 text-sm rounded-full border transition-colors ${
-          settings.sleepTimer === min
-            ? 'bg-primary text-primary-foreground border-primary'
-            : 'border-muted-foreground/30 hover:bg-muted'
-        }`}
-      >
-        {min}m
-      </button>
-    ))}
-    <button
-      onClick={() => {
-        if (!isPremium) { onUpgrade?.(); return; }
-        updateSettings({ sleepTimer: 0 });
-      }}
-      className={`px-3 py-1 text-sm rounded-full border transition-colors ${
-        settings.sleepTimer === 0
-          ? 'bg-primary text-primary-foreground border-primary'
-          : 'border-muted-foreground/30 hover:bg-muted'
-      }`}
-    >
-      Off
-    </button>
-  </div>
-  <div className="flex items-center gap-2">
-    <span className="text-xs text-muted-foreground">or custom:</span>
-    <Input
-      type="number"
-      min={1}
-      max={120}
-      value={settings.sleepTimer || ''}
-      placeholder="min"
-      onChange={(e) => {
-        if (!isPremium) { onUpgrade?.(); return; }
-        updateSettings({ sleepTimer: parseInt(e.target.value) || 0 });
-      }}
-      className="w-20 h-8 text-sm"
-    />
-    <span className="text-xs text-muted-foreground">minutes</span>
-  </div>
-  {sleepRemaining > 0 && (
-    <p className="text-xs text-muted-foreground">
-      {Math.floor(sleepRemaining / 60)}m {sleepRemaining % 60}s left
-    </p>
-  )}
-</div>
+      <div className="space-y-2">
+        <Label>Sleep Timer {!isPremium && <Crown className="h-3 w-3 inline text-amber-500" />}</Label>
+        <div className="flex flex-wrap gap-2">
+          {presetTimes.map((min) => (
+            <button
+              key={min}
+              onClick={() => {
+                if (!isPremium) { onUpgrade?.(); return; }
+                updateSettings({ sleepTimer: settings.sleepTimer === min ? 0 : min });
+              }}
+              className={`px-3 py-1 text-sm rounded-full border transition-colors ${
+                settings.sleepTimer === min
+                  ? 'bg-primary text-primary-foreground border-primary'
+                  : 'border-muted-foreground/30 hover:bg-muted'
+              }`}
+            >
+              {min}m
+            </button>
+          ))}
+          <button
+            onClick={() => {
+              if (!isPremium) { onUpgrade?.(); return; }
+              updateSettings({ sleepTimer: 0 });
+            }}
+            className={`px-3 py-1 text-sm rounded-full border transition-colors ${
+              settings.sleepTimer === 0 && !isCustom
+                ? 'bg-primary text-primary-foreground border-primary'
+                : 'border-muted-foreground/30 hover:bg-muted'
+            }`}
+          >
+            Off
+          </button>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-muted-foreground">or custom:</span>
+          <Input
+            type="number"
+            min={1}
+            max={120}
+            value={isCustom ? settings.sleepTimer : ''}
+            placeholder="min"
+            onChange={(e) => {
+              if (!isPremium) { onUpgrade?.(); return; }
+              updateSettings({ sleepTimer: parseInt(e.target.value) || 0 });
+            }}
+            className="w-20 h-8 text-sm"
+          />
+          <span className="text-xs text-muted-foreground">minutes</span>
+        </div>
+        {sleepRemaining > 0 && (
+          <p className="text-xs text-muted-foreground">
+            {Math.floor(sleepRemaining / 60)}m {sleepRemaining % 60}s left
+          </p>
+        )}
+      </div>
     </div>
   );
 }
