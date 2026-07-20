@@ -161,7 +161,9 @@ export default function LibraryPage({
         <h2 className="text-2xl font-bold">Library</h2>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={onNewNotebook}>+ New Notebook</Button>
-          <Button variant="outline" size="sm" onClick={() => setShowImport(true)}>Import File</Button>
+          {isLoggedIn && (
+            <Button variant="outline" size="sm" onClick={() => setShowImport(true)}>Import File</Button>
+          )}
         </div>
       </div>
 

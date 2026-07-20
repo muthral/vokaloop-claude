@@ -130,27 +130,19 @@ export default function NotebookPage({
 
   const handleExport = () => {
     if (!notebookData) return;
-    const row: any = {
-      id: notebookData.id,
-      user_id: notebookData.user_id,
+    const json = JSON.stringify({
       title: notebookData.title,
       mode: notebookData.mode,
-      content: JSON.stringify(notebookData.content).replace(/"/g, '""'),
-      is_published: notebookData.is_published,
-      share_id: notebookData.share_id || '',
-      created_at: notebookData.created_at,
-      updated_at: notebookData.updated_at,
+      content: notebookData.content,
       sourceLang: notebookData.sourceLang,
       targetLang: notebookData.targetLang,
       globalLang: notebookData.globalLang,
-    };
-    const headers = Object.keys(row);
-    const csv = headers.join(',') + '\n' + headers.map(h => `"${row[h]}"`).join(',');
-    const blob = new Blob([csv], { type: 'text/csv' });
+    }, null, 2);
+    const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${notebookData.title}.csv`;
+    a.download = `${notebookData.title}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -206,7 +198,7 @@ export default function NotebookPage({
               <Pencil className="h-4 w-4 mr-1" /> Edit
             </Button>
           )}
-          {readOnly && (
+          {readOnly && userId && (
             <Button variant="ghost" size="icon" onClick={handleExport} title="Export">
               <Download className="h-4 w-4" />
             </Button>
