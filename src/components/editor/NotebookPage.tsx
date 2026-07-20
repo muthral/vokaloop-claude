@@ -1,9 +1,8 @@
 // src/components/editor/NotebookPage.tsx
 import { useState, useEffect, useCallback } from 'react';
-import { ArrowLeft, Play, Save, Pencil, Download } from 'lucide-react';
+import { ArrowLeft, Play, Save, Pencil, Download, HelpCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { parseAudioBlocks, type AudioWord } from '@/utils/parseAudioBlocks';
-import { notebookRepository } from '@/services/notebookRepository';
 import NotebookEditor from './NotebookEditor';
 import type { Notebook, NotebookMode } from '@/types';
 
@@ -14,6 +13,7 @@ interface NotebookPageProps {
   onBack: () => void;
   onSavePrompt: () => void;
   onEdit?: () => void;
+  onStartQuiz?: () => void;
   mode: NotebookMode;
   initialTitle?: string;
   isPremium?: boolean;
@@ -68,6 +68,7 @@ export default function NotebookPage({
   onBack,
   onSavePrompt,
   onEdit,
+  onStartQuiz,
   mode,
   initialTitle = 'Untitled Notebook',
   isPremium = false,
@@ -188,14 +189,19 @@ export default function NotebookPage({
               <Save className="h-4 w-4 mr-1" /> Save
             </Button>
           )}
-          {hasSavedOnce && (
-            <Button size="sm" onClick={() => onPlay(words)}>
-              <Play className="h-4 w-4 mr-1" /> Play
-            </Button>
-          )}
           {readOnly && onEdit && (
             <Button variant="outline" size="sm" onClick={onEdit}>
               <Pencil className="h-4 w-4 mr-1" /> Edit
+            </Button>
+          )}
+          {readOnly && onStartQuiz && (
+            <Button size="sm" onClick={onStartQuiz} className="bg-amber-500 hover:bg-amber-600 text-white font-bold">
+              <HelpCircle className="h-4 w-4 mr-1" /> Start Quiz
+            </Button>
+          )}
+          {hasSavedOnce && (
+            <Button size="sm" onClick={() => onPlay(words)}>
+              <Play className="h-4 w-4 mr-1" /> Play
             </Button>
           )}
           {readOnly && userId && (

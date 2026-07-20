@@ -15,6 +15,7 @@ import NotebookPage from '@/components/editor/NotebookPage';
 import SharedNotebookPage from '@/pages/SharedNotebookPage';
 import SharedCollectionPage from '@/pages/SharedCollectionPage';
 import ResetPasswordPage from '@/pages/ResetPasswordPage';
+import QuizPage from '@/pages/QuizPage';
 import DarkModeToggle from '@/components/DarkModeToggle';
 import CreateNotebookModal from '@/components/CreateNotebookModal';
 import ProfileModal from '@/components/ProfileModal';
@@ -24,7 +25,7 @@ import { parseAudioBlocks, type AudioWord } from '@/utils/parseAudioBlocks';
 import { User } from 'lucide-react';
 import type { Notebook, NotebookMode } from '@/types';
 
-type Page = 'player' | 'library' | 'editor' | 'shared' | 'shared-folder';
+type Page = 'player' | 'library' | 'editor' | 'shared' | 'shared-folder' | 'quiz';
 
 const PAGE_PATHS: Record<Page, string> = {
   'player': '/',
@@ -32,6 +33,7 @@ const PAGE_PATHS: Record<Page, string> = {
   'editor': '/library',
   'shared': '/share',
   'shared-folder': '/folder',
+  'quiz': '/quiz',
 };
 
 export default function App() {
@@ -57,6 +59,7 @@ export default function App() {
   const [showProfile, setShowProfile] = useState(false);
   const [sharedNotebook, setSharedNotebook] = useState<Notebook | null>(null);
   const [showPremium, setShowPremium] = useState(false);
+  const [quizNotebook, setQuizNotebook] = useState<Notebook | null>(null);
 
   const [darkMode, setDarkMode] = useState(() => {
     if (typeof window === 'undefined') return false;
@@ -119,11 +122,6 @@ export default function App() {
 
   const { play, pause, resume, stop, next, previous, currentIndex, currentWord, status, settings, updateSettings, totalPlayTime } = useSpeechPlayer(words);
   useWakeLock(status);
-
-  // Premium triggers
-  const handlePremiumFeature = () => {
-    if (!user?.is_premium) setShowPremium(true);
-  };
 
   useEffect(() => {
     if (!user?.is_premium && totalPlayTime > 3600) {
@@ -216,10 +214,25 @@ export default function App() {
     navigate('editor');
   };
 
+  const activeNotebook = notebooks.find(n => n.id === activeNotebookId) || null;
+
   if (loading) return <main className="min-h-screen flex items-center justify-center"><p className="text-muted-foreground">Loading...</p></main>;
 
   const navLabel = page === 'library' ? 'Player' : 'Library';
-  const activeNotebook = notebooks.find(n => n.id === activeNotebookId) || null;
+
+  // Quiz page — full screen
+  if (page === 'quiz' && quizNotebook) {
+    return (
+      <main className="min-h-screen bg-background">
+        <div className="max-w-xl mx-auto p-4 sm:p-6">
+          <QuizPage
+            notebook={quizNotebook}
+            onBack={() => { setQuizNotebook(null); setPage('editor'); }}
+          />
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-screen bg-background">
@@ -265,7 +278,9 @@ export default function App() {
             onNotebookDeleted={handleNotebookDeleted}
             onNotebookUpdated={handleNotebookUpdated}
             onLoginPrompt={() => setShowLoginPrompt(true)}
+            onUpgrade={() => setShowPremium(true)}
             isLoggedIn={!!user}
+            isPremium={user?.is_premium ?? false}
           />
         ) : page === 'editor' ? (
           <NotebookPage
@@ -275,6 +290,14 @@ export default function App() {
             onBack={handleBackToLibrary}
             onSavePrompt={() => setShowAuth(true)}
             onEdit={() => setReadingMode(false)}
+            onStartQuiz={() => {
+              if (!user?.is_premium) {
+                setShowPremium(true);
+                return;
+              }
+              setQuizNotebook(activeNotebook);
+              setPage('quiz');
+            }}
             mode={notebookMode}
             initialTitle={pendingTitle}
             isPremium={user?.is_premium ?? false}
@@ -292,7 +315,7 @@ export default function App() {
           <>
             <div className="space-y-2">
               <Button className="w-full bg-primary/10 border border-primary text-primary hover:bg-primary/20" onClick={handleNewNotebookClick}>+ New Notebook</Button>
-              <Button variant="outline" className="w-full border-dashed border-gray-400 dark:border-gray-500" onClick={() => navigate('library')}>Import from Notebook</Button>
+              <Button variant="outline" className="w-full border-dashed border-gray-400 dark:border-gray-500" onClick={() => navigate('library')}>Choose from Your Notebooks</Button>
             </div>
             {isFromNotebook && (
               <div className="flex items-center justify-between bg-muted/50 px-4 py-2 rounded-lg">
@@ -324,14 +347,7 @@ export default function App() {
       <AuthModal isOpen={showLoginPrompt} onClose={() => setShowLoginPrompt(false)} message="Create an account to unlock unlimited notebooks. Your first notebook is safe — sign in to save it to the cloud and create more." />
       <CreateNotebookModal isOpen={showCreateModal} onClose={() => setShowCreateModal(false)} onCreate={handleCreateNotebook} isPremium={user?.is_premium ?? false} />
       <AuthModal isOpen={showAuth && !showLoginPrompt} onClose={() => setShowAuth(false)} />
-      <ProfileModal
-        isOpen={showProfile}
-        onClose={() => setShowProfile(false)}
-        user={user}
-        onLogout={signOut}
-        darkMode={darkMode}
-        onToggleDarkMode={handleToggleDarkMode}
-      />
+      <ProfileModal isOpen={showProfile} onClose={() => setShowProfile(false)} user={user} onLogout={signOut} darkMode={darkMode} onToggleDarkMode={handleToggleDarkMode} />
       <PremiumModal isOpen={showPremium} onClose={() => setShowPremium(false)} />
     </main>
   );
