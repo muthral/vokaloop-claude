@@ -1,5 +1,5 @@
 // src/pages/QuizPage.tsx
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { ArrowLeft, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { Notebook } from '@/types';
@@ -12,43 +12,99 @@ interface QuizPageProps {
 export default function QuizPage({ notebook, onBack }: QuizPageProps) {
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [submitted, setSubmitted] = useState(false);
-  const [score, setScore] = useState<{ correct: number; total: number } | null>(null);
 
-  // Ekstrak semua audio block dari content
-  const questions = useMemo(() => {
-    const qs: { index: number; word: string; context: string }[] = [];
-    let idx = 0;
+  // Ekstrak audio block positions
+  const { displayContent, blanks } = useMemo(() => {
+    const blankList: { index: number; word: string }[] = [];
+    let blankIdx = 0;
 
-    function traverse(node: any) {
+    function replaceBlocks(node: any): any {
       if (node.type === 'audioBlock') {
         const word = node.attrs?.word || '';
-        if (word.trim()) {
-          qs.push({ index: idx, word, context: '' });
-          idx++;
-        }
+        blankList.push({ index: blankIdx, word });
+        blankIdx++;
+        return { type: 'blank', attrs: { index: blankIdx - 1 } };
       }
       if (node.content) {
-        node.content.forEach(traverse);
+        return { ...node, content: node.content.map(replaceBlocks) };
       }
+      return node;
     }
 
-    traverse(notebook.content);
-    return qs;
+    const processed = replaceBlocks(notebook.content);
+    return { displayContent: processed, blanks: blankList };
   }, [notebook.content]);
 
   const handleSubmit = () => {
-    let correct = 0;
-    questions.forEach((q) => {
-      const userAnswer = (answers[q.index] || '').trim();
-      if (userAnswer === q.word.trim()) {
-        correct++;
-      }
-    });
-    setScore({ correct, total: questions.length });
     setSubmitted(true);
   };
 
-  const scorePercent = score ? Math.round((score.correct / score.total) * 100) : 0;
+  const correctCount = blanks.filter((b) => (answers[b.index] || '').trim() === b.word.trim()).length;
+  const total = blanks.length;
+  const scorePercent = total > 0 ? Math.round((correctCount / total) * 100) : 0;
+
+  // Render content dengan blanks
+  function renderNode(node: any, key = 0): React.ReactNode {
+    if (node.type === 'blank') {
+      const idx = node.attrs.index;
+      const userAnswer = answers[idx] || '';
+      const isCorrect = submitted && userAnswer.trim() === blanks[idx]?.word.trim();
+      const isWrong = submitted && userAnswer.trim() !== blanks[idx]?.word.trim();
+
+      return (
+        <span key={key} className="inline-flex items-center gap-1 mx-0.5">
+          {submitted ? (
+            <span
+              className={`inline-block min-w-[60px] px-2 py-0.5 rounded border text-sm ${
+                isCorrect
+                  ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950 text-emerald-700'
+                  : 'border-red-500 bg-red-50 dark:bg-red-950 text-red-700'
+              }`}
+            >
+              {userAnswer || '_____'}
+              {isWrong && (
+                <span className="text-emerald-600 text-xs ml-1">→ {blanks[idx].word}</span>
+              )}
+            </span>
+          ) : (
+            <input
+              type="text"
+              value={userAnswer}
+              onChange={(e) => setAnswers({ ...answers, [idx]: e.target.value })}
+              className="min-w-[60px] px-2 py-0.5 rounded border border-gray-300 dark:border-gray-600 bg-background text-sm"
+              placeholder="_____"
+            />
+          )}
+        </span>
+      );
+    }
+
+    if (node.content) {
+      return (
+        <span key={key}>
+          {node.content.map((child: any, i: number) => renderNode(child, i))}
+        </span>
+      );
+    }
+
+    if (node.text) {
+      return <span key={key}>{node.text}</span>;
+    }
+
+    if (node.type === 'paragraph') {
+      return (
+        <div key={key} className="min-h-[32px] leading-[32px]">
+          {node.content?.map((child: any, i: number) => renderNode(child, i))}
+        </div>
+      );
+    }
+
+    if (node.type === 'doc') {
+      return <div key={key}>{node.content?.map((child: any, i: number) => renderNode(child, i))}</div>;
+    }
+
+    return null;
+  }
 
   return (
     <div className="space-y-6">
@@ -71,66 +127,23 @@ export default function QuizPage({ notebook, onBack }: QuizPageProps) {
       {/* Instructions */}
       {!submitted && (
         <div className="bg-muted/50 rounded-lg p-4 text-sm text-muted-foreground">
-          Fill in the blanks with the exact words from your notebook. Spelling, spaces, and special characters (like ü, ö, ß) must match exactly. Not case-sensitive.
+          Fill in the blanks exactly as they appear in the notebook. Spelling, spaces, and special characters must match. Not case-sensitive.
         </div>
       )}
 
       {/* Score */}
-      {submitted && score && (
+      {submitted && (
         <div className="bg-primary/10 border border-primary/30 rounded-lg p-6 text-center">
           <p className="text-3xl font-bold text-primary">{scorePercent}/100</p>
           <p className="text-sm text-muted-foreground mt-1">
-            {score.correct} of {score.total} correct
+            {correctCount} of {total} correct
           </p>
         </div>
       )}
 
-      {/* Questions */}
-      <div className="space-y-4">
-        {questions.map((q) => {
-          const userAnswer = answers[q.index] || '';
-          const isCorrect = submitted && userAnswer.trim() === q.word.trim();
-          const isWrong = submitted && userAnswer.trim() !== q.word.trim();
-
-          return (
-            <div key={q.index} className="space-y-1">
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-muted-foreground w-6">{q.index + 1}.</span>
-                <div className="flex-1">
-                  {submitted ? (
-                    <div className="space-y-1">
-                      <input
-                        type="text"
-                        value={userAnswer}
-                        readOnly
-                        className={`w-full p-2 rounded-lg border text-sm ${
-                          isCorrect
-                            ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950'
-                            : isWrong
-                            ? 'border-red-500 bg-red-50 dark:bg-red-950'
-                            : 'border-gray-300'
-                        }`}
-                      />
-                      {isWrong && (
-                        <p className="text-xs text-muted-foreground">
-                          Correct: <span className="text-emerald-600 font-medium">{q.word}</span>
-                        </p>
-                      )}
-                    </div>
-                  ) : (
-                    <input
-                      type="text"
-                      value={userAnswer}
-                      onChange={(e) => setAnswers({ ...answers, [q.index]: e.target.value })}
-                      placeholder="Type your answer..."
-                      className="w-full p-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-background text-sm"
-                    />
-                  )}
-                </div>
-              </div>
-            </div>
-          );
-        })}
+      {/* Quiz content — plain paper, no lines */}
+      <div className="border rounded-lg p-6 bg-[#fdf6e3] dark:bg-[#1a1816] min-h-[300px] text-sm">
+        {renderNode(displayContent)}
       </div>
 
       {submitted && (
