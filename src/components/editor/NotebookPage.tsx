@@ -102,6 +102,11 @@ export default function NotebookPage({
     }
   }, [notebookData?.id]);
 
+  // Re-mount editor saat readOnly berubah
+  useEffect(() => {
+    setEditorKey(k => k + 1);
+  }, [readOnly]);
+
   const save = useCallback(async () => {
     if (saving || !notebookId || readOnly) return;
     setSaving(true);

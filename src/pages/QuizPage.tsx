@@ -13,25 +13,18 @@ export default function QuizPage({ notebook, onBack }: QuizPageProps) {
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [submitted, setSubmitted] = useState(false);
 
-  // Replace audio blocks with input blanks, preserve everything else exactly
   function replaceBlocks(node: any): any {
     if (!node) return node;
-    
+
     if (node.type === 'audioBlock') {
       const word = node.attrs?.word || '';
       const blockIndex = blankList.length;
       blankList.push({ word });
-      return {
-        type: 'quizBlank',
-        attrs: { index: blockIndex, word },
-      };
+      return { type: 'quizBlank', attrs: { index: blockIndex, word } };
     }
 
     if (node.content) {
-      return {
-        ...node,
-        content: node.content.map((child: any) => replaceBlocks(child)),
-      };
+      return { ...node, content: node.content.map((child: any) => replaceBlocks(child)) };
     }
 
     return node;
@@ -40,9 +33,7 @@ export default function QuizPage({ notebook, onBack }: QuizPageProps) {
   const blankList: { word: string }[] = [];
   const quizContent = replaceBlocks(structuredClone(notebook.content));
 
-  const handleSubmit = () => {
-    setSubmitted(true);
-  };
+  const handleSubmit = () => setSubmitted(true);
 
   const correctCount = blankList.filter(
     (b, i) => (answers[i] || '').trim().toLowerCase() === b.word.trim().toLowerCase()
@@ -50,141 +41,86 @@ export default function QuizPage({ notebook, onBack }: QuizPageProps) {
   const total = blankList.length;
   const scorePercent = total > 0 ? Math.round((correctCount / total) * 100) : 0;
 
-  // Render TipTap JSON as HTML exactly
+  function renderInline(inline: any, key: number) {
+    if (inline.type === 'quizBlank') {
+      const idx = inline.attrs.index;
+      const word = inline.attrs.word;
+      const userAnswer = answers[idx] || '';
+      const isCorrect = submitted && userAnswer.trim().toLowerCase() === word.trim().toLowerCase();
+      const isWrong = submitted && !isCorrect && userAnswer.trim() !== '';
+
+      return (
+        <span key={key} className="inline-flex items-center gap-1 mx-0.5">
+          {submitted ? (
+            <span
+              className={`inline-block min-w-[50px] px-2 py-0.5 rounded border text-sm ${
+                isCorrect
+                  ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950'
+                  : isWrong
+                  ? 'border-red-500 bg-red-50 dark:bg-red-950'
+                  : 'border-gray-300'
+              }`}
+            >
+              <span className={isCorrect ? 'text-emerald-700' : isWrong ? 'text-red-700' : ''}>
+                {userAnswer || '_____'}
+              </span>
+              {isWrong && <span className="text-emerald-600 text-xs ml-1">→ {word}</span>}
+            </span>
+          ) : (
+            <input
+              type="text"
+              value={userAnswer}
+              onChange={(e) => setAnswers({ ...answers, [idx]: e.target.value })}
+              className="min-w-[50px] px-2 py-0.5 rounded border border-gray-300 dark:border-gray-600 bg-background text-sm"
+              placeholder="_____"
+            />
+          )}
+        </span>
+      );
+    }
+
+    if (inline.type === 'text') {
+      let content: React.ReactNode = inline.text;
+      if (inline.marks) {
+        inline.marks.forEach((mark: any) => {
+          if (mark.type === 'bold') content = <strong key={`b-${key}`}>{content}</strong>;
+          if (mark.type === 'italic') content = <em key={`i-${key}`}>{content}</em>;
+        });
+      }
+      return <span key={key}>{content}</span>;
+    }
+
+    if (inline.type === 'hardBreak') return <br key={key} />;
+
+    return null;
+  }
+
   function renderContent(content: any): React.ReactNode {
     if (!content?.content) return null;
 
     return content.content.map((node: any, i: number) => {
-      // Paragraph
       if (node.type === 'paragraph') {
         return (
           <p key={i} className="min-h-[32px] leading-[32px] my-0">
-            {node.content?.map((child: any, j: number) => {
-              // Quiz blank
-              if (child.type === 'quizBlank') {
-                const idx = child.attrs.index;
-                const word = child.attrs.word;
-                const userAnswer = answers[idx] || '';
-                const isCorrect = submitted && userAnswer.trim().toLowerCase() === word.trim().toLowerCase();
-                const isWrong = submitted && !isCorrect && userAnswer.trim() !== '';
-
-                return (
-                  <span key={j} className="inline-flex items-center gap-1 mx-0.5">
-                    {submitted ? (
-                      <span className={`inline-block min-w-[50px] px-2 py-0.5 rounded border text-sm ${
-                        isCorrect
-                          ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950'
-                          : isWrong
-                          ? 'border-red-500 bg-red-50 dark:bg-red-950'
-                          : 'border-gray-300'
-                      }`}>
-                        <span className={isCorrect ? 'text-emerald-700' : isWrong ? 'text-red-700' : ''}>
-                          {userAnswer || '_____'}
-                        </span>
-                        {isWrong && (
-                          <span className="text-emerald-600 text-xs ml-1">→ {word}</span>
-                        )}
-                      </span>
-                    ) : (
-                      <input
-                        type="text"
-                        value={userAnswer}
-                        onChange={(e) => setAnswers({ ...answers, [idx]: e.target.value })}
-                        className="min-w-[50px] px-2 py-0.5 rounded border border-gray-300 dark:border-gray-600 bg-background text-sm"
-                        placeholder="_____"
-                      />
-                    )}
-                  </span>
-                );
-              }
-
-              // Text with marks (bold, italic)
-              if (child.type === 'text') {
-                let content: React.ReactNode = child.text;
-                if (child.marks) {
-                  child.marks.forEach((mark: any) => {
-                    if (mark.type === 'bold') {
-                      content = <strong key={`b-${j}`}>{content}</strong>;
-                    }
-                    if (mark.type === 'italic') {
-                      content = <em key={`i-${j}`}>{content}</em>;
-                    }
-                  });
-                }
-                return <span key={j}>{content}</span>;
-              }
-
-              // Hard break
-              if (child.type === 'hardBreak') {
-                return <br key={j} />;
-              }
-
-              return null;
-            })}
+            {node.content?.map((child: any, j: number) => renderInline(child, j))}
           </p>
         );
       }
 
-      // Ordered list
-      if (node.type === 'orderedList') {
-        const start = node.attrs?.start || 1;
+      if (node.type === 'orderedList' || node.type === 'bulletList') {
         return (
-          <ol key={i} start={start} className="list-decimal pl-5 my-0">
+          <div key={i} className="my-0">
             {node.content?.map((item: any, j: number) => (
-              <li key={j}>
+              <div key={j}>
                 {item.content?.map((child: any, k: number) => {
                   if (child.type === 'paragraph') {
-                    return child.content?.map((inline: any, l: number) => {
-                      // Same inline handling as paragraph
-                      if (inline.type === 'quizBlank') {
-                        const idx = inline.attrs.index;
-                        const word = inline.attrs.word;
-                        const userAnswer = answers[idx] || '';
-                        const isCorrect = submitted && userAnswer.trim().toLowerCase() === word.trim().toLowerCase();
-                        const isWrong = submitted && !isCorrect && userAnswer.trim() !== '';
-
-                        return (
-                          <span key={l} className="inline-flex items-center gap-1 mx-0.5">
-                            {submitted ? (
-                              <span className={`inline-block min-w-[50px] px-2 py-0.5 rounded border text-sm ${
-                                isCorrect ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950' : isWrong ? 'border-red-500 bg-red-50 dark:bg-red-950' : 'border-gray-300'
-                              }`}>
-                                <span className={isCorrect ? 'text-emerald-700' : isWrong ? 'text-red-700' : ''}>
-                                  {userAnswer || '_____'}
-                                </span>
-                                {isWrong && <span className="text-emerald-600 text-xs ml-1">→ {word}</span>}
-                              </span>
-                            ) : (
-                              <input
-                                type="text"
-                                value={userAnswer}
-                                onChange={(e) => setAnswers({ ...answers, [idx]: e.target.value })}
-                                className="min-w-[50px] px-2 py-0.5 rounded border border-gray-300 dark:border-gray-600 bg-background text-sm"
-                                placeholder="_____"
-                              />
-                            )}
-                          </span>
-                        );
-                      }
-                      if (inline.type === 'text') {
-                        let content: React.ReactNode = inline.text;
-                        if (inline.marks) {
-                          inline.marks.forEach((mark: any) => {
-                            if (mark.type === 'bold') content = <strong key={`b-${l}`}>{content}</strong>;
-                            if (mark.type === 'italic') content = <em key={`i-${l}`}>{content}</em>;
-                          });
-                        }
-                        return <span key={l}>{content}</span>;
-                      }
-                      if (inline.type === 'hardBreak') return <br key={l} />;
-                      return null;
-                    });
+                    return child.content?.map((inline: any, l: number) => renderInline(inline, l));
                   }
-                  return null;
+                  return renderInline(child, k);
                 })}
-              </li>
+              </div>
             ))}
-          </ol>
+          </div>
         );
       }
 
@@ -210,9 +146,9 @@ export default function QuizPage({ notebook, onBack }: QuizPageProps) {
       </div>
 
       {!submitted && (
-        <div className="bg-muted/50 rounded-lg p-4 text-sm text-muted-foreground">
-          Fill in the blanks exactly as they appear.
-        </div>
+        <p className="text-base font-semibold text-muted-foreground">
+          Fill in the blanks exactly as they appear. Not case-sensitive.
+        </p>
       )}
 
       {submitted && (
