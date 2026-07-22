@@ -35,7 +35,7 @@ export default function SettingsPanel({ settings, updateSettings, isPremium = fa
   const isCustom = settings.sleepTimer > 0 && !presetTimes.includes(settings.sleepTimer);
 
   return (
-    <div className="space-y-4 p-4 border rounded-lg">
+    <div className="space-y-6 p-6 border rounded-lg">
       {/* Language */}
       <div className="space-y-2">
         <Label htmlFor="lang">Language {disabled && <span className="text-xs text-muted-foreground">(set by notebook)</span>}</Label>
@@ -66,15 +66,15 @@ export default function SettingsPanel({ settings, updateSettings, isPremium = fa
         />
         <div className="relative h-5 mt-1">
           <span className="absolute left-[5%] text-xs text-muted-foreground -translate-x-1/2">0.5x</span>
-          <span className="absolute left-[22.5%] text-xs text-muted-foreground -translate-x-1/2">1x</span>
+          <span className="absolute left-[22%] text-xs text-muted-foreground -translate-x-1/2">1x</span>
           {isPremium ? (
             <>
-              <span className="absolute left-[58%] text-xs text-muted-foreground -translate-x-1/2">2x</span>
+              <span className="absolute left-[59%] text-xs text-muted-foreground -translate-x-1/2">2x</span>
               <span className="absolute left-[96%] text-xs text-muted-foreground -translate-x-1/2">3x</span>
             </>
           ) : (
             <>
-              <span className="absolute left-[58%] text-xs text-muted-foreground -translate-x-1/2 flex items-center gap-0.5">
+              <span className="absolute left-[70%] text-xs text-muted-foreground -translate-x-1/2 flex items-center gap-0.5">
                 2x <Crown className="h-3 w-3 text-amber-500" />
               </span>
               <span className="absolute left-[96%] text-xs text-muted-foreground -translate-x-1/2 flex items-center gap-0.5">

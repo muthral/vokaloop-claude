@@ -220,15 +220,11 @@ export default function App() {
 
   const navLabel = page === 'library' ? 'Player' : 'Library';
 
-  // Quiz page — full screen
   if (page === 'quiz' && quizNotebook) {
     return (
       <main className="min-h-screen bg-background">
-        <div className="max-w-xl mx-auto p-4 sm:p-6">
-          <QuizPage
-            notebook={quizNotebook}
-            onBack={() => { setQuizNotebook(null); setPage('editor'); }}
-          />
+        <div className="max-w-3xl mx-auto p-4 sm:p-6">
+          <QuizPage notebook={quizNotebook} onBack={() => { setQuizNotebook(null); setPage('editor'); }} />
         </div>
       </main>
     );
@@ -236,9 +232,9 @@ export default function App() {
 
   return (
     <main className="min-h-screen bg-background">
-      <nav className="sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b px-4 sm:px-6 py-3 sm:py-4">
-        <div className="max-w-xl mx-auto flex items-center justify-between gap-2 sm:gap-3">
-          <div className="flex items-center gap-2 sm:gap-2 flex-shrink min-w-0">
+      <nav className="sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b px-6 sm:px-10 py-3 sm:py-4">
+        <div className="max-w-7xl mx-auto flex items-center justify-between">
+          <div className="flex items-center gap-2 flex-shrink min-w-0">
             <img src="/logo.svg" alt="vokaloop" className="h-8 w-8 sm:h-10 sm:w-10 block dark:hidden flex-shrink-0 -mb-1 sm:-mb-2" />
             <img src="/logo-dark.svg" alt="vokaloop" className="h-8 w-8 sm:h-10 sm:w-10 hidden dark:block flex-shrink-0 -mb-1 sm:-mb-2" />
             <h1 className="text-lg sm:text-2xl font-bold text-foreground truncate">vokaloop</h1>
@@ -259,8 +255,38 @@ export default function App() {
         </div>
       </nav>
 
-      <div className="max-w-xl mx-auto p-4 sm:p-6 space-y-6">
-        {window.location.pathname === '/reset-password' ? (
+      <div className="max-w-7xl mx-auto p-4 sm:p-6">
+        {page === 'player' ? (
+          <div className="flex flex-col lg:flex-row gap-6">
+            {/* Kiri: Player */}
+            <div className="flex-1 space-y-6 min-w-0">
+              <div className="space-y-2">
+                <Button className="w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-sm hover:shadow-md text-foreground" onClick={handleNewNotebookClick}>+ New Notebook</Button>
+                <Button variant="outline" className="w-full border-dashed border-gray-400 dark:border-gray-500" onClick={() => navigate('library')}>Choose from Your Notebooks</Button>
+              </div>
+              {isFromNotebook && (
+                <div className="flex items-center justify-between bg-muted/50 px-4 py-2 rounded-lg">
+                  <span className="text-sm text-muted-foreground">📓 Playing from notebook</span>
+                  <Button variant="ghost" size="sm" onClick={handleClearNotebook}>Clear</Button>
+                </div>
+              )}
+              <CurrentWord word={currentWord} hasContent={vocabText.trim().length > 0} />
+              <PlaybackControls status={status} onPlay={play} onPause={pause} onResume={resume} onStop={stop} onPrevious={previous} onNext={next} />
+              <Progress currentIndex={currentIndex} totalWords={words.length} />
+              <textarea
+                className="w-full min-h-[200px] p-4 rounded-lg border resize-y player-textarea"
+                value={vocabText}
+                onChange={(e) => { setVocabText(e.target.value); setIsFromNotebook(false); }}
+                placeholder={"1. Type your first word here\n2. Add another word on this line\n3. Keep going"}
+                readOnly={isFromNotebook}
+              />
+            </div>
+            {/* Kanan: Settings */}
+            <div className="lg:w-80 lg:flex-shrink-0">
+              <SettingsPanel settings={settings} updateSettings={updateSettings} isPremium={user?.is_premium ?? false} onUpgrade={() => setShowPremium(true)} disabled={isFromNotebook} />
+            </div>
+          </div>
+        ) : window.location.pathname === '/reset-password' ? (
           <ResetPasswordPage />
         ) : page === 'shared-folder' && sharedCollectionId ? (
           <SharedCollectionPage shareId={sharedCollectionId} onClose={handleBackToPlayer} onBack={handleBackToPlayer} />
@@ -291,10 +317,7 @@ export default function App() {
             onSavePrompt={() => setShowAuth(true)}
             onEdit={() => setReadingMode(false)}
             onStartQuiz={() => {
-              if (!user?.is_premium) {
-                setShowPremium(true);
-                return;
-              }
+              if (!user?.is_premium) { setShowPremium(true); return; }
               setQuizNotebook(activeNotebook);
               setPage('quiz');
             }}
@@ -311,37 +334,7 @@ export default function App() {
             onNotebookSaved={handleNotebookSaved}
             readOnly={readingMode}
           />
-        ) : (
-          <>
-            <div className="space-y-2">
-              <Button className="w-full bg-primary/10 border border-primary text-primary hover:bg-primary/20" onClick={handleNewNotebookClick}>+ New Notebook</Button>
-              <Button variant="outline" className="w-full border-dashed border-gray-400 dark:border-gray-500" onClick={() => navigate('library')}>Choose from Your Notebooks</Button>
-            </div>
-            {isFromNotebook && (
-              <div className="flex items-center justify-between bg-muted/50 px-4 py-2 rounded-lg">
-                <span className="text-sm text-muted-foreground">📓 Playing from notebook</span>
-                <Button variant="ghost" size="sm" onClick={handleClearNotebook}>Clear</Button>
-              </div>
-            )}
-            <CurrentWord word={currentWord} hasContent={vocabText.trim().length > 0} />
-            <PlaybackControls status={status} onPlay={play} onPause={pause} onResume={resume} onStop={stop} onPrevious={previous} onNext={next} />
-            <Progress currentIndex={currentIndex} totalWords={words.length} />
-            <textarea
-              className="w-full min-h-[200px] p-4 rounded-lg border resize-y player-textarea"
-              value={vocabText}
-              onChange={(e) => { setVocabText(e.target.value); setIsFromNotebook(false); }}
-              placeholder={"1. Type your first word here\n2. Add another word on this line\n3. Keep going"}
-              readOnly={isFromNotebook}
-            />
-            <SettingsPanel
-              settings={settings}
-              updateSettings={updateSettings}
-              isPremium={user?.is_premium ?? false}
-              onUpgrade={() => setShowPremium(true)}
-              disabled={isFromNotebook}
-            />
-          </>
-        )}
+        ) : null}
       </div>
 
       <AuthModal isOpen={showLoginPrompt} onClose={() => setShowLoginPrompt(false)} message="Create an account to unlock unlimited notebooks. Your first notebook is safe — sign in to save it to the cloud and create more." />
