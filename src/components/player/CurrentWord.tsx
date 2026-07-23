@@ -7,7 +7,7 @@ interface CurrentWordProps {
 
 export default function CurrentWord({ word, hasContent }: CurrentWordProps) {
   return (
-    <div className="text-center py-16">
+    <div className="text-center py-16 sm:py-20">
       {word ? (
         <span className="text-4xl font-bold">{word}</span>
       ) : hasContent ? (
