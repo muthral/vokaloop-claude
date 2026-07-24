@@ -189,26 +189,41 @@ export default function App() {
     ? notebooks.find(n => n.id === lastPlayedId) 
     : null;
 
-  const renderMiniContent = (content: any) => {
-    if (!content?.content) return <p className="text-[10px] text-muted-foreground">Empty notebook</p>;
-    return content.content.slice(0, 6).map((node: any, i: number) => (
-      <p key={i} className="truncate text-[10px] leading-tight">
-        {node.content?.map((child: any) => {
-          if (child.type === 'audioBlock') return <span key={child.attrs?.word} className="bg-rose-100 dark:bg-rose-900 px-1 rounded text-[10px]">{child.attrs?.word || '...'}</span>;
-          if (child.type === 'text') {
-            let text = child.text;
-            if (child.marks) {
-              child.marks.forEach((mark: any) => {
-                if (mark.type === 'bold') text = `**${text}**`;
-                if (mark.type === 'italic') text = `*${text}*`;
-              });
-            }
-            return <span key={Math.random()}>{text}</span>;
+ const renderMiniContent = (content: any) => {
+    if (!content?.content) return <p className="text-[11px] text-muted-foreground">Empty notebook</p>;
+    return (
+      <div className="text-[10px] leading-[14px] p-1 h-full overflow-hidden paper-lines">
+        {content.content.slice(0, 6).map((node: any, i: number) => {
+          if (node.type === 'paragraph') {
+            return (
+              <div key={i} className="overflow-hidden whitespace-nowrap">
+                {node.content?.map((child: any, j: number) => {
+                  if (child.type === 'audioBlock') {
+                    return <span key={j} className="bg-rose-100 dark:bg-rose-900 px-0.5 rounded text-[10px]">{child.attrs?.word || '...'}</span>;
+                  }
+                  if (child.type === 'text') {
+                    let el: React.ReactNode = child.text;
+                    if (child.marks) {
+                      child.marks.forEach((mark: any) => {
+                        if (mark.type === 'bold') el = <strong key={`b-${j}`}>{el}</strong>;
+                        if (mark.type === 'italic') el = <em key={`i-${j}`}>{el}</em>;
+                      });
+                    }
+                    return <span key={j}>{el}</span>;
+                  }
+                  if (child.type === 'hardBreak') {
+                    return <br key={j} />;
+                  }
+                  return null;
+                })}
+                <br />
+              </div>
+            );
           }
           return null;
         })}
-      </p>
-    ));
+      </div>
+    );
   };
 
 const RecentNotebookCard = ({ compact = false }: { compact?: boolean }) => {
