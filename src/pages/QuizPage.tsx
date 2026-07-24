@@ -1,6 +1,6 @@
 // src/pages/QuizPage.tsx
 import { useState } from 'react';
-import { ArrowLeft, Send } from 'lucide-react';
+import { ArrowLeft, Send, Repeat } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { Notebook } from '@/types';
 
@@ -71,7 +71,6 @@ export default function QuizPage({ notebook, onBack }: QuizPageProps) {
 
   return (
     <div className="space-y-6">
-      {/* Header: back + title (clamped) */}
       <div className="flex items-start gap-3">
         <Button variant="ghost" size="icon" className="flex-shrink-0 mt-0.5" onClick={onBack}><ArrowLeft className="h-5 w-5" /></Button>
         <div>
@@ -95,11 +94,16 @@ export default function QuizPage({ notebook, onBack }: QuizPageProps) {
         {renderContent(quizContent)}
       </div>
 
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-2">
         {!submitted ? (
           <Button onClick={() => setSubmitted(true)}><Send className="h-4 w-4 mr-1" /> Submit</Button>
         ) : (
-          <Button variant="outline" onClick={onBack}>Back to Notebook</Button>
+          <>
+            <Button variant="outline" onClick={onBack}>Back to Notebook</Button>
+            <Button variant="outline" onClick={() => { setSubmitted(false); setAnswers({}); }}>
+              <Repeat className="h-4 w-4 mr-1" /> Retake
+            </Button>
+          </>
         )}
       </div>
     </div>

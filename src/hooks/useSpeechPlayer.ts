@@ -34,7 +34,6 @@ function shuffleArray<T>(arr: T[]): T[] {
   return shuffled;
 }
 
-// Play time tracking
 const PLAY_TIME_KEY = 'vokaloop-play-time';
 function getTodayKey(): string {
   return new Date().toISOString().split('T')[0];
@@ -83,6 +82,7 @@ export function useSpeechPlayer(
   const sleepTimerRef = useRef<number | null>(null);
   const playStartRef = useRef<number | null>(null);
   const playTimeIntervalRef = useRef<number | null>(null);
+  const totalPlayTimeRef = useRef(getPlayTime());
 
   const effectiveWords = settings.shuffle ? shuffledWords : words;
   wordsRef.current = effectiveWords;
@@ -101,16 +101,18 @@ export function useSpeechPlayer(
     return () => synth.removeEventListener('voiceschanged', updateVoices);
   }, []);
 
+  // Gunakan wordsKey dari wordsInput (props asli), bukan words (hasil map)
+  const wordsKey = JSON.stringify(wordsInput);
+
   useEffect(() => {
     if (settings.shuffle && words.length > 0) {
       setShuffledWords(shuffleArray(words));
     } else {
       setShuffledWords(words);
     }
-  }, [settings.shuffle, words]);
+  }, [settings.shuffle, wordsKey]);
 
   const prevWordsJSON = useRef<string>('');
-  const wordsKey = JSON.stringify(words);
 
   useEffect(() => {
     if (wordsKey !== prevWordsJSON.current) {
@@ -133,9 +135,8 @@ export function useSpeechPlayer(
       playStartRef.current = Date.now();
       playTimeIntervalRef.current = window.setInterval(() => {
         if (playStartRef.current) {
-          const elapsed = Math.floor((Date.now() - playStartRef.current) / 1000);
-          const total = addPlayTime(1);
-          setTotalPlayTime(total);
+          totalPlayTimeRef.current = addPlayTime(1);
+          setTotalPlayTime(totalPlayTimeRef.current);
         }
       }, 1000);
     } else {
@@ -316,9 +317,7 @@ export function useSpeechPlayer(
     setSettings((prev) => ({ ...prev, ...newSettings }));
   }, []);
 
-  const onPlayTimeLimit = useCallback(() => {
-    // Triggered from App when play time exceeds 1 hour
-  }, []);
+  const onPlayTimeLimit = useCallback(() => {}, []);
 
   const wordList = effectiveWords;
   const currentWord = wordList.length > 0 && status !== 'idle' ? wordList[currentIndex]?.word ?? null : null;

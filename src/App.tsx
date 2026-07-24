@@ -212,8 +212,8 @@ export default function App() {
   };
 
   const RecentNotebookCard = ({ compact = false }: { compact?: boolean }) => (
-  <div className="p-4 border border-muted-foreground/20 rounded-lg bg-muted/50 space-y-3">
-    <p className="text-xs text-muted-foreground/90 uppercase tracking-wide font-semibold">Recent Notebook</p>
+  <div className="p-4 border border-muted-foreground/20 rounded-lg bg-muted/50 space-y-3 pointer-events-auto">
+   <p className="text-xs text-muted-foreground/90 uppercase tracking-wide font-semibold">Recent Notebook</p>
     {lastNotebook ? (
       <>
         {!compact && (
@@ -285,7 +285,7 @@ export default function App() {
       <div className="max-w-full px-4 sm:px-8 lg:px-12 py-4 sm:py-6">
         {page === 'player' ? (
           <div className="flex flex-col lg:flex-row gap-6">
-            <div className="flex-1 min-w-0">
+            <div className="flex-1 min-w-0 overflow-hidden">
               <div className="max-w-3xl mx-auto space-y-6">
                 <div className="space-y-2">
                   <Button className="w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-sm hover:shadow-md hover:bg-gray-50 dark:hover:bg-gray-700 text-foreground" onClick={handleNewNotebookClick}>+ New Notebook</Button>
@@ -316,36 +316,36 @@ export default function App() {
         ) : page === 'shared' && sharedNotebookId ? (
           <SharedNotebookPage shareId={sharedNotebookId} onSave={(id) => { if (!user) setShowAuth(true); else { setActiveNotebookId(id); navigate('library'); } }} onClose={handleBackToPlayer} />
         ) : page === 'library' ? (
-          <div className="flex flex-col lg:flex-row gap-6">
-            <div className="flex-1 min-w-0">
-              <div className="max-w-3xl mx-auto">
-                <div className="lg:hidden mb-6">
-                  <RecentNotebookCard compact />
-                </div>
-                <LibraryPage
-                  notebooks={notebooks}
-                  userId={user?.id ?? ''}
-                  onPlayNotebook={(id) => { setLastPlayedId(id); handlePlayFromLibrary(id); }}
-                  onEditNotebook={(id) => { setActiveNotebookId(id); setReadingMode(false); navigate('editor'); }}
-                  onReadNotebook={handleReadNotebook}
-                  onClose={handleBackToPlayer}
-                  onNewNotebook={handleNewNotebookClick}
-                  onNotebookDeleted={handleNotebookDeleted}
-                  onNotebookUpdated={handleNotebookUpdated}
-                  onLoginPrompt={() => setShowLoginPrompt(true)}
-                  onUpgrade={() => setShowPremium(true)}
-                  isLoggedIn={!!user}
-                  isPremium={user?.is_premium ?? false}
-                />
-              </div>
-            </div>
-            <div className="hidden lg:block lg:w-[30%] lg:min-w-[280px] lg:max-w-[340px] lg:flex-shrink-0">
-              <div className="sticky top-24">
-                <RecentNotebookCard />
-              </div>
-            </div>
-          </div>
-        ) : page === 'editor' ? (
+  <div className="flex flex-col lg:flex-row gap-6">
+    <div className="flex-1 min-w-0">
+      <div className="max-w-3xl">
+        <div className="lg:hidden mb-6">
+          <RecentNotebookCard compact />
+        </div>
+        <LibraryPage
+          notebooks={notebooks}
+          userId={user?.id ?? ''}
+          onPlayNotebook={(id) => { setLastPlayedId(id); handlePlayFromLibrary(id); }}
+          onEditNotebook={(id) => { setActiveNotebookId(id); setReadingMode(false); navigate('editor'); }}
+          onReadNotebook={handleReadNotebook}
+          onClose={handleBackToPlayer}
+          onNewNotebook={handleNewNotebookClick}
+          onNotebookDeleted={handleNotebookDeleted}
+          onNotebookUpdated={handleNotebookUpdated}
+          onLoginPrompt={() => setShowLoginPrompt(true)}
+          onUpgrade={() => setShowPremium(true)}
+          isLoggedIn={!!user}
+          isPremium={user?.is_premium ?? false}
+        />
+      </div>
+    </div>
+    <div className="hidden lg:block w-[30%] min-w-[280px] max-w-[340px] flex-shrink-0">
+      <div className="sticky top-24">
+        <RecentNotebookCard />
+      </div>
+    </div>
+  </div>
+) : page === 'editor' ? (
           <NotebookPage
             notebookId={activeNotebookId}
             notebookData={sharedNotebook || activeNotebook}
