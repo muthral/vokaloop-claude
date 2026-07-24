@@ -34,10 +34,7 @@ export default function QuizPage({ notebook, onBack }: QuizPageProps) {
     localStorage.setItem(`quiz-score-${notebook.id}`, String(scorePercent));
   };
 
-  const handleRetake = () => {
-    setSubmitted(false);
-    setAnswers({});
-  };
+  const handleRetake = () => { setSubmitted(false); setAnswers({}); };
 
   function renderInline(inline: any, key: number): React.ReactNode {
     if (inline.type === 'quizBlank') {
@@ -84,7 +81,7 @@ export default function QuizPage({ notebook, onBack }: QuizPageProps) {
       <div className="flex items-start gap-3">
         <Button variant="ghost" size="icon" className="flex-shrink-0 mt-0.5" onClick={onBack}><ArrowLeft className="h-5 w-5" /></Button>
         <div>
-          <h2 className="text-xl font-bold line-clamp-2 leading-tight">{notebook.title}</h2>
+          <h2 className="text-xl font-bold break-all line-clamp-2 leading-tight">{notebook.title}</h2>
           <p className="text-xs text-muted-foreground">Quiz Mode</p>
         </div>
       </div>

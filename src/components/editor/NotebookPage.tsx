@@ -61,7 +61,7 @@ export default function NotebookPage({
   mode, initialTitle = 'Untitled Notebook', isPremium = false, onUpgrade,
   onPlay, onNotebookSaved, readOnly = false,
 }: NotebookPageProps) {
-  const [title, setTitle] = useState(initialTitle);
+  const [title, setTitle] = useState(initialTitle.slice(0, 100));
   const [sourceLang, setSourceLang] = useState('en-US');
   const [targetLang, setTargetLang] = useState('id-ID');
   const [globalLang, setGlobalLang] = useState('en-US');
@@ -73,7 +73,7 @@ export default function NotebookPage({
 
   useEffect(() => {
     if (notebookData) {
-      setTitle(notebookData.title);
+      setTitle((notebookData.title || '').slice(0, 100));
       setSourceLang(notebookData.sourceLang || 'en-US');
       setTargetLang(notebookData.targetLang || 'id-ID');
       setGlobalLang(notebookData.globalLang || 'en-US');
@@ -126,11 +126,10 @@ export default function NotebookPage({
         </div>
       )}
 
-      {/* Header: back + title (clamped) */}
       <div className="flex items-start gap-2">
         <Button variant="ghost" size="icon" className="flex-shrink-0 mt-0.5" onClick={onBack}><ArrowLeft className="h-5 w-5" /></Button>
         {readOnly ? (
-          <h1 className="text-xl font-bold text-foreground line-clamp-2 leading-tight">{title}</h1>
+          <h1 className="text-xl font-bold text-foreground break-all line-clamp-2 leading-tight">{title}</h1>
         ) : (
           <input
             type="text" value={title} onChange={(e) => setTitle(e.target.value.slice(0, 100))}
@@ -140,13 +139,11 @@ export default function NotebookPage({
         )}
       </div>
 
-      {/* Meta bar: mode badge + status */}
       <div className="flex items-center gap-2 flex-wrap">
         <span className="text-xs bg-muted px-2.5 py-1 rounded-full text-muted-foreground font-medium">{modeLabel}</span>
         {!readOnly && <span className="text-xs text-muted-foreground">{statusText}</span>}
       </div>
 
-      {/* Action buttons — baris sendiri */}
       <div className="flex items-center gap-1.5 flex-wrap">
         {!readOnly && (
           <Button size="sm" variant="outline" onClick={save} disabled={saving || !notebookId}><Save className="h-4 w-4 mr-1" /> Save</Button>
