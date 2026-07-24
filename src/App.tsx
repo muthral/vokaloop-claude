@@ -22,6 +22,7 @@ import ProfileModal from '@/components/ProfileModal';
 import PremiumModal from '@/components/premium/PremiumModal';
 import { notebookRepository } from '@/services/notebookRepository';
 import { parseAudioBlocks, type AudioWord } from '@/utils/parseAudioBlocks';
+import { supabase } from '@/lib/supabase';
 import { User, Play, HelpCircle, Clock, Hash, Target } from 'lucide-react';
 import type { Notebook, NotebookMode } from '@/types';
 
@@ -88,6 +89,21 @@ export default function App() {
   }, []);
 
   useEffect(() => { notebookRepository.getAll(user?.id).then(setNotebooks).catch(() => setNotebooks([])); }, [user?.id]);
+
+  // Fetch last played/quiz dari database
+  useEffect(() => {
+    if (!user?.id) return;
+    supabase
+      .from('notebooks')
+      .select('id')
+      .eq('user_id', user.id)
+      .order('updated_at', { ascending: false })
+      .limit(1)
+      .single()
+      .then(({ data }) => {
+        if (data) setLastPlayedId(data.id);
+      });
+  }, [user?.id]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -173,7 +189,6 @@ export default function App() {
     ? notebooks.find(n => n.id === lastPlayedId) 
     : null;
 
-  // Render mini preview — tanpa [ ]
   const renderMiniContent = (content: any) => {
     if (!content?.content) return <p className="text-[10px] text-muted-foreground">Empty notebook</p>;
     return content.content.slice(0, 6).map((node: any, i: number) => (
@@ -221,9 +236,11 @@ export default function App() {
           </div>
         </>
       ) : (
-        <div className="text-xs text-muted-foreground py-4 text-center">
-          <p>No notebook has been used yet.</p>
-          <p className="mt-1">Create or play a notebook to see it here.</p>
+        <div className="space-y-3">
+          {!compact && <div className="aspect-[4/3] bg-muted/30 rounded-lg" />}
+          <div className="text-xs text-muted-foreground/50 text-center py-2">
+            <p>No notebook yet</p>
+          </div>
         </div>
       )}
     </div>

@@ -13,7 +13,7 @@ export default function CurrentWord({ word, hasContent }: CurrentWordProps) {
       ) : hasContent ? (
         <span className="text-muted-foreground text-lg">Press play to start</span>
       ) : (
-        <span className="text-muted-foreground text-lg">Write your words in the paper below ✍️</span>
+        <span className="text-muted-foreground text-lg">Write your words below ✍️</span>
       )}
     </div>
   );
