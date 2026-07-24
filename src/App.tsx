@@ -296,7 +296,9 @@ if (loading) return (
             <div className="flex-1 min-w-0 overflow-hidden">
               <div className="max-w-3xl mx-auto space-y-6">
                 <div className="space-y-2">
-                  <Button className="w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-sm hover:shadow-md hover:bg-gray-50 dark:hover:bg-gray-700 text-foreground" onClick={handleNewNotebookClick}>+ New Notebook</Button>
+                  <Button className="w-full bg-white dark:bg-stone-800 border border-gray-200 dark:border-stone-700 shadow-sm hover:shadow-md hover:bg-gray-50 dark:hover:bg-stone-700 text-foreground" onClick={handleNewNotebookClick}>
+  + New Notebook
+</Button>
                   <Button variant="outline" className="w-full border-dashed border-gray-400 dark:border-gray-500" onClick={() => navigate('library')}>Choose from Your Notebooks</Button>
                 </div>
                 {isFromNotebook && (
