@@ -22,18 +22,13 @@ import ProfileModal from '@/components/ProfileModal';
 import PremiumModal from '@/components/premium/PremiumModal';
 import { notebookRepository } from '@/services/notebookRepository';
 import { parseAudioBlocks, type AudioWord } from '@/utils/parseAudioBlocks';
-import { User } from 'lucide-react';
+import { User, Play, HelpCircle, Clock, Hash, Target } from 'lucide-react';
 import type { Notebook, NotebookMode } from '@/types';
 
 type Page = 'player' | 'library' | 'editor' | 'shared' | 'shared-folder' | 'quiz';
 
 const PAGE_PATHS: Record<Page, string> = {
-  'player': '/',
-  'library': '/library',
-  'editor': '/library',
-  'shared': '/share',
-  'shared-folder': '/folder',
-  'quiz': '/quiz',
+  'player': '/', 'library': '/library', 'editor': '/library', 'shared': '/share', 'shared-folder': '/folder', 'quiz': '/quiz',
 };
 
 export default function App() {
@@ -60,6 +55,8 @@ export default function App() {
   const [sharedNotebook, setSharedNotebook] = useState<Notebook | null>(null);
   const [showPremium, setShowPremium] = useState(false);
   const [quizNotebook, setQuizNotebook] = useState<Notebook | null>(null);
+  const [lastPlayedId, setLastPlayedId] = useState<string | null>(null);
+  const [lastQuizedId, setLastQuizedId] = useState<string | null>(null);
 
   const [darkMode, setDarkMode] = useState(() => {
     if (typeof window === 'undefined') return false;
@@ -71,9 +68,7 @@ export default function App() {
     setDarkMode(!darkMode);
     document.documentElement.classList.toggle('dark');
     localStorage.setItem('theme', !darkMode ? 'dark' : 'light');
-    setTimeout(() => {
-      document.documentElement.classList.remove('no-transitions');
-    }, 50);
+    setTimeout(() => document.documentElement.classList.remove('no-transitions'), 50);
   };
 
   const navigate = useCallback((newPage: Page) => {
@@ -92,25 +87,16 @@ export default function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  useEffect(() => {
-    notebookRepository.getAll(user?.id).then(setNotebooks).catch(() => setNotebooks([]));
-  }, [user?.id]);
+  useEffect(() => { notebookRepository.getAll(user?.id).then(setNotebooks).catch(() => setNotebooks([])); }, [user?.id]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const shareId = params.get('share');
     const folderId = params.get('folder');
-    if (folderId) {
-      setSharedCollectionId(folderId);
-      setPage('shared-folder');
-    } else if (shareId) {
+    if (folderId) { setSharedCollectionId(folderId); setPage('shared-folder'); }
+    else if (shareId) {
       notebookRepository.getByShareId(shareId).then(nb => {
-        if (nb) {
-          setSharedNotebook(nb);
-          setActiveNotebookId(nb.id);
-          setReadingMode(true);
-          setPage('editor');
-        }
+        if (nb) { setSharedNotebook(nb); setActiveNotebookId(nb.id); setReadingMode(true); setPage('editor'); }
       }).catch(console.error);
     }
   }, []);
@@ -123,12 +109,7 @@ export default function App() {
   const { play, pause, resume, stop, next, previous, currentIndex, currentWord, status, settings, updateSettings, totalPlayTime } = useSpeechPlayer(words);
   useWakeLock(status);
 
-  useEffect(() => {
-    if (!user?.is_premium && totalPlayTime > 3600) {
-      setShowPremium(true);
-      pause();
-    }
-  }, [totalPlayTime, user?.is_premium]);
+  useEffect(() => { if (!user?.is_premium && totalPlayTime > 3600) { setShowPremium(true); pause(); } }, [totalPlayTime, user?.is_premium]);
 
   const handleBackToLibrary = useCallback(() => navigate('library'), [navigate]);
   const handleBackToPlayer = useCallback(() => navigate('player'), [navigate]);
@@ -140,81 +121,113 @@ export default function App() {
     else if (e.key === 'ArrowLeft') { e.preventDefault(); previous(); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); next(); }
     else if (e.key === 'Escape') { e.preventDefault(); stop(); }
-  }, [status, play, pause, resume, previous, next, stop]);
+  }, [status]);
 
   useEffect(() => { window.addEventListener('keydown', handleKeyDown); return () => window.removeEventListener('keydown', handleKeyDown); }, [handleKeyDown]);
 
   const handleNewNotebookClick = () => {
-    if (!user) {
-      const count = notebooks.filter(n => n.user_id === 'guest').length;
-      if (count >= 1) {
-        setShowLoginPrompt(true);
-        return;
-      }
-    }
-
+    if (!user) { if (notebooks.filter(n => n.user_id === 'guest').length >= 1) { setShowLoginPrompt(true); return; } }
     const notebookCount = notebooks.filter(n => n.user_id === (user?.id ?? 'guest')).length;
-    if (!user?.is_premium && notebookCount >= 50) {
-      setShowPremium(true);
-      return;
-    }
-
+    if (!user?.is_premium && notebookCount >= 50) { setShowPremium(true); return; }
     setShowCreateModal(true);
   };
 
   const handleCreateNotebook = async (title: string, mode: NotebookMode) => {
     try {
       const nb = await notebookRepository.create(user?.id, title, mode);
-      setNotebooks(prev => [nb, ...prev]);
-      setPendingTitle(title);
-      setNotebookMode(mode);
-      setActiveNotebookId(nb.id);
-      setReadingMode(false);
-      navigate('editor');
-    } catch (err) {
-      console.error('Create notebook failed:', err);
-    }
+      setNotebooks(prev => [nb, ...prev]); setPendingTitle(title); setNotebookMode(mode);
+      setActiveNotebookId(nb.id); setReadingMode(false); navigate('editor');
+    } catch (err) { console.error('Create notebook failed:', err); }
   };
 
-  const handlePlayFromLibrary = async (id: string) => {
+  const handlePlayFromLibrary = (id: string) => {
     const nb = notebooks.find(n => n.id === id);
     if (nb) {
       const blocks = parseAudioBlocks(nb.content);
-      setVocabWords(blocks);
-      setVocabText(blocks.map(b => b.word).join('\n'));
-      setActiveNotebookId(id);
-      setIsFromNotebook(true);
-      navigate('player');
+      setVocabWords(blocks); setVocabText(blocks.map(b => b.word).join('\n'));
+      setActiveNotebookId(id); setIsFromNotebook(true); setLastPlayedId(id); navigate('player');
     }
   };
 
-  const handleClearNotebook = () => {
-    setVocabText('');
-    setVocabWords([]);
-    setIsFromNotebook(false);
-    setActiveNotebookId(null);
-  };
+  const handleClearNotebook = () => { setVocabText(''); setVocabWords([]); setIsFromNotebook(false); setActiveNotebookId(null); };
 
   const handleNotebookSaved = async (id: string, updates: Partial<Notebook>) => {
     const updated = await notebookRepository.update(id, updates, user?.id);
     setNotebooks(prev => prev.map(n => n.id === id ? { ...n, ...updated } : n));
   };
 
-  const handleNotebookDeleted = (id: string) => {
-    setNotebooks(prev => prev.filter(n => n.id !== id));
-  };
+  const handleNotebookDeleted = (id: string) => setNotebooks(prev => prev.filter(n => n.id !== id));
+  const handleNotebookUpdated = (id: string, updates: Partial<Notebook>) => setNotebooks(prev => prev.map(n => n.id === id ? { ...n, ...updates } : n));
+  const handleReadNotebook = (id: string) => { setActiveNotebookId(id); setReadingMode(true); navigate('editor'); };
 
-  const handleNotebookUpdated = (id: string, updates: Partial<Notebook>) => {
-    setNotebooks(prev => prev.map(n => n.id === id ? { ...n, ...updates } : n));
-  };
-
-  const handleReadNotebook = (id: string) => {
-    setActiveNotebookId(id);
-    setReadingMode(true);
-    navigate('editor');
+  const handleStartQuizFromLibrary = (id: string) => {
+    if (!user?.is_premium) { setShowPremium(true); return; }
+    const nb = notebooks.find(n => n.id === id);
+    if (nb) { setLastQuizedId(id); setQuizNotebook(nb); setPage('quiz'); }
   };
 
   const activeNotebook = notebooks.find(n => n.id === activeNotebookId) || null;
+  const lastNotebook = lastQuizedId 
+    ? notebooks.find(n => n.id === lastQuizedId) 
+    : lastPlayedId 
+    ? notebooks.find(n => n.id === lastPlayedId) 
+    : null;
+
+  // Render mini preview — tanpa [ ]
+  const renderMiniContent = (content: any) => {
+    if (!content?.content) return <p className="text-[10px] text-muted-foreground">Empty notebook</p>;
+    return content.content.slice(0, 6).map((node: any, i: number) => (
+      <p key={i} className="truncate text-[10px] leading-tight">
+        {node.content?.map((child: any) => {
+          if (child.type === 'audioBlock') return <span key={child.attrs?.word} className="bg-rose-100 dark:bg-rose-900 px-1 rounded text-[10px]">{child.attrs?.word || '...'}</span>;
+          if (child.type === 'text') {
+            let text = child.text;
+            if (child.marks) {
+              child.marks.forEach((mark: any) => {
+                if (mark.type === 'bold') text = `**${text}**`;
+                if (mark.type === 'italic') text = `*${text}*`;
+              });
+            }
+            return <span key={Math.random()}>{text}</span>;
+          }
+          return null;
+        })}
+      </p>
+    ));
+  };
+
+  const RecentNotebookCard = ({ compact = false }: { compact?: boolean }) => (
+    <div className="p-4 border rounded-lg space-y-3">
+      <p className="text-xs text-muted-foreground uppercase tracking-wide font-semibold">Recent Notebook</p>
+      {lastNotebook ? (
+        <>
+          {!compact && (
+            <div className="aspect-[4/3] bg-[#fdf6e3] dark:bg-[#1a1816] rounded-lg p-2 overflow-hidden border">
+              {renderMiniContent(lastNotebook.content)}
+            </div>
+          )}
+          <div>
+            <p className="font-semibold text-sm truncate">{lastNotebook.title}</p>
+            <p className="text-xs text-muted-foreground">{lastNotebook.mode === 'focus' ? 'Focus' : lastNotebook.mode === 'translate' ? 'Translate' : 'Custom'}</p>
+          </div>
+          <div className="space-y-1 text-xs text-muted-foreground">
+            <div className="flex items-center gap-1"><Clock className="h-3 w-3" /> {new Date(lastNotebook.created_at).toLocaleDateString()}</div>
+            <div className="flex items-center gap-1"><Hash className="h-3 w-3" /> {parseAudioBlocks(lastNotebook.content).length} audio blocks</div>
+            <div className="flex items-center gap-1"><Target className="h-3 w-3" /> Last score: —</div>
+          </div>
+          <div className="flex gap-2">
+            <Button size="sm" onClick={() => handlePlayFromLibrary(lastNotebook.id)}><Play className="h-4 w-4 mr-1" /> Play</Button>
+            <Button size="sm" variant="outline" onClick={() => handleStartQuizFromLibrary(lastNotebook.id)}><HelpCircle className="h-4 w-4 mr-1" /> Quiz</Button>
+          </div>
+        </>
+      ) : (
+        <div className="text-xs text-muted-foreground py-4 text-center">
+          <p>No notebook has been used yet.</p>
+          <p className="mt-1">Create or play a notebook to see it here.</p>
+        </div>
+      )}
+    </div>
+  );
 
   if (loading) return <main className="min-h-screen flex items-center justify-center"><p className="text-muted-foreground">Loading...</p></main>;
 
@@ -233,7 +246,7 @@ export default function App() {
   return (
     <main className="min-h-screen bg-background">
       <nav className="sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b px-6 sm:px-10 py-3 sm:py-4">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
+        <div className="max-w-full mx-auto flex items-center justify-between">
           <div className="flex items-center gap-2 flex-shrink min-w-0">
             <img src="/logo.svg" alt="vokaloop" className="h-8 w-8 sm:h-10 sm:w-10 block dark:hidden flex-shrink-0 -mb-1 sm:-mb-2" />
             <img src="/logo-dark.svg" alt="vokaloop" className="h-8 w-8 sm:h-10 sm:w-10 hidden dark:block flex-shrink-0 -mb-1 sm:-mb-2" />
@@ -241,13 +254,9 @@ export default function App() {
           </div>
           <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
             <DarkModeToggle darkMode={darkMode} onToggle={handleToggleDarkMode} />
-            <Button variant="link" className="text-sm sm:text-base px-1 sm:px-2 h-auto" onClick={() => navigate(page === 'library' ? 'player' : 'library')}>
-              {navLabel}
-            </Button>
+            <Button variant="link" className="text-sm sm:text-base px-1 sm:px-2 h-auto" onClick={() => navigate(page === 'library' ? 'player' : 'library')}>{navLabel}</Button>
             {user ? (
-              <Button variant="ghost" size="icon" className="h-9 w-9 sm:h-10 sm:w-10" onClick={() => setShowProfile(true)} title="Profile">
-                <User className="h-4 w-4 sm:h-5 sm:w-5" />
-              </Button>
+              <Button variant="ghost" size="icon" className="h-9 w-9 sm:h-10 sm:w-10" onClick={() => setShowProfile(true)}><User className="h-4 w-4 sm:h-5 sm:w-5" /></Button>
             ) : (
               <Button variant="link" size="sm" className="text-sm sm:text-base px-1 sm:px-2 h-auto" onClick={() => setShowAuth(true)}>Sign In</Button>
             )}
@@ -255,13 +264,13 @@ export default function App() {
         </div>
       </nav>
 
-      <div className="max-w-7xl mx-auto p-4 sm:p-6">
+      <div className="max-w-full px-4 sm:px-8 lg:px-12 py-4 sm:py-6">
         {page === 'player' ? (
           <div className="flex flex-col lg:flex-row gap-6">
             <div className="flex-1 min-w-0">
-              <div className="max-w-4xl mx-auto space-y-6">
+              <div className="max-w-3xl mx-auto space-y-6">
                 <div className="space-y-2">
-                  <Button className="w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-sm hover:shadow-md text-foreground" onClick={handleNewNotebookClick}>+ New Notebook</Button>
+                  <Button className="w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-sm hover:shadow-md hover:bg-gray-50 dark:hover:bg-gray-700 text-foreground" onClick={handleNewNotebookClick}>+ New Notebook</Button>
                   <Button variant="outline" className="w-full border-dashed border-gray-400 dark:border-gray-500" onClick={() => navigate('library')}>Choose from Your Notebooks</Button>
                 </div>
                 {isFromNotebook && (
@@ -273,17 +282,13 @@ export default function App() {
                 <CurrentWord word={currentWord} hasContent={vocabText.trim().length > 0} />
                 <PlaybackControls status={status} onPlay={play} onPause={pause} onResume={resume} onStop={stop} onPrevious={previous} onNext={next} />
                 <Progress currentIndex={currentIndex} totalWords={words.length} />
-                <textarea
-                  className="w-full min-h-[280px] p-4 rounded-lg border resize-y player-textarea"
-                  value={vocabText}
-                  onChange={(e) => { setVocabText(e.target.value); setIsFromNotebook(false); }}
-                  placeholder={"1. Type your first word here\n2. Add another word on this line\n3. Keep going"}
-                  readOnly={isFromNotebook}
-                />
+                <textarea className="w-full min-h-[280px] p-4 rounded-lg border resize-y player-textarea" value={vocabText} onChange={(e) => { setVocabText(e.target.value); setIsFromNotebook(false); }} placeholder={"1. Type your first word here\n2. Add another word on this line\n3. Keep going"} readOnly={isFromNotebook} />
               </div>
             </div>
-            <div className="lg:w-80 lg:flex-shrink-0">
-              <SettingsPanel settings={settings} updateSettings={updateSettings} isPremium={user?.is_premium ?? false} onUpgrade={() => setShowPremium(true)} disabled={isFromNotebook} />
+            <div className="lg:w-[30%] lg:min-w-[280px] lg:max-w-[340px] lg:flex-shrink-0">
+              <div className="sticky top-24">
+                <SettingsPanel settings={settings} updateSettings={updateSettings} isPremium={user?.is_premium ?? false} onUpgrade={() => setShowPremium(true)} disabled={isFromNotebook} />
+              </div>
             </div>
           </div>
         ) : window.location.pathname === '/reset-password' ? (
@@ -293,21 +298,35 @@ export default function App() {
         ) : page === 'shared' && sharedNotebookId ? (
           <SharedNotebookPage shareId={sharedNotebookId} onSave={(id) => { if (!user) setShowAuth(true); else { setActiveNotebookId(id); navigate('library'); } }} onClose={handleBackToPlayer} />
         ) : page === 'library' ? (
-          <LibraryPage
-            notebooks={notebooks}
-            userId={user?.id ?? ''}
-            onPlayNotebook={handlePlayFromLibrary}
-            onEditNotebook={(id) => { setActiveNotebookId(id); setReadingMode(false); navigate('editor'); }}
-            onReadNotebook={handleReadNotebook}
-            onClose={handleBackToPlayer}
-            onNewNotebook={handleNewNotebookClick}
-            onNotebookDeleted={handleNotebookDeleted}
-            onNotebookUpdated={handleNotebookUpdated}
-            onLoginPrompt={() => setShowLoginPrompt(true)}
-            onUpgrade={() => setShowPremium(true)}
-            isLoggedIn={!!user}
-            isPremium={user?.is_premium ?? false}
-          />
+          <div className="flex flex-col lg:flex-row gap-6">
+            <div className="flex-1 min-w-0">
+              <div className="max-w-3xl mx-auto">
+                <div className="lg:hidden mb-6">
+                  <RecentNotebookCard compact />
+                </div>
+                <LibraryPage
+                  notebooks={notebooks}
+                  userId={user?.id ?? ''}
+                  onPlayNotebook={(id) => { setLastPlayedId(id); handlePlayFromLibrary(id); }}
+                  onEditNotebook={(id) => { setActiveNotebookId(id); setReadingMode(false); navigate('editor'); }}
+                  onReadNotebook={handleReadNotebook}
+                  onClose={handleBackToPlayer}
+                  onNewNotebook={handleNewNotebookClick}
+                  onNotebookDeleted={handleNotebookDeleted}
+                  onNotebookUpdated={handleNotebookUpdated}
+                  onLoginPrompt={() => setShowLoginPrompt(true)}
+                  onUpgrade={() => setShowPremium(true)}
+                  isLoggedIn={!!user}
+                  isPremium={user?.is_premium ?? false}
+                />
+              </div>
+            </div>
+            <div className="hidden lg:block lg:w-[30%] lg:min-w-[280px] lg:max-w-[340px] lg:flex-shrink-0">
+              <div className="sticky top-24">
+                <RecentNotebookCard />
+              </div>
+            </div>
+          </div>
         ) : page === 'editor' ? (
           <NotebookPage
             notebookId={activeNotebookId}
@@ -318,18 +337,15 @@ export default function App() {
             onEdit={() => setReadingMode(false)}
             onStartQuiz={() => {
               if (!user?.is_premium) { setShowPremium(true); return; }
-              setQuizNotebook(activeNotebook);
-              setPage('quiz');
+              setLastQuizedId(activeNotebookId); setQuizNotebook(activeNotebook); setPage('quiz');
             }}
             mode={notebookMode}
             initialTitle={pendingTitle}
             isPremium={user?.is_premium ?? false}
             onUpgrade={() => setShowPremium(true)}
             onPlay={(audioWords: AudioWord[]) => {
-              setVocabWords(audioWords);
-              setVocabText(audioWords.map(w => w.word).join('\n'));
-              setIsFromNotebook(true);
-              navigate('player');
+              setVocabWords(audioWords); setVocabText(audioWords.map(w => w.word).join('\n'));
+              setIsFromNotebook(true); setLastPlayedId(activeNotebookId); navigate('player');
             }}
             onNotebookSaved={handleNotebookSaved}
             readOnly={readingMode}
