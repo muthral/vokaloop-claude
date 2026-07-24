@@ -24,9 +24,7 @@ interface NotebookPageProps {
 }
 
 function getDefaultContent(mode: NotebookMode, sourceLang: string, targetLang: string) {
-  if (mode === 'custom') {
-    return { type: 'doc', content: [{ type: 'paragraph', content: [] }] };
-  }
+  if (mode === 'custom') return { type: 'doc', content: [{ type: 'paragraph', content: [] }] };
 
   const block = (word = '', audioType = 'vocabulary', lang = '', pid?: string) =>
     ({ type: 'audioBlock', attrs: { word, audioType, lang, pairId: pid || '' } });
@@ -54,28 +52,14 @@ function getDefaultContent(mode: NotebookMode, sourceLang: string, targetLang: s
     return { type: 'doc', content: paragraphs };
   }
 
-  const paragraphs = Array.from({ length: 5 }, () =>
-    makeParagraph(block('', 'vocabulary', sourceLang))
-  );
-
+  const paragraphs = Array.from({ length: 5 }, () => makeParagraph(block('', 'vocabulary', sourceLang)));
   return { type: 'doc', content: paragraphs };
 }
 
 export default function NotebookPage({
-  notebookId,
-  notebookData,
-  userId,
-  onBack,
-  onSavePrompt,
-  onEdit,
-  onStartQuiz,
-  mode,
-  initialTitle = 'Untitled Notebook',
-  isPremium = false,
-  onUpgrade,
-  onPlay,
-  onNotebookSaved,
-  readOnly = false,
+  notebookId, notebookData, userId, onBack, onSavePrompt, onEdit, onStartQuiz,
+  mode, initialTitle = 'Untitled Notebook', isPremium = false, onUpgrade,
+  onPlay, onNotebookSaved, readOnly = false,
 }: NotebookPageProps) {
   const [title, setTitle] = useState(initialTitle);
   const [sourceLang, setSourceLang] = useState('en-US');
@@ -93,35 +77,23 @@ export default function NotebookPage({
       setSourceLang(notebookData.sourceLang || 'en-US');
       setTargetLang(notebookData.targetLang || 'id-ID');
       setGlobalLang(notebookData.globalLang || 'en-US');
-      const validContent = notebookData.content && notebookData.content.type === 'doc'
-        ? notebookData.content
-        : getDefaultContent(notebookData.mode, notebookData.sourceLang || 'en-US', notebookData.targetLang || 'id-ID');
+      const validContent = notebookData.content?.type === 'doc' ? notebookData.content : getDefaultContent(notebookData.mode, notebookData.sourceLang || 'en-US', notebookData.targetLang || 'id-ID');
       setContent(validContent);
       setHasSavedOnce(true);
       setEditorKey(k => k + 1);
     }
   }, [notebookData?.id]);
 
-  // Re-mount editor saat readOnly berubah
-  useEffect(() => {
-    setEditorKey(k => k + 1);
-  }, [readOnly]);
+  useEffect(() => { setEditorKey(k => k + 1); }, [readOnly]);
 
   const save = useCallback(async () => {
     if (saving || !notebookId || readOnly) return;
-    setSaving(true);
-    setSaveStatus('saving');
+    setSaving(true); setSaveStatus('saving');
     try {
-      const updates = { title, content, mode, sourceLang, targetLang, globalLang };
-      onNotebookSaved(notebookId, updates);
-      setSaveStatus('saved');
-      setHasSavedOnce(true);
-    } catch (err) {
-      console.error('Save failed:', err);
-      setSaveStatus('unsaved');
-    } finally {
-      setSaving(false);
-    }
+      await onNotebookSaved(notebookId, { title, content, mode, sourceLang, targetLang, globalLang });
+      setSaveStatus('saved'); setHasSavedOnce(true);
+    } catch { setSaveStatus('unsaved'); }
+    finally { setSaving(false); }
   }, [saving, notebookId, title, content, mode, sourceLang, targetLang, globalLang, onNotebookSaved, readOnly]);
 
   useEffect(() => {
@@ -130,26 +102,14 @@ export default function NotebookPage({
     return () => clearTimeout(timer);
   }, [title, content, sourceLang, targetLang, globalLang, save, notebookId, readOnly]);
 
-  useEffect(() => {
-    if (notebookId && !readOnly) setSaveStatus('unsaved');
-  }, [title, content]);
+  useEffect(() => { if (notebookId && !readOnly) setSaveStatus('unsaved'); }, [title, content]);
 
   const handleExport = () => {
     if (!notebookData) return;
-    const json = JSON.stringify({
-      title: notebookData.title,
-      mode: notebookData.mode,
-      content: notebookData.content,
-      sourceLang: notebookData.sourceLang,
-      targetLang: notebookData.targetLang,
-      globalLang: notebookData.globalLang,
-    }, null, 2);
+    const json = JSON.stringify({ title: notebookData.title, mode: notebookData.mode, content: notebookData.content, sourceLang: notebookData.sourceLang, targetLang: notebookData.targetLang, globalLang: notebookData.globalLang }, null, 2);
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${notebookData.title}.json`;
-    a.click();
+    const a = document.createElement('a'); a.href = url; a.download = `${notebookData.title}.json`; a.click();
     URL.revokeObjectURL(url);
   };
 
@@ -160,84 +120,56 @@ export default function NotebookPage({
   return (
     <div className="space-y-3">
       {!userId && !readOnly && (
-        <div
-          className="bg-gradient-to-r from-rose-50 to-pink-50 dark:from-rose-950 dark:to-pink-950 border border-rose-200 dark:border-rose-800 rounded-lg p-4 flex items-center justify-between cursor-pointer"
-          onClick={onSavePrompt}
-        >
-          <div>
-            <p className="text-sm font-semibold text-rose-800 dark:text-rose-200">🔒 Sign in to keep your notebooks safe</p>
-            <p className="text-xs text-rose-600 dark:text-rose-400">Save to cloud & unlock premium features</p>
-          </div>
+        <div className="bg-gradient-to-r from-rose-50 to-pink-50 dark:from-rose-950 dark:to-pink-950 border border-rose-200 dark:border-rose-800 rounded-lg p-4 flex items-center justify-between cursor-pointer" onClick={onSavePrompt}>
+          <div><p className="text-sm font-semibold text-rose-800 dark:text-rose-200">🔒 Sign in to keep your notebooks safe</p><p className="text-xs text-rose-600 dark:text-rose-400">Save to cloud & unlock premium features</p></div>
           <Button size="sm" className="bg-rose-500 hover:bg-rose-600">Sign In</Button>
         </div>
       )}
 
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" size="icon" className="flex-shrink-0" onClick={onBack}><ArrowLeft className="h-5 w-5" /></Button>
-          {readOnly ? (
-            <h1 className="text-xl font-bold text-foreground truncate">{title}</h1>
-          ) : (
-            <input
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="text-xl font-bold bg-transparent border-b border-gray-300 dark:border-gray-600 outline-none px-1 py-0.5 flex-1 min-w-0 text-foreground"
-              placeholder="Notebook title"
-              spellCheck={false}
-            />
-          )}
-        </div>
-        <div className="flex items-center gap-1.5">
-          {!readOnly && (
-            <Button size="sm" variant="outline" onClick={save} disabled={saving || !notebookId}>
-              <Save className="h-4 w-4 mr-1" /> Save
-            </Button>
-          )}
-          {readOnly && onEdit && (
-            <Button variant="outline" size="sm" onClick={onEdit}>
-              <Pencil className="h-4 w-4 mr-1" /> Edit
-            </Button>
-          )}
-          {readOnly && onStartQuiz && (
-            <Button size="sm" onClick={onStartQuiz} className="bg-amber-500 hover:bg-amber-600 text-white font-bold">
-              <HelpCircle className="h-4 w-4 mr-1" /> Start Quiz
-            </Button>
-          )}
-          {hasSavedOnce && (
-            <Button size="sm" onClick={() => onPlay(words)}>
-              <Play className="h-4 w-4 mr-1" /> Play
-            </Button>
-          )}
-          {readOnly && userId && (
-            <Button variant="ghost" size="icon" onClick={handleExport} title="Export">
-              <Download className="h-4 w-4" />
-            </Button>
-          )}
-        </div>
+      {/* Header: back + title (clamped) */}
+      <div className="flex items-start gap-2">
+        <Button variant="ghost" size="icon" className="flex-shrink-0 mt-0.5" onClick={onBack}><ArrowLeft className="h-5 w-5" /></Button>
+        {readOnly ? (
+          <h1 className="text-xl font-bold text-foreground line-clamp-2 leading-tight">{title}</h1>
+        ) : (
+          <input
+            type="text" value={title} onChange={(e) => setTitle(e.target.value.slice(0, 100))}
+            className="text-xl font-bold bg-transparent border-b border-gray-300 dark:border-gray-600 outline-none px-1 py-0.5 flex-1 min-w-0 text-foreground"
+            placeholder="Notebook title" spellCheck={false} maxLength={100}
+          />
+        )}
       </div>
 
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="text-xs bg-muted px-2.5 py-1 rounded-full text-muted-foreground font-medium">{modeLabel}</span>
-          {!readOnly && (
-            <span className="text-xs text-muted-foreground">{statusText}</span>
-          )}
-        </div>
+      {/* Meta bar: mode badge + status */}
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className="text-xs bg-muted px-2.5 py-1 rounded-full text-muted-foreground font-medium">{modeLabel}</span>
+        {!readOnly && <span className="text-xs text-muted-foreground">{statusText}</span>}
+      </div>
+
+      {/* Action buttons — baris sendiri */}
+      <div className="flex items-center gap-1.5 flex-wrap">
+        {!readOnly && (
+          <Button size="sm" variant="outline" onClick={save} disabled={saving || !notebookId}><Save className="h-4 w-4 mr-1" /> Save</Button>
+        )}
+        {readOnly && onEdit && (
+          <Button variant="outline" size="sm" onClick={onEdit}><Pencil className="h-4 w-4 mr-1" /> Edit</Button>
+        )}
+        {readOnly && onStartQuiz && (
+          <Button size="sm" onClick={onStartQuiz} className="bg-amber-500 hover:bg-amber-600 text-white font-bold"><HelpCircle className="h-4 w-4 mr-1" /> Start Quiz</Button>
+        )}
+        {hasSavedOnce && (
+          <Button size="sm" onClick={() => onPlay(words)}><Play className="h-4 w-4 mr-1" /> Play</Button>
+        )}
+        {readOnly && userId && (
+          <Button variant="ghost" size="icon" onClick={handleExport} title="Export"><Download className="h-4 w-4" /></Button>
+        )}
       </div>
 
       <NotebookEditor
-        key={editorKey}
-        content={content}
-        onChange={setContent}
-        mode={mode}
-        sourceLang={sourceLang}
-        targetLang={targetLang}
-        onSourceLangChange={setSourceLang}
-        onTargetLangChange={setTargetLang}
-        globalLang={globalLang}
-        onGlobalLangChange={setGlobalLang}
-        editable={!readOnly}
+        key={editorKey} content={content} onChange={setContent} mode={mode}
+        sourceLang={sourceLang} targetLang={targetLang}
+        onSourceLangChange={setSourceLang} onTargetLangChange={setTargetLang}
+        globalLang={globalLang} onGlobalLangChange={setGlobalLang} editable={!readOnly}
       />
     </div>
   );
