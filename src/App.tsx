@@ -338,8 +338,20 @@ if (loading) return (
           <ResetPasswordPage />
         ) : page === 'shared-folder' && sharedCollectionId ? (
           <SharedCollectionPage shareId={sharedCollectionId} onClose={handleBackToPlayer} onBack={handleBackToPlayer} />
-        ) : page === 'shared' && sharedNotebookId ? (
-          <SharedNotebookPage shareId={sharedNotebookId} onSave={(id) => { if (!user) setShowAuth(true); else { setActiveNotebookId(id); navigate('library'); } }} onClose={handleBackToPlayer} />
+        // src/App.tsx — bagian shared notebook (replace)
+) : page === 'shared' && sharedNotebookId ? (
+  <SharedNotebookPage
+    shareId={sharedNotebookId}
+    onSave={(id) => {
+      if (!user) setShowAuth(true);
+      else {
+        setActiveNotebookId(id);
+        navigate('library');
+      }
+    }}
+    onClose={handleBackToPlayer}
+  />
+
         ) : page === 'library' ? (
   <div className="flex flex-col lg:flex-row gap-6">
     <div className="flex-1 min-w-0">

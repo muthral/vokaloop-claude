@@ -1,6 +1,6 @@
 // src/services/collection.ts
-import { supabase } from '../lib/supabase';
-import type { Collection } from '../types';
+import { supabase } from '@/lib/supabase';
+import type { Collection } from '@/types';
 
 export async function fetchCollections(userId: string): Promise<Collection[]> {
   const { data, error } = await supabase
@@ -42,9 +42,20 @@ export async function deleteCollection(id: string): Promise<void> {
 }
 
 export async function addNotebookToCollection(collectionId: string, notebookId: string): Promise<void> {
-  const { error } = await supabase
+  // Cek duplikat
+  const { data: existing } = await supabase
     .from('collection_notebooks')
-    .insert({ collection_id: collectionId, notebook_id: notebookId });
+    .select('*')
+    .eq('collection_id', collectionId)
+    .eq('notebook_id', notebookId)
+    .single();
+
+  if (existing) return;
+
+  const { error } = await supabase.from('collection_notebooks').insert({
+    collection_id: collectionId,
+    notebook_id: notebookId,
+  });
   if (error) throw error;
 }
 
@@ -57,24 +68,13 @@ export async function removeNotebookFromCollection(collectionId: string, noteboo
   if (error) throw error;
 }
 
-export async function getCollectionByShareId(shareId: string): Promise<{ collection: any; notebooks: any[] } | null> {
-  const { data: collection, error } = await supabase
-    .from('collections')
-    .select('*')
-    .eq('share_id', shareId)
-    .eq('is_published', true)
-    .single();
-  if (error) return null;
-
-  const { data: notebooks } = await supabase
+export async function fetchNotebookIdsByCollection(collectionId: string): Promise<string[]> {
+  const { data, error } = await supabase
     .from('collection_notebooks')
-    .select('notebook:notebooks(*)')
-    .eq('collection_id', collection.id);
-
-  return {
-    collection,
-    notebooks: (notebooks || []).map((item: any) => item.notebook),
-  };
+    .select('notebook_id')
+    .eq('collection_id', collectionId);
+  if (error) return [];
+  return (data || []).map((item: any) => item.notebook_id);
 }
 
 export async function publishCollection(collectionId: string): Promise<string> {
@@ -95,11 +95,22 @@ export async function unpublishCollection(collectionId: string): Promise<void> {
   if (error) throw error;
 }
 
-export async function fetchNotebookIdsByCollection(collectionId: string): Promise<string[]> {
-  const { data, error } = await supabase
+export async function getCollectionByShareId(shareId: string): Promise<{ collection: any; notebooks: any[] } | null> {
+  const { data: collection, error } = await supabase
+    .from('collections')
+    .select('*')
+    .eq('share_id', shareId)
+    .eq('is_published', true)
+    .single();
+  if (error) return null;
+
+  const { data: rows } = await supabase
     .from('collection_notebooks')
-    .select('notebook_id')
-    .eq('collection_id', collectionId);
-  if (error) return [];
-  return (data || []).map((item: any) => item.notebook_id);
+    .select('notebook:notebooks(*)')
+    .eq('collection_id', collection.id);
+
+  return {
+    collection,
+    notebooks: (rows || []).map((r: any) => r.notebook),
+  };
 }

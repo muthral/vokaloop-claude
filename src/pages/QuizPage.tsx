@@ -87,7 +87,7 @@ export default function QuizPage({ notebook, onBack }: QuizPageProps) {
       </div>
 
       {!submitted && (
-        <p className="text-base font-semibold text-muted-foreground">Fill in the blanks exactly as they appear. Not case-sensitive.</p>
+         <p className="text-base font-semibold text-muted-foreground">Fill in the blanks with the exact words from your notebook.</p>
       )}
 
       {submitted && (

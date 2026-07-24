@@ -86,6 +86,23 @@ export default function NotebookPage({
 
   useEffect(() => { setEditorKey(k => k + 1); }, [readOnly]);
 
+  // Premium gate untuk translate & custom mode
+  if ((mode === 'translate' || mode === 'custom') && !isPremium) {
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" onClick={onBack}><ArrowLeft className="h-5 w-5" /></Button>
+          <h1 className="text-xl font-bold">{title}</h1>
+        </div>
+        <div className="bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 rounded-lg p-6 text-center space-y-3">
+          <p className="text-amber-800 dark:text-amber-200 font-semibold">Premium Feature</p>
+          <p className="text-sm text-amber-700 dark:text-amber-300">Translate and Custom modes require a premium subscription.</p>
+          <Button className="bg-amber-500 hover:bg-amber-600" onClick={onUpgrade}>Upgrade to Premium</Button>
+        </div>
+      </div>
+    );
+  }
+
   const save = useCallback(async () => {
     if (saving || !notebookId || readOnly) return;
     setSaving(true); setSaveStatus('saving');
