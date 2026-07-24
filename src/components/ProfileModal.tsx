@@ -15,6 +15,8 @@ interface ProfileModalProps {
 export default function ProfileModal({ isOpen, onClose, user, onLogout, darkMode, onToggleDarkMode }: ProfileModalProps) {
   if (!user) return null;
 
+  const baseUrl = window.location.origin;
+
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-sm">
@@ -62,10 +64,10 @@ export default function ProfileModal({ isOpen, onClose, user, onLogout, darkMode
           </div>
 
           <div className="border-t pt-4 space-y-2">
-            <a href="/terms" target="_blank" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
+            <a href={`${baseUrl}/terms`} target="_blank" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
               <FileText className="h-4 w-4" /> Terms & Conditions
             </a>
-            <a href="/privacy" target="_blank" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
+            <a href={`${baseUrl}/privacy`} target="_blank" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
               <Shield className="h-4 w-4" /> Privacy Policy
             </a>
           </div>
