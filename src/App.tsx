@@ -237,7 +237,7 @@ export default function App() {
       </>
     ) : (
       <div className="space-y-3">
-        {!compact && <div className="aspect-[4/3] bg-stone-300 dark:bg-stone-700 rounded-lg"/>}
+        {!compact && <div className="aspect-[4/3] bg-stone-200 dark:bg-stone-600 rounded-lg"/>}
         <div className="text-center py-2 space-y-1">
           <p className="text-xs text-foreground/70 font-medium">No notebook yet</p>
           <p className="text-[10px] text-muted-foreground/80">Create or play a notebook to see it here.</p>
@@ -318,7 +318,7 @@ export default function App() {
         ) : page === 'library' ? (
   <div className="flex flex-col lg:flex-row gap-6">
     <div className="flex-1 min-w-0">
-      <div className="max-w-3xl">
+      <div className="max-w-3xl mx-auto">
         <div className="lg:hidden mb-6">
           <RecentNotebookCard compact />
         </div>
