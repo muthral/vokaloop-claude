@@ -211,44 +211,52 @@ export default function App() {
     ));
   };
 
-  const RecentNotebookCard = ({ compact = false }: { compact?: boolean }) => (
-  <div className="p-4 border border-muted-foreground/20 rounded-lg bg-muted/50 space-y-3 pointer-events-auto">
-   <p className="text-xs text-muted-foreground/90 uppercase tracking-wide font-semibold">Recent Notebook</p>
-    {lastNotebook ? (
-      <>
-        {!compact && (
-          <div className="aspect-[4/3] bg-[#fdf6e3] dark:bg-[#1a1816] rounded-lg p-2 overflow-hidden border border-muted-foreground/20">
-            {renderMiniContent(lastNotebook.content)}
+const RecentNotebookCard = ({ compact = false }: { compact?: boolean }) => {
+  const lastScore = lastNotebook ? localStorage.getItem(`quiz-score-${lastNotebook.id}`) : null;
+
+  return (
+    <div className="p-4 border border-muted-foreground/20 rounded-lg bg-muted/50 space-y-3 pointer-events-auto">
+      <p className="text-xs text-muted-foreground/90 uppercase tracking-wide font-semibold">Recent Notebook</p>
+      {lastNotebook ? (
+        <>
+          {!compact && (
+            <div className="aspect-[4/3] bg-[#fdf6e3] dark:bg-[#1a1816] rounded-lg p-2 overflow-hidden border border-muted-foreground/20">
+              {renderMiniContent(lastNotebook.content)}
+            </div>
+          )}
+          <div>
+            <p className="font-semibold text-sm truncate">{lastNotebook.title}</p>
+            <p className="text-xs text-muted-foreground">{lastNotebook.mode === 'focus' ? 'Focus' : lastNotebook.mode === 'translate' ? 'Translate' : 'Custom'}</p>
           </div>
-        )}
-        <div>
-          <p className="font-semibold text-sm truncate">{lastNotebook.title}</p>
-          <p className="text-xs text-muted-foreground">{lastNotebook.mode === 'focus' ? 'Focus' : lastNotebook.mode === 'translate' ? 'Translate' : 'Custom'}</p>
+          <div className="space-y-1 text-xs text-muted-foreground">
+            <div className="flex items-center gap-1"><Clock className="h-3 w-3" /> {new Date(lastNotebook.created_at).toLocaleDateString()}</div>
+            <div className="flex items-center gap-1"><Hash className="h-3 w-3" /> {parseAudioBlocks(lastNotebook.content).length} audio blocks</div>
+            <div className="flex items-center gap-1"><Target className="h-3 w-3" /> Last score: {lastScore ? `${lastScore}/100` : '—'}</div>
+          </div>
+          <div className="flex gap-2">
+            <Button size="sm" onClick={() => handlePlayFromLibrary(lastNotebook.id)}><Play className="h-4 w-4 mr-1" /> Play</Button>
+            <Button size="sm" variant="outline" onClick={() => handleStartQuizFromLibrary(lastNotebook.id)}><HelpCircle className="h-4 w-4 mr-1" /> Quiz</Button>
+          </div>
+        </>
+      ) : (
+        <div className="space-y-3">
+          {!compact && <div className="aspect-[4/3] bg-stone-200 dark:bg-stone-600 rounded-lg" />}
+          <div className="text-center py-2 space-y-1">
+            <p className="text-xs text-foreground/70 font-medium">No notebook yet</p>
+            <p className="text-[10px] text-muted-foreground/80">Create or play a notebook to see it here.</p>
+          </div>
         </div>
-        <div className="space-y-1 text-xs text-muted-foreground">
-          <div className="flex items-center gap-1"><Clock className="h-3 w-3" /> {new Date(lastNotebook.created_at).toLocaleDateString()}</div>
-          <div className="flex items-center gap-1"><Hash className="h-3 w-3" /> {parseAudioBlocks(lastNotebook.content).length} audio blocks</div>
-          <div className="flex items-center gap-1"><Target className="h-3 w-3" /> Last score: —</div>
-        </div>
-        <div className="flex gap-2">
-          <Button size="sm" onClick={() => handlePlayFromLibrary(lastNotebook.id)}><Play className="h-4 w-4 mr-1" /> Play</Button>
-          <Button size="sm" variant="outline" onClick={() => handleStartQuizFromLibrary(lastNotebook.id)}><HelpCircle className="h-4 w-4 mr-1" /> Quiz</Button>
-        </div>
-      </>
-    ) : (
-      <div className="space-y-3">
-        {!compact && <div className="aspect-[4/3] bg-stone-200 dark:bg-stone-600 rounded-lg"/>}
-        <div className="text-center py-2 space-y-1">
-          <p className="text-xs text-foreground/70 font-medium">No notebook yet</p>
-          <p className="text-[10px] text-muted-foreground/80">Create or play a notebook to see it here.</p>
-        </div>
-      </div>
-    )}
-  </div>
+      )}
+    </div>
+  );
+};
+
+if (loading) return (
+  <main className="min-h-screen flex items-center justify-center bg-background">
+    <img src="/logo.svg" alt="vokaloop" className="h-16 w-16 animate-pulse dark:hidden" />
+    <img src="/logo-dark.svg" alt="vokaloop" className="h-16 w-16 animate-pulse hidden dark:block" />
+  </main>
 );
-
-  if (loading) return <main className="min-h-screen flex items-center justify-center"><p className="text-muted-foreground">Loading...</p></main>;
-
   const navLabel = page === 'library' ? 'Player' : 'Library';
 
   if (page === 'quiz' && quizNotebook) {

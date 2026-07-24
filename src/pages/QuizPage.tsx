@@ -29,6 +29,16 @@ export default function QuizPage({ notebook, onBack }: QuizPageProps) {
   const total = blankList.length;
   const scorePercent = total > 0 ? Math.round((correctCount / total) * 100) : 0;
 
+  const handleSubmit = () => {
+    setSubmitted(true);
+    localStorage.setItem(`quiz-score-${notebook.id}`, String(scorePercent));
+  };
+
+  const handleRetake = () => {
+    setSubmitted(false);
+    setAnswers({});
+  };
+
   function renderInline(inline: any, key: number): React.ReactNode {
     if (inline.type === 'quizBlank') {
       const idx = inline.attrs.index, word = inline.attrs.word;
@@ -96,13 +106,11 @@ export default function QuizPage({ notebook, onBack }: QuizPageProps) {
 
       <div className="flex justify-end gap-2">
         {!submitted ? (
-          <Button onClick={() => setSubmitted(true)}><Send className="h-4 w-4 mr-1" /> Submit</Button>
+          <Button onClick={handleSubmit}><Send className="h-4 w-4 mr-1" /> Submit</Button>
         ) : (
           <>
             <Button variant="outline" onClick={onBack}>Back to Notebook</Button>
-            <Button variant="outline" onClick={() => { setSubmitted(false); setAnswers({}); }}>
-              <Repeat className="h-4 w-4 mr-1" /> Retake
-            </Button>
+            <Button variant="outline" onClick={handleRetake}><Repeat className="h-4 w-4 mr-1" /> Retake</Button>
           </>
         )}
       </div>
