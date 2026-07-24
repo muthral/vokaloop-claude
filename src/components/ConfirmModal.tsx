@@ -13,14 +13,14 @@ interface ConfirmModalProps {
 export default function ConfirmModal({ isOpen, onClose, onConfirm, title, description }: ConfirmModalProps) {
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-sm">
+      <DialogContent className="sm:max-w-sm max-w-[90vw]">
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
+          <DialogTitle className="break-all line-clamp-2">{title}</DialogTitle>
+          <DialogDescription className="break-all">{description}</DialogDescription>
         </DialogHeader>
-        <div className="flex gap-2 justify-end">
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button variant="destructive" onClick={() => { onConfirm(); onClose(); }}>Delete</Button>
+        <div className="flex gap-2 justify-end mt-2">
+          <Button variant="outline" size="sm" onClick={onClose}>Cancel</Button>
+          <Button variant="destructive" size="sm" onClick={() => { onConfirm(); onClose(); }}>Delete</Button>
         </div>
       </DialogContent>
     </Dialog>
