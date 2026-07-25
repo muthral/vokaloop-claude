@@ -1,4 +1,3 @@
-// src/services/collection.ts
 import { supabase } from '@/lib/supabase';
 import type { Collection } from '@/types';
 
@@ -42,7 +41,6 @@ export async function deleteCollection(id: string): Promise<void> {
 }
 
 export async function addNotebookToCollection(collectionId: string, notebookId: string): Promise<void> {
-  // Cek duplikat
   const { data: existing } = await supabase
     .from('collection_notebooks')
     .select('*')
@@ -102,15 +100,31 @@ export async function getCollectionByShareId(shareId: string): Promise<{ collect
     .eq('share_id', shareId)
     .eq('is_published', true)
     .single();
-  if (error) return null;
+  
+  if (error || !collection) {
+    return null;
+  }
 
-  const { data: rows } = await supabase
+  const { data: notebookIds, error: linkError } = await supabase
     .from('collection_notebooks')
-    .select('notebook:notebooks(*)')
+    .select('notebook_id')
     .eq('collection_id', collection.id);
+
+  if (linkError || !notebookIds || notebookIds.length === 0) {
+    return { collection, notebooks: [] };
+  }
+
+  const { data: notebooks, error: nbError } = await supabase
+    .from('notebooks')
+    .select('*')
+    .in('id', notebookIds.map(item => item.notebook_id));
+
+  if (nbError) {
+    return { collection, notebooks: [] };
+  }
 
   return {
     collection,
-    notebooks: (rows || []).map((r: any) => r.notebook),
+    notebooks: notebooks || [],
   };
 }

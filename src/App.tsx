@@ -90,7 +90,6 @@ export default function App() {
 
   useEffect(() => { notebookRepository.getAll(user?.id).then(setNotebooks).catch(() => setNotebooks([])); }, [user?.id]);
 
-  // Fetch last played/quiz dari database
   useEffect(() => {
     if (!user?.id) return;
     supabase
@@ -109,11 +108,13 @@ export default function App() {
     const params = new URLSearchParams(window.location.search);
     const shareId = params.get('share');
     const folderId = params.get('folder');
-    if (folderId) { setSharedCollectionId(folderId); setPage('shared-folder'); }
-    else if (shareId) {
-      notebookRepository.getByShareId(shareId).then(nb => {
-        if (nb) { setSharedNotebook(nb); setActiveNotebookId(nb.id); setReadingMode(true); setPage('editor'); }
-      }).catch(console.error);
+    
+    if (folderId) { 
+      setSharedCollectionId(folderId); 
+      setPage('shared-folder'); 
+    } else if (shareId) {
+      setSharedNotebookId(shareId);
+      setPage('shared');
     }
   }, []);
 
@@ -338,20 +339,18 @@ if (loading) return (
           <ResetPasswordPage />
         ) : page === 'shared-folder' && sharedCollectionId ? (
           <SharedCollectionPage shareId={sharedCollectionId} onClose={handleBackToPlayer} onBack={handleBackToPlayer} />
-        // src/App.tsx — bagian shared notebook (replace)
-) : page === 'shared' && sharedNotebookId ? (
-  <SharedNotebookPage
-    shareId={sharedNotebookId}
-    onSave={(id) => {
-      if (!user) setShowAuth(true);
-      else {
-        setActiveNotebookId(id);
-        navigate('library');
-      }
-    }}
-    onClose={handleBackToPlayer}
-  />
-
+        ) : page === 'shared' && sharedNotebookId ? (
+          <SharedNotebookPage
+            shareId={sharedNotebookId}
+            onSave={(id) => {
+              if (!user) setShowAuth(true);
+              else {
+                setActiveNotebookId(id);
+                navigate('library');
+              }
+            }}
+            onClose={handleBackToPlayer}
+          />
         ) : page === 'library' ? (
   <div className="flex flex-col lg:flex-row gap-6">
     <div className="flex-1 min-w-0">
