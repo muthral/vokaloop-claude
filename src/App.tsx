@@ -20,6 +20,7 @@ import DarkModeToggle from '@/components/DarkModeToggle';
 import CreateNotebookModal from '@/components/CreateNotebookModal';
 import ProfileModal from '@/components/ProfileModal';
 import PremiumModal from '@/components/premium/PremiumModal';
+import TutorialModal from '@/components/TutorialModal';
 import { notebookRepository } from '@/services/notebookRepository';
 import { parseAudioBlocks, type AudioWord } from '@/utils/parseAudioBlocks';
 import { supabase } from '@/lib/supabase';
@@ -58,11 +59,24 @@ export default function App() {
   const [quizNotebook, setQuizNotebook] = useState<Notebook | null>(null);
   const [lastPlayedId, setLastPlayedId] = useState<string | null>(null);
   const [lastQuizedId, setLastQuizedId] = useState<string | null>(null);
+  const [showTutorial, setShowTutorial] = useState(false);
 
   const [darkMode, setDarkMode] = useState(() => {
     if (typeof window === 'undefined') return false;
     return document.documentElement.classList.contains('dark');
   });
+
+  useEffect(() => {
+    const hasSeenTutorial = localStorage.getItem('vokaloop-tutorial');
+    if (!hasSeenTutorial) {
+      setShowTutorial(true);
+    }
+  }, []);
+
+  const handleTutorialClose = () => {
+    setShowTutorial(false);
+    localStorage.setItem('vokaloop-tutorial', 'true');
+  };
 
   const handleToggleDarkMode = () => {
     document.documentElement.classList.add('no-transitions');
@@ -412,6 +426,7 @@ if (loading) return (
       <AuthModal isOpen={showAuth && !showLoginPrompt} onClose={() => setShowAuth(false)} />
       <ProfileModal isOpen={showProfile} onClose={() => setShowProfile(false)} user={user} onLogout={signOut} darkMode={darkMode} onToggleDarkMode={handleToggleDarkMode} />
       <PremiumModal isOpen={showPremium} onClose={() => setShowPremium(false)} />
+      <TutorialModal isOpen={showTutorial} onClose={handleTutorialClose} />
     </main>
   );
 }
