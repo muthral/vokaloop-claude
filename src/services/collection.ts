@@ -1,3 +1,4 @@
+// src/services/collection.ts
 import { supabase } from '@/lib/supabase';
 import type { Collection } from '@/types';
 
