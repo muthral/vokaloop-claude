@@ -1,6 +1,7 @@
 // src/App.tsx
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '@/hooks/useAuth';
+import { useDarkMode } from '@/hooks/useDarkMode';
 import { parseVocabulary } from '@/utils/parser';
 import { useSpeechPlayer } from '@/hooks/useSpeechPlayer';
 import { useWakeLock } from '@/hooks/useWakeLock';
@@ -16,17 +17,18 @@ import SharedNotebookPage from '@/pages/SharedNotebookPage';
 import SharedCollectionPage from '@/pages/SharedCollectionPage';
 import ResetPasswordPage from '@/pages/ResetPasswordPage';
 import QuizPage from '@/pages/QuizPage';
-import DarkModeToggle from '@/components/DarkModeToggle';
 import CreateNotebookModal from '@/components/CreateNotebookModal';
-import ProfileModal from '@/components/ProfileModal';
 import PremiumModal from '@/components/premium/PremiumModal';
 import TutorialModal from '@/components/TutorialModal';
 import DeleteAccountPage from '@/pages/DeleteAccountPage';
 import DataDeletionPolicy from '@/pages/DataDeletionPolicy';
+import ProfilePage from '@/pages/ProfilePage';
+import LeaderboardPage from '@/pages/LeaderboardPage';
+import Navbar from '@/components/Navbar';
 import { notebookRepository } from '@/services/notebookRepository';
 import { parseAudioBlocks, type AudioWord } from '@/utils/parseAudioBlocks';
 import { supabase } from '@/lib/supabase';
-import { User, Play, HelpCircle, Clock, Hash, Target } from 'lucide-react';
+import { Play, HelpCircle, Clock, Hash, Target } from 'lucide-react';
 import type { Notebook, NotebookMode } from '@/types';
 
 type Page = 'player' | 'library' | 'editor' | 'shared' | 'shared-folder' | 'quiz';
@@ -42,6 +44,7 @@ const PAGE_PATHS: Record<Page, string> = {
 
 export default function App() {
   const { user, loading, signOut } = useAuth();
+  const { darkMode, toggleDarkMode } = useDarkMode();
   const [vocabText, setVocabText] = useState('');
   const [vocabWords, setVocabWords] = useState<AudioWord[]>([]);
   const [showAuth, setShowAuth] = useState(false);
@@ -60,18 +63,24 @@ export default function App() {
   const [pendingTitle, setPendingTitle] = useState('Untitled Notebook');
   const [notebooks, setNotebooks] = useState<Notebook[]>([]);
   const [readingMode, setReadingMode] = useState(false);
-  const [showProfile, setShowProfile] = useState(false);
   const [sharedNotebook, setSharedNotebook] = useState<Notebook | null>(null);
   const [showPremium, setShowPremium] = useState(false);
   const [quizNotebook, setQuizNotebook] = useState<Notebook | null>(null);
   const [lastPlayedId, setLastPlayedId] = useState<string | null>(null);
   const [lastQuizedId, setLastQuizedId] = useState<string | null>(null);
   const [showTutorial, setShowTutorial] = useState(false);
-
-  const [darkMode, setDarkMode] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    return document.documentElement.classList.contains('dark');
+  const [currentPage, setCurrentPage] = useState<'player' | 'library'>(() => {
+    return (localStorage.getItem('vokaloop-current-page') as 'player' | 'library') || 'player';
   });
+
+  useEffect(() => {
+    localStorage.setItem('vokaloop-current-page', currentPage);
+  }, [currentPage]);
+
+  const handleNavigate = (page: 'player' | 'library') => {
+    setCurrentPage(page);
+    window.location.href = page === 'library' ? '/library' : '/';
+  };
 
   useEffect(() => {
     const hasSeenTutorial = localStorage.getItem('vokaloop-tutorial');
@@ -80,17 +89,15 @@ export default function App() {
     }
   }, []);
 
+  useEffect(() => {
+    const handleOpenAuth = () => setShowAuth(true);
+    window.addEventListener('open-auth', handleOpenAuth);
+    return () => window.removeEventListener('open-auth', handleOpenAuth);
+  }, []);
+
   const handleTutorialClose = () => {
     setShowTutorial(false);
     localStorage.setItem('vokaloop-tutorial', 'true');
-  };
-
-  const handleToggleDarkMode = () => {
-    document.documentElement.classList.add('no-transitions');
-    setDarkMode(!darkMode);
-    document.documentElement.classList.toggle('dark');
-    localStorage.setItem('theme', !darkMode ? 'dark' : 'light');
-    setTimeout(() => document.documentElement.classList.remove('no-transitions'), 50);
   };
 
   const navigate = useCallback((newPage: Page) => {
@@ -260,10 +267,7 @@ export default function App() {
   };
 
   const handleStartQuizFromLibrary = (id: string) => {
-    if (!user?.is_premium) {
-      setShowPremium(true);
-      return;
-    }
+
     const nb = notebooks.find(n => n.id === id);
     if (nb) {
       setLastQuizedId(id);
@@ -356,12 +360,35 @@ export default function App() {
     );
   };
 
+  // ============= ROUTES =============
+
+  // Route: Delete Account
   if (window.location.pathname === '/delete-account') {
     return <DeleteAccountPage />;
   }
 
+  // Route: Data Deletion Policy
   if (window.location.pathname === '/delete-data-policy') {
     return <DataDeletionPolicy />;
+  }
+
+  // Route: Profile
+  if (window.location.pathname === '/profile' || window.location.pathname.startsWith('/profile/')) {
+    return <ProfilePage />;
+  }
+
+  // Route: Leaderboard (hanya untuk user login)
+  if (window.location.pathname === '/leaderboard') {
+    if (!user) {
+      window.location.href = '/';
+      return null;
+    }
+    return <LeaderboardPage />;
+  }
+
+  // Route: Reset Password
+  if (window.location.pathname === '/reset-password') {
+    return <ResetPasswordPage />;
   }
 
   if (loading) return (
@@ -370,8 +397,6 @@ export default function App() {
       <img src="/logo-dark.svg" alt="vokaloop" className="h-16 w-16 animate-pulse hidden dark:block" />
     </main>
   );
-
-  const navLabel = page === 'library' ? 'Player' : 'Library';
 
   if (page === 'quiz' && quizNotebook) {
     return (
@@ -383,30 +408,14 @@ export default function App() {
     );
   }
 
-  if (window.location.pathname === '/reset-password') {
-    return <ResetPasswordPage />;
-  }
-
   return (
     <main className="min-h-screen bg-background">
-      <nav className="sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b px-6 sm:px-10 py-3 sm:py-4">
-        <div className="max-w-full mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-2 flex-shrink min-w-0">
-            <img src="/logo.svg" alt="vokaloop" className="h-8 w-8 sm:h-10 sm:w-10 block dark:hidden flex-shrink-0 -mb-1 sm:-mb-2" />
-            <img src="/logo-dark.svg" alt="vokaloop" className="h-8 w-8 sm:h-10 sm:w-10 hidden dark:block flex-shrink-0 -mb-1 sm:-mb-2" />
-            <h1 className="text-lg sm:text-2xl font-bold text-foreground truncate">vokaloop</h1>
-          </div>
-          <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
-            <DarkModeToggle darkMode={darkMode} onToggle={handleToggleDarkMode} />
-            <Button variant="link" className="text-sm sm:text-base px-1 sm:px-2 h-auto" onClick={() => navigate(page === 'library' ? 'player' : 'library')}>{navLabel}</Button>
-            {user ? (
-              <Button variant="ghost" size="icon" className="h-9 w-9 sm:h-10 sm:w-10" onClick={() => setShowProfile(true)}><User className="h-4 w-4 sm:h-5 sm:w-5" /></Button>
-            ) : (
-              <Button variant="link" size="sm" className="text-sm sm:text-base px-1 sm:px-2 h-auto" onClick={() => setShowAuth(true)}>Sign In</Button>
-            )}
-          </div>
-        </div>
-      </nav>
+      <Navbar
+        darkMode={darkMode}
+        onToggleDarkMode={toggleDarkMode}
+        currentPage={page === 'library' ? 'library' : 'player'}
+        onNavigate={(page) => navigate(page === 'library' ? 'library' : 'player')}
+      />
 
       <div className="max-w-full px-4 sm:px-12 lg:px-20 xl:px-28 py-4 sm:py-6">
         {page === 'player' ? (
@@ -519,7 +528,6 @@ export default function App() {
             onSavePrompt={() => setShowAuth(true)}
             onEdit={() => setReadingMode(false)}
             onStartQuiz={() => {
-              if (!user?.is_premium) { setShowPremium(true); return; }
               setLastQuizedId(activeNotebookId);
               setQuizNotebook(activeNotebook);
               setPage('quiz');
@@ -553,14 +561,6 @@ export default function App() {
         isPremium={user?.is_premium ?? false}
       />
       <AuthModal isOpen={showAuth && !showLoginPrompt} onClose={() => setShowAuth(false)} />
-      <ProfileModal
-        isOpen={showProfile}
-        onClose={() => setShowProfile(false)}
-        user={user}
-        onLogout={signOut}
-        darkMode={darkMode}
-        onToggleDarkMode={handleToggleDarkMode}
-      />
       <PremiumModal isOpen={showPremium} onClose={() => setShowPremium(false)} />
       <TutorialModal isOpen={showTutorial} onClose={handleTutorialClose} />
     </main>
