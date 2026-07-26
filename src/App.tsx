@@ -79,7 +79,7 @@ export default function App() {
 
   const handleNavigate = (page: 'player' | 'library') => {
     setCurrentPage(page);
-    window.location.href = page === 'library' ? '/library' : '/';
+    navigate(page === 'library' ? 'library' : 'player');
   };
 
   useEffect(() => {
@@ -267,7 +267,6 @@ export default function App() {
   };
 
   const handleStartQuizFromLibrary = (id: string) => {
-
     const nb = notebooks.find(n => n.id === id);
     if (nb) {
       setLastQuizedId(id);
@@ -372,11 +371,6 @@ export default function App() {
     return <DataDeletionPolicy />;
   }
 
-  // Route: Profile
-  if (window.location.pathname === '/profile' || window.location.pathname.startsWith('/profile/')) {
-    return <ProfilePage />;
-  }
-
   // Route: Leaderboard (hanya untuk user login)
   if (window.location.pathname === '/leaderboard') {
     if (!user) {
@@ -384,6 +378,16 @@ export default function App() {
       return null;
     }
     return <LeaderboardPage />;
+  }
+
+  // Route: Profile sendiri
+  if (window.location.pathname === '/profile') {
+    return <ProfilePage />;
+  }
+
+  // Route: Profile orang lain
+  if (window.location.pathname.startsWith('/profile/')) {
+    return <ProfilePage />;
   }
 
   // Route: Reset Password
@@ -414,7 +418,7 @@ export default function App() {
         darkMode={darkMode}
         onToggleDarkMode={toggleDarkMode}
         currentPage={page === 'library' ? 'library' : 'player'}
-        onNavigate={(page) => navigate(page === 'library' ? 'library' : 'player')}
+        onNavigate={handleNavigate}
       />
 
       <div className="max-w-full px-4 sm:px-12 lg:px-20 xl:px-28 py-4 sm:py-6">

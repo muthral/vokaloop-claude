@@ -10,8 +10,8 @@ import Navbar from '@/components/Navbar';
 import FollowButton from '@/components/FollowButton';
 import ReportModal from '@/pages/ReportModal';
 import { 
-  Sparkles, BookOpen, Medal, Flame, Diamond, 
-  Edit2, Check, X, Globe, User, Flag, ArrowLeft 
+  Star, BookOpen, Medal, Flame, Diamond, 
+  Edit2, Check, X, Globe, User, Flag
 } from 'lucide-react';
 import type { Notebook } from '@/types';
 
@@ -20,13 +20,6 @@ const LEAGUE_NAMES: Record<number, string> = {
   2: 'Gold',
   3: 'Silver',
   4: 'Bronze',
-};
-
-const LEAGUE_ICONS: Record<number, string> = {
-  1: '/league/diamond.svg',
-  2: '/league/gold.svg',
-  3: '/league/silver.svg',
-  4: '/league/bronze.svg',
 };
 
 const LEAGUE_COLORS: Record<number, string> = {
@@ -71,7 +64,6 @@ export default function ProfilePage() {
     window.location.href = page === 'library' ? '/library' : '/';
   };
 
-  // Get username from URL
   const getUsernameFromUrl = () => {
     const path = window.location.pathname;
     if (path === '/profile') return null;
@@ -135,8 +127,9 @@ export default function ProfilePage() {
           console.error('Failed to fetch profile:', profileError);
         }
 
+        const emailName = user.email ? user.email.split('@')[0] : 'User';
         setProfileUser(profileData || {});
-        setDisplayName(profileData?.full_name || 'User');
+        setDisplayName(profileData?.full_name || emailName);
         setUsernameField(profileData?.username || `user_${user.id.slice(0, 8)}`);
       }
 
@@ -147,14 +140,12 @@ export default function ProfilePage() {
         setTempUsername(usernameField);
       }
 
-      // Fetch stats
       const { data: statsData } = await supabase
         .from('user_stats')
         .select('*')
         .eq('user_id', targetId)
         .single();
 
-      // Fetch public notebooks
       const { data: notebooks } = await supabase
         .from('notebooks')
         .select('*')
@@ -164,7 +155,6 @@ export default function ProfilePage() {
 
       setPublicNotebooks(notebooks || []);
 
-      // Fetch follower count
       const { count: fCount } = await supabase
         .from('follows')
         .select('*', { count: 'exact', head: true })
@@ -172,7 +162,6 @@ export default function ProfilePage() {
 
       setFollowerCount(fCount || 0);
 
-      // Fetch following count
       const { count: fgCount } = await supabase
         .from('follows')
         .select('*', { count: 'exact', head: true })
@@ -180,7 +169,6 @@ export default function ProfilePage() {
 
       setFollowingCount(fgCount || 0);
 
-      // Check if current user is following
       if (!isOwnProfile) {
         const { data: followData } = await supabase
           .from('follows')
@@ -192,7 +180,6 @@ export default function ProfilePage() {
         setIsFollowing(!!followData);
       }
 
-      // Update stats state
       if (statsData) {
         await fetchStats();
       }
@@ -209,11 +196,15 @@ export default function ProfilePage() {
     if (!user || !isOwnProfile) return;
     setSaving(true);
     try {
-      await supabase
+      const nameToSave = tempName.trim() || user.email?.split('@')[0] || 'User';
+      const { error } = await supabase
         .from('profiles')
-        .update({ full_name: tempName.trim() || 'User' })
+        .update({ full_name: nameToSave })
         .eq('id', user.id);
-      setDisplayName(tempName.trim() || 'User');
+      
+      if (error) throw error;
+      
+      setDisplayName(nameToSave);
       setEditingName(false);
     } catch (err) {
       console.error('Failed to update name:', err);
@@ -240,25 +231,33 @@ export default function ProfilePage() {
     setUsernameError('');
 
     try {
-      const { data: existing } = await supabase
+      const { data: existing, error: checkError } = await supabase
         .from('profiles')
         .select('id')
         .eq('username', newUsername)
         .neq('id', user.id)
         .single();
 
+      if (checkError && checkError.code !== 'PGRST116') {
+        throw checkError;
+      }
+
       if (existing) {
         setUsernameError('Username already taken');
+        setSaving(false);
         return;
       }
 
-      await supabase
+      const { error: updateError } = await supabase
         .from('profiles')
         .update({ username: newUsername })
         .eq('id', user.id);
 
+      if (updateError) throw updateError;
+
       setUsernameField(newUsername);
       setEditingUsername(false);
+      setUsernameError('');
     } catch (err) {
       console.error('Failed to update username:', err);
       setUsernameError('Failed to update username');
@@ -317,10 +316,8 @@ export default function ProfilePage() {
   }
 
   const leagueName = LEAGUE_NAMES[stats?.current_league || 3] || 'Silver';
-  const leagueIcon = LEAGUE_ICONS[stats?.current_league || 3] || '/league/silver.svg';
   const leagueColor = LEAGUE_COLORS[stats?.current_league || 3] || LEAGUE_COLORS[3];
 
-  // Generate chart data
   const chartData: { day: string; count: number }[] = [];
   const daily = stats?.daily_quiz_counts || {};
   for (let i = 6; i >= 0; i--) {
@@ -351,7 +348,7 @@ export default function ProfilePage() {
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="icon" onClick={handleGoBack}>
-              <ArrowLeft className="h-5 w-5" />
+              <User className="h-5 w-5" />
             </Button>
             <h1 className="text-2xl font-bold truncate">
               {isOwnProfile ? 'Profile' : displayName}
@@ -370,8 +367,8 @@ export default function ProfilePage() {
           )}
         </div>
 
-        {/* Profile info */}
-        <div className="bg-card border rounded-xl p-6 space-y-4">
+        {/* Profile info - tanpa kotak, hanya garis */}
+        <div className="pb-4 border-b border-muted/50">
           <div className="flex items-center gap-4">
             <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
               <User className="h-8 w-8 text-primary" />
@@ -447,9 +444,6 @@ export default function ProfilePage() {
               {usernameError && (
                 <p className="text-xs text-red-500 mt-1">{usernameError}</p>
               )}
-              {isOwnProfile && (
-                <p className="text-xs text-muted-foreground mt-1">{user?.email}</p>
-              )}
             </div>
 
             {!isOwnProfile && (
@@ -462,9 +456,8 @@ export default function ProfilePage() {
             )}
           </div>
 
-          {/* Follow stats */}
           {!isOwnProfile && (
-            <div className="flex gap-6 text-sm">
+            <div className="flex gap-6 text-sm mt-3">
               <div>
                 <span className="font-semibold">{followerCount}</span>
                 <span className="text-muted-foreground ml-1">Followers</span>
@@ -477,32 +470,35 @@ export default function ProfilePage() {
           )}
         </div>
 
-        {/* Stats */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6">
-          <div className="bg-card border rounded-xl p-4 text-center">
-            <Sparkles className="h-5 w-5 text-amber-500 mx-auto mb-1" />
-            <p className="text-xl font-bold">{stats?.total_points || 0}</p>
-            <p className="text-[10px] text-muted-foreground uppercase">Points</p>
-          </div>
-          <div className="bg-card border rounded-xl p-4 text-center">
-            <BookOpen className="h-5 w-5 text-blue-500 mx-auto mb-1" />
-            <p className="text-xl font-bold">{stats?.total_notebooks || 0}</p>
-            <p className="text-[10px] text-muted-foreground uppercase">Notebooks</p>
-          </div>
-          <div className={`bg-card border rounded-xl p-4 text-center ${leagueColor}`}>
-            <img src={leagueIcon} alt={leagueName} className="h-8 w-8 mx-auto mb-1" />
-            <p className="text-xl font-bold">{leagueName}</p>
-            <p className="text-[10px] text-muted-foreground uppercase">League</p>
-          </div>
-          <div className="bg-card border rounded-xl p-4 text-center">
-            <Flame className="h-5 w-5 text-orange-500 mx-auto mb-1" />
-            <p className="text-xl font-bold">{stats?.streak_days || 0}🔥</p>
-            <p className="text-[10px] text-muted-foreground uppercase">Streak</p>
+        {/* Stats - dengan garis batas seperti menu popover */}
+        <div className="pt-4 border-b border-muted/50">
+          <p className="text-sm text-muted-foreground mb-3">Stats</p>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="bg-card border rounded-xl p-4 text-center">
+              <Star className="h-5 w-5 text-amber-500 mx-auto mb-1" />
+              <p className="text-xl font-bold">{stats?.total_points || 0}</p>
+              <p className="text-[10px] text-muted-foreground uppercase">Points</p>
+            </div>
+            <div className="bg-card border rounded-xl p-4 text-center">
+              <BookOpen className="h-5 w-5 text-blue-500 mx-auto mb-1" />
+              <p className="text-xl font-bold">{stats?.total_notebooks || 0}</p>
+              <p className="text-[10px] text-muted-foreground uppercase">Notebooks</p>
+            </div>
+            <div className={`bg-card border rounded-xl p-4 text-center ${leagueColor}`}>
+              <Medal className="h-5 w-5 mx-auto mb-1" />
+              <p className="text-xl font-bold">{leagueName}</p>
+              <p className="text-[10px] text-muted-foreground uppercase">League</p>
+            </div>
+            <div className="bg-card border rounded-xl p-4 text-center">
+              <Flame className="h-5 w-5 text-orange-500 mx-auto mb-1" />
+              <p className="text-xl font-bold">{stats?.streak_days || 0}</p>
+              <p className="text-[10px] text-muted-foreground uppercase">Streak</p>
+            </div>
           </div>
         </div>
 
         {/* Diamonds */}
-        <div className="bg-card border rounded-xl p-4 mt-3 flex items-center justify-between">
+        <div className="bg-card border rounded-xl p-4 mt-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Diamond className="h-5 w-5 text-blue-500" />
             <span className="font-medium">Diamonds</span>
@@ -511,7 +507,7 @@ export default function ProfilePage() {
         </div>
 
         {/* Quiz chart */}
-        <div className="bg-card border rounded-xl p-4 mt-3">
+        <div className="bg-card border rounded-xl p-4 mt-4">
           <p className="text-sm font-semibold mb-3">Quiz Activity (Last 7 Days)</p>
           <div className="flex items-end gap-2 h-32">
             {chartData.map((data, index) => {
@@ -580,7 +576,6 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      {/* Report Modal */}
       <ReportModal
         isOpen={showReport}
         onClose={() => setShowReport(false)}

@@ -4,7 +4,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useLeaderboard } from '@/hooks/useLeaderboard';
 import { useDarkMode } from '@/hooks/useDarkMode';
 import Navbar from '@/components/Navbar';
-import { Trophy, User, ChevronUp, ChevronDown, Minus } from 'lucide-react';
+import { Trophy, User, ChevronUp, ChevronDown, Minus, Medal, Diamond } from 'lucide-react';
 
 const LEAGUE_NAMES: Record<number, string> = {
   1: 'Diamond',
@@ -13,11 +13,11 @@ const LEAGUE_NAMES: Record<number, string> = {
   4: 'Bronze',
 };
 
-const LEAGUE_ICONS: Record<number, string> = {
-  1: '/league/diamond.svg',
-  2: '/league/gold.svg',
-  3: '/league/silver.svg',
-  4: '/league/bronze.svg',
+const LEAGUE_ICONS: Record<number, React.ReactNode> = {
+  1: <Diamond className="h-6 w-6 text-purple-500" />,
+  2: <Medal className="h-6 w-6 text-amber-400" />,
+  3: <Medal className="h-6 w-6 text-gray-400" />,
+  4: <Medal className="h-6 w-6 text-amber-700" />,
 };
 
 const LEAGUE_COLORS: Record<number, string> = {
@@ -64,7 +64,7 @@ export default function LeaderboardPage() {
   }
 
   const leagueName = LEAGUE_NAMES[userLeague || 3] || 'Silver';
-  const leagueIcon = LEAGUE_ICONS[userLeague || 3] || '/league/silver.svg';
+  const leagueIcon = LEAGUE_ICONS[userLeague || 3] || LEAGUE_ICONS[3];
   const leagueColor = LEAGUE_COLORS[userLeague || 3] || LEAGUE_COLORS[3];
 
   return (
@@ -91,7 +91,7 @@ export default function LeaderboardPage() {
             <div>
               <p className="text-sm text-muted-foreground">Your League</p>
               <div className="flex items-center gap-2">
-                <img src={leagueIcon} alt={leagueName} className="h-8 w-8" />
+                {leagueIcon}
                 <p className="text-2xl font-bold">{leagueName}</p>
               </div>
             </div>
@@ -225,6 +225,8 @@ export default function LeaderboardPage() {
             <li>• Top 3 in each group move up a league</li>
             <li>• Bottom 3 move down a league</li>
             <li>• New users start in Silver league</li>
+            <li>• League resets every Monday at midnight WIB</li>
+            <li>• Click a user to view their profile</li>
           </ul>
         </div>
       </div>
