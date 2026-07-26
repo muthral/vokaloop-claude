@@ -38,12 +38,11 @@ export function useProfile(username: string | undefined, currentUserId: string |
     setError(null);
 
     try {
-      // 1. Get user by username
       const { data: user, error: userError } = await supabase
         .from('profiles')
-        .select('id, full_name, username, avatar_url')
+        .select('id, display_name, username')
         .eq('username', username)
-        .single();
+        .maybeSingle();
 
       if (userError || !user) {
         setError('User not found');
@@ -51,18 +50,16 @@ export function useProfile(username: string | undefined, currentUserId: string |
         return;
       }
 
-      // 2. Get stats
       const { data: stats, error: statsError } = await supabase
         .from('user_stats')
         .select('*')
         .eq('user_id', user.id)
-        .single();
+        .maybeSingle();
 
       if (statsError) {
         console.error('Failed to fetch stats:', statsError);
       }
 
-      // 3. Get public notebooks
       const { data: notebooks, error: notebooksError } = await supabase
         .from('notebooks')
         .select('*')
@@ -74,7 +71,6 @@ export function useProfile(username: string | undefined, currentUserId: string |
         console.error('Failed to fetch public notebooks:', notebooksError);
       }
 
-      // 4. Get follower count
       const { count: followerCount, error: followerError } = await supabase
         .from('follows')
         .select('*', { count: 'exact', head: true })
@@ -84,7 +80,6 @@ export function useProfile(username: string | undefined, currentUserId: string |
         console.error('Failed to fetch follower count:', followerError);
       }
 
-      // 5. Get following count
       const { count: followingCount, error: followingError } = await supabase
         .from('follows')
         .select('*', { count: 'exact', head: true })
@@ -94,7 +89,6 @@ export function useProfile(username: string | undefined, currentUserId: string |
         console.error('Failed to fetch following count:', followingError);
       }
 
-      // 6. Check if current user is following
       let isFollowing = false;
       if (currentUserId && currentUserId !== user.id) {
         const { data: followData, error: followError } = await supabase
@@ -102,7 +96,7 @@ export function useProfile(username: string | undefined, currentUserId: string |
           .select('id')
           .eq('follower_id', currentUserId)
           .eq('following_id', user.id)
-          .single();
+          .maybeSingle();
 
         if (!followError && followData) {
           isFollowing = true;
@@ -111,9 +105,9 @@ export function useProfile(username: string | undefined, currentUserId: string |
 
       setProfile({
         id: user.id,
-        full_name: user.full_name || 'User',
+        full_name: user.display_name || 'User',
         username: user.username || `user_${user.id.slice(0, 8)}`,
-        avatar_url: user.avatar_url || '',
+        avatar_url: '',
         stats: {
           total_points: stats?.total_points || 0,
           total_notebooks: stats?.total_notebooks || 0,

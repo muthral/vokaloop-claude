@@ -53,7 +53,7 @@ export function useLeaderboard(userId: string | undefined) {
         .select('league_id, group_id')
         .eq('user_id', userId)
         .eq('week_start', weekStart)
-        .single();
+        .maybeSingle();
 
       if (existing) {
         setUserLeague(existing.league_id);
@@ -67,7 +67,7 @@ export function useLeaderboard(userId: string | undefined) {
         .select('league_id, group_id, points')
         .eq('user_id', userId)
         .eq('week_start', lastWeek)
-        .single();
+        .maybeSingle();
 
       let newLeagueId = 3;
       let newGroupId = 1;
@@ -150,7 +150,7 @@ export function useLeaderboard(userId: string | undefined) {
         .select('league_id, group_id, points')
         .eq('user_id', userId)
         .eq('week_start', weekStart)
-        .single();
+        .maybeSingle();
 
       if (!userData) {
         await assignUserToGroup();
@@ -166,7 +166,7 @@ export function useLeaderboard(userId: string | undefined) {
         .select(`
           user_id,
           points,
-          profiles:user_id (full_name, username, avatar_url)
+          profiles:user_id (display_name, username)
         `)
         .eq('week_start', weekStart)
         .eq('league_id', userData.league_id)
@@ -184,9 +184,9 @@ export function useLeaderboard(userId: string | undefined) {
         user_id: u.user_id,
         points: u.points || 0,
         rank: index + 1,
-        full_name: u.profiles?.full_name || 'User',
+        full_name: u.profiles?.display_name || 'User',
         username: u.profiles?.username || `user_${u.user_id.slice(0, 8)}`,
-        avatar_url: u.profiles?.avatar_url || '',
+        avatar_url: '',
       }));
 
       const userRank = mappedUsers.findIndex(u => u.user_id === userId) + 1;
@@ -221,7 +221,7 @@ export function useLeaderboard(userId: string | undefined) {
         .select('points')
         .eq('user_id', userId)
         .eq('week_start', weekStart)
-        .single();
+        .maybeSingle();
 
       if (!current) return;
 

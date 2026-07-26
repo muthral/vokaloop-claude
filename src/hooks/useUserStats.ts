@@ -28,7 +28,7 @@ export function useUserStats(userId: string | undefined) {
         .from('user_stats')
         .select('*')
         .eq('user_id', userId)
-        .single();
+        .maybeSingle();
 
       if (error) throw error;
       setStats(data);
@@ -69,7 +69,7 @@ export function useUserStats(userId: string | undefined) {
         .from('user_stats')
         .select('total_points, streak_days, updated_at')
         .eq('user_id', userId)
-        .single();
+        .maybeSingle();
 
       if (error || !current) return;
 
@@ -83,7 +83,6 @@ export function useUserStats(userId: string | undefined) {
         const yesterday = new Date(Date.now() - 86400000).toDateString();
 
         if (lastDate === today) {
-          // Already did quest today
         } else if (lastDate === yesterday) {
           updates.streak_days = (current.streak_days || 0) + 1;
         } else {
@@ -112,7 +111,7 @@ export function useUserStats(userId: string | undefined) {
         .from('user_stats')
         .select('total_quizzes, daily_quiz_counts')
         .eq('user_id', userId)
-        .single();
+        .maybeSingle();
 
       if (error || !current) return;
 
@@ -145,7 +144,7 @@ export function useUserStats(userId: string | undefined) {
         .from('user_stats')
         .select('total_diamonds')
         .eq('user_id', userId)
-        .single();
+        .maybeSingle();
 
       if (error || !current) return;
 

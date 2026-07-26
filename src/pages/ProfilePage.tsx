@@ -82,9 +82,9 @@ export default function ProfilePage() {
       if (username) {
         const { data: profileData, error: profileError } = await supabase
           .from('profiles')
-          .select('id, display_name, username, avatar_url')
+          .select('id, display_name, username')
           .eq('username', username)
-          .single();
+          .maybeSingle();
 
         if (profileError || !profileData) {
           setError('User not found');
@@ -104,12 +104,15 @@ export default function ProfilePage() {
 
         const { data: profileData, error: profileError } = await supabase
           .from('profiles')
-          .select('display_name, username, avatar_url')
+          .select('display_name, username')
           .eq('id', user.id)
-          .single();
+          .maybeSingle();
 
         if (profileError) {
           console.error('Failed to fetch profile:', profileError);
+          setError('Failed to load profile');
+          setLoading(false);
+          return;
         }
 
         const fallbackName = user.email?.split('@')[0] || 'User';
@@ -129,7 +132,7 @@ export default function ProfilePage() {
         .from('user_stats')
         .select('*')
         .eq('user_id', targetId)
-        .single();
+        .maybeSingle();
 
       const { data: notebooks } = await supabase
         .from('notebooks')
@@ -160,7 +163,7 @@ export default function ProfilePage() {
           .select('id')
           .eq('follower_id', user.id)
           .eq('following_id', targetId)
-          .single();
+          .maybeSingle();
 
         setIsFollowing(!!followData);
       }
@@ -187,7 +190,10 @@ export default function ProfilePage() {
         .update({ display_name: nameToSave })
         .eq('id', user.id);
       
-      if (error) throw error;
+      if (error) {
+        console.error('Update error:', error);
+        throw error;
+      }
       
       setDisplayName(nameToSave);
       setEditingName(false);
@@ -222,9 +228,10 @@ export default function ProfilePage() {
         .select('id')
         .eq('username', newUsername)
         .neq('id', user.id)
-        .single();
+        .maybeSingle();
 
-      if (checkError && checkError.code !== 'PGRST116') {
+      if (checkError) {
+        console.error('Check error:', checkError);
         throw checkError;
       }
 
@@ -239,7 +246,10 @@ export default function ProfilePage() {
         .update({ username: newUsername })
         .eq('id', user.id);
 
-      if (updateError) throw updateError;
+      if (updateError) {
+        console.error('Update error:', updateError);
+        throw updateError;
+      }
 
       setUsernameField(newUsername);
       setEditingUsername(false);
@@ -262,7 +272,7 @@ export default function ProfilePage() {
     window.history.back();
   };
 
-  if (loading || statsLoading) {
+  if ((loading || statsLoading) && !profileUser) {
     return (
       <div className="flex items-center justify-center min-h-[80vh]">
         <div className="text-center">

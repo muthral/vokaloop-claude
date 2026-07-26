@@ -1,5 +1,4 @@
 // src/pages/LeaderboardPage.tsx
-import { useState, useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useLeaderboard } from '@/hooks/useLeaderboard';
 import { Trophy, User, ChevronUp, ChevronDown, Minus, Medal, Diamond } from 'lucide-react';
@@ -29,7 +28,7 @@ export default function LeaderboardPage() {
   const { user } = useAuth();
   const { leaderboard, loading, getLeagueName, userLeague, userGroup } = useLeaderboard(user?.id);
 
-  if (loading) {
+  if (loading && !leaderboard) {
     return (
       <div className="flex items-center justify-center min-h-[80vh]">
         <div className="text-center">
@@ -53,13 +52,13 @@ export default function LeaderboardPage() {
         </h1>
       </div>
 
-      <div className={`bg-card border-2 rounded-xl p-4 ${leagueColor} mb-6`}>
+      <div className={`bg-card border rounded-xl p-4 ${leagueColor} mb-6`}>
         <div className="flex items-center justify-between">
           <div>
             <p className="text-sm text-muted-foreground">Your League</p>
             <div className="flex items-center gap-2">
               {leagueIcon}
-              <p className="text-2xl font-bold">{leagueName}</p>
+              <p className="text-lg font-medium">{leagueName}</p>
             </div>
           </div>
           <div className="text-right">
@@ -91,7 +90,7 @@ export default function LeaderboardPage() {
 
       {!leaderboard || leaderboard.users.length === 0 ? (
         <div className="bg-card border rounded-xl p-12 text-center text-muted-foreground">
-          <Trophy className="h-12 w-12 mx-auto mb-3 text-muted-foreground/30" />
+          <Trophy className="h-12 w-12 mx-auto mb-3 text-muted-foreground" />
           <p className="font-medium">No users in your league yet</p>
           <p className="text-sm">Complete quizzes and quests to earn points!</p>
         </div>
@@ -185,8 +184,6 @@ export default function LeaderboardPage() {
           <li>• Top 3 in each group move up a league</li>
           <li>• Bottom 3 move down a league</li>
           <li>• New users start in Silver league</li>
-          <li>• League resets every Monday at midnight WIB</li>
-          <li>• Click a user to view their profile</li>
         </ul>
       </div>
     </div>
