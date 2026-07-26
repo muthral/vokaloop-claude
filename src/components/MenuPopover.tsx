@@ -5,6 +5,7 @@ import { useDarkMode } from '@/hooks/useDarkMode';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/button';
 import { User, Sun, Moon, Shield, FileText, Trash2, LogOut, Eye, X, Crown } from 'lucide-react';
+import Portal from './Portal';
 
 interface MenuPopoverProps {
   isOpen: boolean;
@@ -15,7 +16,6 @@ interface MenuPopoverProps {
 export default function MenuPopover({ isOpen, onClose, onNavigateToPage }: MenuPopoverProps) {
   const { user, signOut } = useAuth();
   const { darkMode, toggleDarkMode } = useDarkMode();
-  const popoverRef = useRef<HTMLDivElement>(null);
   const [displayName, setDisplayName] = useState('');
   const [username, setUsername] = useState('');
 
@@ -72,13 +72,10 @@ export default function MenuPopover({ isOpen, onClose, onNavigateToPage }: MenuP
   const baseUrl = window.location.origin;
 
   return (
-    <>
+    <Portal>
       <div className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm" onClick={onClose} />
-      <div
-        ref={popoverRef}
-        className="fixed inset-0 z-50 flex items-center justify-center pointer-events-none"
-      >
-        <div className="w-80 sm:w-96 max-h-[90vh] overflow-y-auto bg-background border rounded-2xl shadow-2xl p-6 pointer-events-auto mx-4">
+      <div className="fixed inset-0 z-50 flex items-center justify-center pointer-events-none p-4">
+        <div className="w-full max-w-sm max-h-[90vh] overflow-y-auto bg-background border rounded-2xl shadow-2xl p-6 pointer-events-auto relative">
           <button
             onClick={onClose}
             className="absolute top-3 right-3 p-1 rounded-full hover:bg-muted transition-colors"
@@ -204,6 +201,6 @@ export default function MenuPopover({ isOpen, onClose, onNavigateToPage }: MenuP
           )}
         </div>
       </div>
-    </>
+    </Portal>
   );
 }
