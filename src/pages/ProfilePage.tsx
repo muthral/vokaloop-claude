@@ -206,6 +206,7 @@ export default function ProfilePage() {
       
       setDisplayName(nameToSave);
       setEditingName(false);
+      await fetchProfile();
     } catch (err) {
       console.error('Failed to update name:', err);
     } finally {
@@ -258,6 +259,7 @@ export default function ProfilePage() {
       setUsernameField(newUsername);
       setEditingUsername(false);
       setUsernameError('');
+      await fetchProfile();
     } catch (err) {
       console.error('Failed to update username:', err);
       setUsernameError('Failed to update username');
@@ -344,7 +346,6 @@ export default function ProfilePage() {
       />
 
       <div className="max-w-3xl mx-auto p-4 sm:p-6">
-        {/* Profile info */}
         <div className="pb-4 border-b border-muted/50">
           <div className="flex items-center gap-4">
             <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
@@ -447,7 +448,6 @@ export default function ProfilePage() {
           )}
         </div>
 
-        {/* Stats */}
         <div className="pt-4 border-b border-muted/50">
           <p className="text-lg font-semibold text-foreground mb-3">Statistics</p>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -474,7 +474,6 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        {/* Diamonds */}
         <div className="bg-card border rounded-xl p-4 mt-4 flex items-center justify-between shadow-sm">
           <div className="flex items-center gap-2">
             <Diamond className="h-5 w-5 text-blue-500" />
@@ -483,7 +482,6 @@ export default function ProfilePage() {
           <span className="text-xl font-bold">{stats?.total_diamonds || 0}</span>
         </div>
 
-        {/* Quiz chart */}
         <div className="bg-card border rounded-xl p-4 mt-4 shadow-sm">
           <p className="text-sm font-semibold mb-3">Quiz Activity (Last 7 Days)</p>
           <div className="flex items-end gap-2 h-32">
@@ -503,7 +501,6 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        {/* Public notebooks */}
         <div className="mt-6">
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-lg font-semibold flex items-center gap-2 text-foreground">
