@@ -28,16 +28,9 @@ export default function LeaderboardPage() {
   const { user } = useAuth();
   const { leaderboard, loading, getLeagueName, userLeague, userGroup } = useLeaderboard(user?.id);
 
-  if (loading && !leaderboard) {
-    return (
-      <div className="flex items-center justify-center min-h-[80vh]">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-rose-500 mx-auto" />
-          <p className="text-muted-foreground mt-2">Loading leaderboard...</p>
-        </div>
-      </div>
-    );
-  }
+  if (loading) {
+  return null;
+}
 
   const leagueName = LEAGUE_NAMES[userLeague || 3] || 'Silver';
   const leagueIcon = LEAGUE_ICONS[userLeague || 3] || LEAGUE_ICONS[3];

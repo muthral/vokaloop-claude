@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useDarkMode } from '@/hooks/useDarkMode';
 import { Button } from '@/components/ui/button';
-import { User, Sun, Moon, Shield, FileText, Trash2, LogOut, Eye } from 'lucide-react';
+import { User, Sun, Moon, Shield, FileText, Trash2, LogOut, Eye, X, Crown } from 'lucide-react';
 
 interface MenuPopoverProps {
   isOpen: boolean;
@@ -48,34 +48,61 @@ export default function MenuPopover({ isOpen, onClose, onNavigateToPage }: MenuP
 
   return (
     <>
-      <div className="fixed inset-0 z-40" onClick={onClose} />
+      <div className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm" onClick={onClose} />
       <div
         ref={popoverRef}
-        className="fixed top-16 sm:top-20 right-4 sm:right-6 z-50 w-72 bg-background border rounded-xl shadow-lg p-4 max-h-[90vh] overflow-y-auto"
+        className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-80 sm:w-96 max-h-[90vh] overflow-y-auto bg-background border rounded-2xl shadow-2xl p-6"
       >
-        <div className="flex items-center gap-3">
-          <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-            <User className="h-6 w-6 text-primary" />
+        {/* Close button */}
+        <button
+          onClick={onClose}
+          className="absolute top-3 right-3 p-1 rounded-full hover:bg-muted transition-colors"
+        >
+          <X className="h-5 w-5 text-muted-foreground" />
+        </button>
+
+        {/* Profile section */}
+        <div className="flex items-center gap-3 mt-2">
+          <div className="h-14 w-14 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+            <User className="h-7 w-7 text-primary" />
           </div>
           <div className="min-w-0">
             {user ? (
               <>
-                <p className="font-semibold truncate">{user.full_name || 'User'}</p>
+                <p className="font-semibold truncate text-lg">{user.full_name || 'User'}</p>
                 <p className="text-sm text-muted-foreground truncate">{user.email}</p>
               </>
             ) : (
               <>
-                <p className="font-semibold truncate">Guest</p>
+                <p className="font-semibold truncate text-lg">Guest</p>
                 <p className="text-sm text-muted-foreground truncate">Sign in to view your profile</p>
               </>
             )}
           </div>
         </div>
 
+        {/* Subscription info */}
+        <div className="mt-4 p-3 rounded-lg bg-muted/50 border">
+          <div className="flex items-center justify-between">
+            <span className="text-sm text-muted-foreground">Subscription</span>
+            <span className={`text-sm font-semibold flex items-center gap-1 ${user?.is_premium ? 'text-amber-500' : 'text-muted-foreground'}`}>
+              {user?.is_premium ? (
+                <>
+                  <Crown className="h-4 w-4 text-amber-500" />
+                  Premium
+                </>
+              ) : (
+                'Free'
+              )}
+            </span>
+          </div>
+        </div>
+
+        {/* View Profile / Sign In button */}
         {user ? (
           <button
             onClick={handleViewProfile}
-            className="w-full mt-3 py-2 px-3 rounded-lg border border-gray-200 dark:border-stone-700 text-sm flex items-center justify-center gap-2 transition-colors hover:shadow-md bg-white dark:bg-stone-800 shadow-sm hover:bg-gray-50 dark:hover:bg-stone-700 text-foreground"
+            className="w-full mt-4 py-2.5 px-3 rounded-xl border border-gray-200 dark:border-stone-700 text-sm flex items-center justify-center gap-2 transition-colors hover:shadow-md bg-white dark:bg-stone-800 shadow-sm hover:bg-gray-50 dark:hover:bg-stone-700 text-foreground font-medium"
           >
             <Eye className="h-4 w-4" />
             View Profile
@@ -83,15 +110,16 @@ export default function MenuPopover({ isOpen, onClose, onNavigateToPage }: MenuP
         ) : (
           <button
             onClick={handleSignIn}
-            className="w-full mt-3 py-2 px-3 rounded-lg border border-gray-200 dark:border-stone-700 text-sm flex items-center justify-center gap-2 transition-colors hover:shadow-md bg-white dark:bg-stone-800 shadow-sm hover:bg-gray-50 dark:hover:bg-stone-700 text-foreground"
+            className="w-full mt-4 py-2.5 px-3 rounded-xl border border-gray-200 dark:border-stone-700 text-sm flex items-center justify-center gap-2 transition-colors hover:shadow-md bg-white dark:bg-stone-800 shadow-sm hover:bg-gray-50 dark:hover:bg-stone-700 text-foreground font-medium"
           >
             <User className="h-4 w-4" />
             Sign In
           </button>
         )}
 
-        <div className="border-t my-3" />
+        <div className="border-t my-4" />
 
+        {/* Appearance */}
         <div>
           <span className="text-sm text-muted-foreground">Appearance</span>
           <div className="flex gap-2 mt-2">
@@ -114,8 +142,9 @@ export default function MenuPopover({ isOpen, onClose, onNavigateToPage }: MenuP
           </div>
         </div>
 
-        <div className="border-t my-3" />
+        <div className="border-t my-4" />
 
+        {/* Settings */}
         <div className="space-y-2">
           <a
             href={`${baseUrl}/privacy`}
@@ -147,7 +176,7 @@ export default function MenuPopover({ isOpen, onClose, onNavigateToPage }: MenuP
 
         {user && (
           <>
-            <div className="border-t my-3" />
+            <div className="border-t my-4" />
             <Button variant="outline" className="w-full text-destructive" onClick={() => { onClose(); signOut(); }}>
               <LogOut className="h-4 w-4 mr-2" /> Log Out
             </Button>
