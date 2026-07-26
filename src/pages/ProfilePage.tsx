@@ -23,10 +23,10 @@ const LEAGUE_NAMES: Record<number, string> = {
 };
 
 const LEAGUE_COLORS: Record<number, string> = {
-  1: 'text-purple-500 border-purple-500 bg-purple-50 dark:bg-purple-950/30',
-  2: 'text-amber-400 border-amber-400 bg-amber-50 dark:bg-amber-950/30',
-  3: 'text-gray-400 border-gray-400 bg-gray-50 dark:bg-gray-950/30',
-  4: 'text-amber-700 border-amber-700 bg-amber-50 dark:bg-amber-950/30',
+  1: 'text-purple-700 border-purple-500 bg-purple-100 dark:bg-purple-900/50 dark:text-purple-300',
+  2: 'text-amber-700 border-amber-500 bg-amber-100 dark:bg-amber-900/50 dark:text-amber-300',
+  3: 'text-gray-600 border-gray-400 bg-gray-100 dark:bg-gray-800/50 dark:text-gray-300',
+  4: 'text-amber-800 border-amber-600 bg-amber-100 dark:bg-amber-900/50 dark:text-amber-300',
 };
 
 export default function ProfilePage() {
@@ -97,7 +97,7 @@ export default function ProfilePage() {
       if (username) {
         const { data: profileData, error: profileError } = await supabase
           .from('profiles')
-          .select('id, full_name, username, avatar_url')
+          .select('id, display_name, username, avatar_url')
           .eq('username', username)
           .single();
 
@@ -110,7 +110,7 @@ export default function ProfilePage() {
         targetId = profileData.id;
         targetUsername = profileData.username || `user_${targetId.slice(0, 8)}`;
         setProfileUser(profileData);
-        setDisplayName(profileData.full_name || 'User');
+        setDisplayName(profileData.display_name || 'User');
         setUsernameField(targetUsername);
         setIsOwnProfile(targetId === user.id);
       } else {
@@ -119,7 +119,7 @@ export default function ProfilePage() {
 
         const { data: profileData, error: profileError } = await supabase
           .from('profiles')
-          .select('full_name, username')
+          .select('display_name, username, avatar_url')
           .eq('id', user.id)
           .single();
 
@@ -127,9 +127,9 @@ export default function ProfilePage() {
           console.error('Failed to fetch profile:', profileError);
         }
 
-        const emailName = user.email ? user.email.split('@')[0] : 'User';
+        const emailName = user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split('@')[0] || 'User';
         setProfileUser(profileData || {});
-        setDisplayName(profileData?.full_name || emailName);
+        setDisplayName(profileData?.display_name || emailName);
         setUsernameField(profileData?.username || `user_${user.id.slice(0, 8)}`);
       }
 
@@ -196,10 +196,10 @@ export default function ProfilePage() {
     if (!user || !isOwnProfile) return;
     setSaving(true);
     try {
-      const nameToSave = tempName.trim() || user.email?.split('@')[0] || 'User';
+      const nameToSave = tempName.trim() || user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split('@')[0] || 'User';
       const { error } = await supabase
         .from('profiles')
-        .update({ full_name: nameToSave })
+        .update({ display_name: nameToSave })
         .eq('id', user.id);
       
       if (error) throw error;
@@ -470,26 +470,26 @@ export default function ProfilePage() {
           )}
         </div>
 
-        {/* Stats - dengan garis batas seperti menu popover */}
+        {/* Stats */}
         <div className="pt-4 border-b border-muted/50">
-          <p className="text-sm text-muted-foreground mb-3">Stats</p>
+          <p className="text-sm font-semibold text-foreground mb-3">Stats</p>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="bg-card border rounded-xl p-4 text-center">
+            <div className="bg-card border rounded-xl p-4 text-center shadow-sm">
               <Star className="h-5 w-5 text-amber-500 mx-auto mb-1" />
               <p className="text-xl font-bold">{stats?.total_points || 0}</p>
               <p className="text-[10px] text-muted-foreground uppercase">Points</p>
             </div>
-            <div className="bg-card border rounded-xl p-4 text-center">
+            <div className="bg-card border rounded-xl p-4 text-center shadow-sm">
               <BookOpen className="h-5 w-5 text-blue-500 mx-auto mb-1" />
               <p className="text-xl font-bold">{stats?.total_notebooks || 0}</p>
               <p className="text-[10px] text-muted-foreground uppercase">Notebooks</p>
             </div>
-            <div className={`bg-card border rounded-xl p-4 text-center ${leagueColor}`}>
+            <div className={`bg-card border rounded-xl p-4 text-center shadow-sm ${leagueColor}`}>
               <Medal className="h-5 w-5 mx-auto mb-1" />
               <p className="text-xl font-bold">{leagueName}</p>
               <p className="text-[10px] text-muted-foreground uppercase">League</p>
             </div>
-            <div className="bg-card border rounded-xl p-4 text-center">
+            <div className="bg-card border rounded-xl p-4 text-center shadow-sm">
               <Flame className="h-5 w-5 text-orange-500 mx-auto mb-1" />
               <p className="text-xl font-bold">{stats?.streak_days || 0}</p>
               <p className="text-[10px] text-muted-foreground uppercase">Streak</p>
@@ -498,7 +498,7 @@ export default function ProfilePage() {
         </div>
 
         {/* Diamonds */}
-        <div className="bg-card border rounded-xl p-4 mt-4 flex items-center justify-between">
+        <div className="bg-card border rounded-xl p-4 mt-4 flex items-center justify-between shadow-sm">
           <div className="flex items-center gap-2">
             <Diamond className="h-5 w-5 text-blue-500" />
             <span className="font-medium">Diamonds</span>
@@ -507,7 +507,7 @@ export default function ProfilePage() {
         </div>
 
         {/* Quiz chart */}
-        <div className="bg-card border rounded-xl p-4 mt-4">
+        <div className="bg-card border rounded-xl p-4 mt-4 shadow-sm">
           <p className="text-sm font-semibold mb-3">Quiz Activity (Last 7 Days)</p>
           <div className="flex items-end gap-2 h-32">
             {chartData.map((data, index) => {
@@ -529,7 +529,7 @@ export default function ProfilePage() {
         {/* Public notebooks */}
         <div className="mt-6">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-lg font-semibold flex items-center gap-2">
+            <h2 className="text-lg font-semibold flex items-center gap-2 text-foreground">
               <Globe className="h-5 w-5 text-muted-foreground" />
               Public Notebooks
             </h2>
