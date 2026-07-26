@@ -8,9 +8,10 @@ import { User, Sun, Moon, Shield, FileText, Trash2, LogOut, Eye } from 'lucide-r
 interface MenuPopoverProps {
   isOpen: boolean;
   onClose: () => void;
+  onNavigateToPage: (page: 'profile') => void;
 }
 
-export default function MenuPopover({ isOpen, onClose }: MenuPopoverProps) {
+export default function MenuPopover({ isOpen, onClose, onNavigateToPage }: MenuPopoverProps) {
   const { user, signOut } = useAuth();
   const { darkMode, toggleDarkMode } = useDarkMode();
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -33,7 +34,7 @@ export default function MenuPopover({ isOpen, onClose }: MenuPopoverProps) {
 
   const handleViewProfile = () => {
     onClose();
-    window.location.href = '/profile';
+    onNavigateToPage('profile');
   };
 
   const handleSignIn = () => {
@@ -52,7 +53,6 @@ export default function MenuPopover({ isOpen, onClose }: MenuPopoverProps) {
         ref={popoverRef}
         className="fixed top-16 sm:top-20 right-4 sm:right-6 z-50 w-72 bg-background border rounded-xl shadow-lg p-4 max-h-[90vh] overflow-y-auto"
       >
-        {/* Profile section */}
         <div className="flex items-center gap-3">
           <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
             <User className="h-6 w-6 text-primary" />
@@ -72,7 +72,6 @@ export default function MenuPopover({ isOpen, onClose }: MenuPopoverProps) {
           </div>
         </div>
 
-        {/* View Profile / Sign In button - dengan shadow seperti +New Notebook */}
         {user ? (
           <button
             onClick={handleViewProfile}
@@ -93,7 +92,6 @@ export default function MenuPopover({ isOpen, onClose }: MenuPopoverProps) {
 
         <div className="border-t my-3" />
 
-        {/* Appearance */}
         <div>
           <span className="text-sm text-muted-foreground">Appearance</span>
           <div className="flex gap-2 mt-2">
@@ -118,7 +116,6 @@ export default function MenuPopover({ isOpen, onClose }: MenuPopoverProps) {
 
         <div className="border-t my-3" />
 
-        {/* Settings */}
         <div className="space-y-2">
           <a
             href={`${baseUrl}/privacy`}

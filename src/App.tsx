@@ -31,7 +31,7 @@ import { supabase } from '@/lib/supabase';
 import { Play, HelpCircle, Clock, Hash, Target } from 'lucide-react';
 import type { Notebook, NotebookMode } from '@/types';
 
-type Page = 'player' | 'library' | 'editor' | 'shared' | 'shared-folder' | 'quiz';
+type Page = 'player' | 'library' | 'editor' | 'shared' | 'shared-folder' | 'quiz' | 'leaderboard' | 'profile';
 
 const PAGE_PATHS: Record<Page, string> = {
   'player': '/',
@@ -40,6 +40,8 @@ const PAGE_PATHS: Record<Page, string> = {
   'shared': '/share',
   'shared-folder': '/folder',
   'quiz': '/quiz',
+  'leaderboard': '/leaderboard',
+  'profile': '/profile',
 };
 
 export default function App() {
@@ -51,6 +53,8 @@ export default function App() {
   const [page, setPage] = useState<Page>(() => {
     const path = window.location.pathname;
     if (path === '/library') return 'library';
+    if (path === '/leaderboard') return 'leaderboard';
+    if (path === '/profile' || path.startsWith('/profile/')) return 'profile';
     return 'player';
   });
   const [activeNotebookId, setActiveNotebookId] = useState<string | null>(null);
@@ -82,6 +86,14 @@ export default function App() {
     navigate(page === 'library' ? 'library' : 'player');
   };
 
+  const navigateToPage = (targetPage: 'leaderboard' | 'profile') => {
+    if (targetPage === 'leaderboard' && !user) {
+      setShowAuth(true);
+      return;
+    }
+    navigate(targetPage);
+  };
+
   useEffect(() => {
     const hasSeenTutorial = localStorage.getItem('vokaloop-tutorial');
     if (!hasSeenTutorial) {
@@ -110,6 +122,8 @@ export default function App() {
       const path = window.location.pathname;
       if (path === '/library') setPage('library');
       else if (path === '/share') setPage('shared');
+      else if (path === '/leaderboard') setPage('leaderboard');
+      else if (path === '/profile' || path.startsWith('/profile/')) setPage('profile');
       else setPage('player');
     };
     window.addEventListener('popstate', handlePopState);
@@ -359,38 +373,15 @@ export default function App() {
     );
   };
 
-  // ============= ROUTES =============
-
-  // Route: Delete Account
+  // ============= STATIC ROUTES =============
   if (window.location.pathname === '/delete-account') {
     return <DeleteAccountPage />;
   }
 
-  // Route: Data Deletion Policy
   if (window.location.pathname === '/delete-data-policy') {
     return <DataDeletionPolicy />;
   }
 
-  // Route: Leaderboard (hanya untuk user login)
-  if (window.location.pathname === '/leaderboard') {
-    if (!user) {
-      window.location.href = '/';
-      return null;
-    }
-    return <LeaderboardPage />;
-  }
-
-  // Route: Profile sendiri
-  if (window.location.pathname === '/profile') {
-    return <ProfilePage />;
-  }
-
-  // Route: Profile orang lain
-  if (window.location.pathname.startsWith('/profile/')) {
-    return <ProfilePage />;
-  }
-
-  // Route: Reset Password
   if (window.location.pathname === '/reset-password') {
     return <ResetPasswordPage />;
   }
@@ -412,6 +403,43 @@ export default function App() {
     );
   }
 
+  // ============= LEADERBOARD PAGE =============
+  if (page === 'leaderboard') {
+    return (
+      <main className="min-h-screen bg-background">
+        <Navbar
+          darkMode={darkMode}
+          onToggleDarkMode={toggleDarkMode}
+          currentPage={currentPage}
+          onNavigate={handleNavigate}
+          onNavigateToPage={navigateToPage}
+        />
+        <div className="max-w-full px-4 sm:px-12 lg:px-20 xl:px-28 py-4 sm:py-6">
+          <LeaderboardPage />
+        </div>
+      </main>
+    );
+  }
+
+  // ============= PROFILE PAGE =============
+  if (page === 'profile') {
+    return (
+      <main className="min-h-screen bg-background">
+        <Navbar
+          darkMode={darkMode}
+          onToggleDarkMode={toggleDarkMode}
+          currentPage={currentPage}
+          onNavigate={handleNavigate}
+          onNavigateToPage={navigateToPage}
+        />
+        <div className="max-w-full px-4 sm:px-12 lg:px-20 xl:px-28 py-4 sm:py-6">
+          <ProfilePage />
+        </div>
+      </main>
+    );
+  }
+
+  // ============= MAIN APP =============
   return (
     <main className="min-h-screen bg-background">
       <Navbar
@@ -419,6 +447,7 @@ export default function App() {
         onToggleDarkMode={toggleDarkMode}
         currentPage={page === 'library' ? 'library' : 'player'}
         onNavigate={handleNavigate}
+        onNavigateToPage={navigateToPage}
       />
 
       <div className="max-w-full px-4 sm:px-12 lg:px-20 xl:px-28 py-4 sm:py-6">
