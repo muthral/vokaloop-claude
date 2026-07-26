@@ -156,7 +156,7 @@ export default function LibraryPage({
     : '';
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-w-4xl mx-auto">
       <div className="flex items-center justify-between">
         <h2 className="text-2xl font-bold">Library</h2>
         <div className="flex items-center gap-2">

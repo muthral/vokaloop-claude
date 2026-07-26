@@ -56,8 +56,8 @@ export default function NotebookEditor({
           onGlobalLangChange={onGlobalLangChange}
         />
       )}
-      <div className="max-h-[60vh] overflow-y-auto paper-lines bg-[#fdf6e3] dark:bg-[#1e1b18]">
-        <EditorContent editor={editor} />
+      <div className="max-h-[60vh] overflow-y-auto paper-lines bg-[#fdf6e3] dark:bg-[#1e1b18] px-8">
+  <EditorContent editor={editor} />
       </div>
     </div>
   );

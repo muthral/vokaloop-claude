@@ -64,12 +64,6 @@ export default function ProfileModal({ isOpen, onClose, user, onLogout, darkMode
 
           <div className="border-t pt-4 space-y-2">
             <a
-              href={`${baseUrl}/delete-account`}
-              className="flex items-center gap-2 text-sm text-rose-500 hover:text-rose-600 transition-colors"
-            >
-              <Trash2 className="h-4 w-4" /> Delete Account
-            </a>
-            <a
               href={`${baseUrl}/privacy`}
               target="_blank"
               className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
@@ -82,6 +76,12 @@ export default function ProfileModal({ isOpen, onClose, user, onLogout, darkMode
               className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
             >
               <FileText className="h-4 w-4" /> Terms & Conditions
+            </a>
+            <a
+              href={`${baseUrl}/delete-account`}
+              className="flex items-center gap-2 text-sm text-rose-500 hover:text-rose-600 transition-colors"
+            >
+              <Trash2 className="h-4 w-4" /> Delete Account
             </a>
           </div>
 
