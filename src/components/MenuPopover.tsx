@@ -1,7 +1,8 @@
 // src/components/MenuPopover.tsx
-import { useState, useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useDarkMode } from '@/hooks/useDarkMode';
+import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/button';
 import { User, Sun, Moon, Shield, FileText, Trash2, LogOut, Eye, X, Crown } from 'lucide-react';
 
@@ -15,22 +16,46 @@ export default function MenuPopover({ isOpen, onClose, onNavigateToPage }: MenuP
   const { user, signOut } = useAuth();
   const { darkMode, toggleDarkMode } = useDarkMode();
   const popoverRef = useRef<HTMLDivElement>(null);
+  const [displayName, setDisplayName] = useState('');
+  const [username, setUsername] = useState('');
 
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (popoverRef.current && !popoverRef.current.contains(event.target as Node)) {
-        onClose();
-      }
-    };
-
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
+    if (isOpen && user) {
+      fetchProfile();
     }
+  }, [isOpen, user]);
 
+  const fetchProfile = async () => {
+    if (!user) return;
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('display_name, username')
+        .eq('id', user.id)
+        .maybeSingle();
+
+      if (error) {
+        console.error('Failed to fetch profile:', error);
+        return;
+      }
+
+      setDisplayName(data?.display_name || user.email?.split('@')[0] || 'User');
+      setUsername(data?.username || `user_${user.id.slice(0, 8)}`);
+    } catch (err) {
+      console.error('Failed to fetch profile:', err);
+    }
+  };
+
+  useEffect(() => {
+    if (isOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
+      document.body.style.overflow = '';
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   const handleViewProfile = () => {
     onClose();
@@ -53,7 +78,6 @@ export default function MenuPopover({ isOpen, onClose, onNavigateToPage }: MenuP
         ref={popoverRef}
         className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-80 sm:w-96 max-h-[90vh] overflow-y-auto bg-background border rounded-2xl shadow-2xl p-6"
       >
-        {/* Close button */}
         <button
           onClick={onClose}
           className="absolute top-3 right-3 p-1 rounded-full hover:bg-muted transition-colors"
@@ -61,7 +85,6 @@ export default function MenuPopover({ isOpen, onClose, onNavigateToPage }: MenuP
           <X className="h-5 w-5 text-muted-foreground" />
         </button>
 
-        {/* Profile section */}
         <div className="flex items-center gap-3 mt-2">
           <div className="h-14 w-14 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
             <User className="h-7 w-7 text-primary" />
@@ -69,8 +92,8 @@ export default function MenuPopover({ isOpen, onClose, onNavigateToPage }: MenuP
           <div className="min-w-0">
             {user ? (
               <>
-                <p className="font-semibold truncate text-lg">{user.full_name || 'User'}</p>
-                <p className="text-sm text-muted-foreground truncate">{user.email}</p>
+                <p className="font-semibold truncate text-lg">{displayName || user.email?.split('@')[0] || 'User'}</p>
+                <p className="text-sm text-muted-foreground truncate">@{username || `user_${user.id.slice(0, 8)}`}</p>
               </>
             ) : (
               <>
@@ -81,7 +104,6 @@ export default function MenuPopover({ isOpen, onClose, onNavigateToPage }: MenuP
           </div>
         </div>
 
-        {/* Subscription info */}
         <div className="mt-4 p-3 rounded-lg bg-muted/50 border">
           <div className="flex items-center justify-between">
             <span className="text-sm text-muted-foreground">Subscription</span>
@@ -98,7 +120,6 @@ export default function MenuPopover({ isOpen, onClose, onNavigateToPage }: MenuP
           </div>
         </div>
 
-        {/* View Profile / Sign In button */}
         {user ? (
           <button
             onClick={handleViewProfile}
@@ -119,7 +140,6 @@ export default function MenuPopover({ isOpen, onClose, onNavigateToPage }: MenuP
 
         <div className="border-t my-4" />
 
-        {/* Appearance */}
         <div>
           <span className="text-sm text-muted-foreground">Appearance</span>
           <div className="flex gap-2 mt-2">
@@ -144,7 +164,6 @@ export default function MenuPopover({ isOpen, onClose, onNavigateToPage }: MenuP
 
         <div className="border-t my-4" />
 
-        {/* Settings */}
         <div className="space-y-2">
           <a
             href={`${baseUrl}/privacy`}
