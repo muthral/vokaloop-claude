@@ -127,9 +127,9 @@ export default function ProfilePage() {
           console.error('Failed to fetch profile:', profileError);
         }
 
-        const emailName = user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split('@')[0] || 'User';
+        const fallbackName = user.email?.split('@')[0] || 'User';
         setProfileUser(profileData || {});
-        setDisplayName(profileData?.display_name || emailName);
+        setDisplayName(profileData?.display_name || fallbackName);
         setUsernameField(profileData?.username || `user_${user.id.slice(0, 8)}`);
       }
 
@@ -196,7 +196,7 @@ export default function ProfilePage() {
     if (!user || !isOwnProfile) return;
     setSaving(true);
     try {
-      const nameToSave = tempName.trim() || user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split('@')[0] || 'User';
+      const nameToSave = tempName.trim() || user.email?.split('@')[0] || 'User';
       const { error } = await supabase
         .from('profiles')
         .update({ display_name: nameToSave })
@@ -344,30 +344,7 @@ export default function ProfilePage() {
       />
 
       <div className="max-w-3xl mx-auto p-4 sm:p-6">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-3">
-            <Button variant="ghost" size="icon" onClick={handleGoBack}>
-              <User className="h-5 w-5" />
-            </Button>
-            <h1 className="text-2xl font-bold truncate">
-              {isOwnProfile ? 'Profile' : displayName}
-            </h1>
-          </div>
-          {!isOwnProfile && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-muted-foreground hover:text-red-500"
-              onClick={() => setShowReport(true)}
-            >
-              <Flag className="h-4 w-4 mr-1" />
-              Report
-            </Button>
-          )}
-        </div>
-
-        {/* Profile info - tanpa kotak, hanya garis */}
+        {/* Profile info */}
         <div className="pb-4 border-b border-muted/50">
           <div className="flex items-center gap-4">
             <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
@@ -472,7 +449,7 @@ export default function ProfilePage() {
 
         {/* Stats */}
         <div className="pt-4 border-b border-muted/50">
-          <p className="text-sm font-semibold text-foreground mb-3">Stats</p>
+          <p className="text-lg font-semibold text-foreground mb-3">Statistics</p>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="bg-card border rounded-xl p-4 text-center shadow-sm">
               <Star className="h-5 w-5 text-amber-500 mx-auto mb-1" />
