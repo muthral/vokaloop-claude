@@ -37,7 +37,7 @@ export default function NotebookEditor({
     onUpdate: ({ editor }) => onChange(editor.getJSON()),
     editorProps: {
       attributes: {
-        class: 'prose prose-sm max-w-none p-4 min-h-[300px] focus:outline-none leading-[32px] pt-[0px]',
+        class: 'prose prose-sm max-w-none p-1 min-h-[300px] focus:outline-none leading-[32px] pt-[0px]',
       },
     },
   });
@@ -56,8 +56,8 @@ export default function NotebookEditor({
           onGlobalLangChange={onGlobalLangChange}
         />
       )}
-      <div className="max-h-[60vh] overflow-y-auto paper-lines bg-[#fdf6e3] dark:bg-[#1e1b18] px-8">
-  <EditorContent editor={editor} />
+      <div className="max-h-[60vh] overflow-y-auto paper-lines bg-[#fdf6e3] dark:bg-[#1e1b18] px-4 pt-3">
+        <EditorContent editor={editor} />
       </div>
     </div>
   );

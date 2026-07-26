@@ -86,10 +86,9 @@ export default function NotebookPage({
 
   useEffect(() => { setEditorKey(k => k + 1); }, [readOnly]);
 
-  // Premium gate untuk translate & custom mode
   if ((mode === 'translate' || mode === 'custom') && !isPremium) {
     return (
-      <div className="space-y-3 max-w-4xl mx-auto">
+      <div className="space-y-3 max-w-5xl mx-auto">
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="icon" onClick={onBack}><ArrowLeft className="h-5 w-5" /></Button>
           <h1 className="text-xl font-bold">{title}</h1>
@@ -135,7 +134,7 @@ export default function NotebookPage({
   const statusText = saveStatus === 'saving' ? 'Saving...' : saveStatus === 'saved' ? 'Saved' : 'Unsaved';
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 max-w-5xl mx-auto">
       {!userId && !readOnly && (
         <div className="bg-gradient-to-r from-rose-50 to-pink-50 dark:from-rose-950 dark:to-pink-950 border border-rose-200 dark:border-rose-800 rounded-lg p-4 flex items-center justify-between cursor-pointer" onClick={onSavePrompt}>
           <div><p className="text-sm font-semibold text-rose-800 dark:text-rose-200">🔒 Sign in to keep your notebooks safe</p><p className="text-xs text-rose-600 dark:text-rose-400">Save to cloud & unlock premium features</p></div>

@@ -408,7 +408,7 @@ export default function App() {
         </div>
       </nav>
 
-      <div className="max-w-full px-4 sm:px-8 lg:px-16 xl:px-24 2xl:px-32 py-4 sm:py-6">
+      <div className="max-w-full px-4 sm:px-12 lg:px-20 xl:px-28 py-4 sm:py-6">
         {page === 'player' ? (
           <div className="flex flex-col lg:flex-row gap-6">
             <div className="flex-1 min-w-0 overflow-hidden">
