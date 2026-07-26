@@ -28,9 +28,22 @@ export default function LeaderboardPage() {
   const { user } = useAuth();
   const { leaderboard, loading, getLeagueName, userLeague, userGroup } = useLeaderboard(user?.id);
 
-  if (loading) {
-  return null;
-}
+  if (loading && !leaderboard) {
+    return (
+      <div className="max-w-3xl mx-auto p-4 sm:p-6">
+        <div className="flex items-center gap-3 mb-6">
+          <h1 className="text-2xl font-bold flex items-center gap-2">
+            <Trophy className="h-6 w-6 text-amber-500" />
+            Weekly League
+          </h1>
+        </div>
+        <div className="bg-card border rounded-xl p-12 text-center text-muted-foreground">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-rose-500 mx-auto mb-3" />
+          <p>Loading leaderboard...</p>
+        </div>
+      </div>
+    );
+  }
 
   const leagueName = LEAGUE_NAMES[userLeague || 3] || 'Silver';
   const leagueIcon = LEAGUE_ICONS[userLeague || 3] || LEAGUE_ICONS[3];
