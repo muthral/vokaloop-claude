@@ -102,22 +102,6 @@ export default function MenuPopover({ isOpen, onClose, onNavigateToPage }: MenuP
             </div>
           </div>
 
-          <div className="mt-4 p-3 rounded-lg bg-muted/50 border">
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-muted-foreground">Subscription</span>
-              <span className={`text-sm font-semibold flex items-center gap-1 ${user?.is_premium ? 'text-amber-500' : 'text-muted-foreground'}`}>
-                {user?.is_premium ? (
-                  <>
-                    <Crown className="h-4 w-4 text-amber-500" />
-                    Premium
-                  </>
-                ) : (
-                  'Free'
-                )}
-              </span>
-            </div>
-          </div>
-
           {user ? (
             <button
               onClick={handleViewProfile}
@@ -135,6 +119,22 @@ export default function MenuPopover({ isOpen, onClose, onNavigateToPage }: MenuP
               Sign In
             </button>
           )}
+
+          <div className="border-t my-4" />
+
+          <div className="flex items-center justify-between">
+            <span className="text-sm text-muted-foreground">Subscription</span>
+            <span className={`text-sm font-semibold flex items-center gap-1 ${user?.is_premium ? 'text-amber-500' : 'text-muted-foreground'}`}>
+              {user?.is_premium ? (
+                <>
+                  <Crown className="h-4 w-4 text-amber-500" />
+                  Premium
+                </>
+              ) : (
+                'Free'
+              )}
+            </span>
+          </div>
 
           <div className="border-t my-4" />
 
