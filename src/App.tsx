@@ -595,17 +595,21 @@ export default function App() {
       <main className="min-h-screen bg-background">
         <div className="max-w-3xl mx-auto p-4 sm:p-6">
           <QuizPage
-            notebook={quizNotebook}
-            onBack={() => {
-              setQuizNotebook(null);
-              setPage('library');
-              setIsQuestMode(false);
-              setQuestNotebook(null);
-            }}
-            isQuest={isQuestMode}
-            userId={user?.id}
-            onQuestComplete={handleQuestComplete}
-          />
+  notebook={quizNotebook}
+  onBack={() => {
+    setQuizNotebook(null);
+    setPage('library');
+    setIsQuestMode(false);
+    setQuestNotebook(null);
+  }}
+  isQuest={isQuestMode}
+  userId={user?.id}
+  onQuestComplete={handleQuestComplete}
+  onStreakUpdate={() => {
+    if (user) {
+    }
+  }}
+/>
         </div>
       </main>
     );

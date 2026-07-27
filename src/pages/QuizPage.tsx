@@ -1,5 +1,4 @@
-// src/pages/QuizPage.tsx 
-
+// src/pages/QuizPage.tsx
 import { useState } from 'react';
 import { ArrowLeft, Send, Repeat } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -13,9 +12,17 @@ interface QuizPageProps {
   isQuest?: boolean;
   userId?: string;
   onQuestComplete?: (points: number) => void;
+  onStreakUpdate?: () => void; // Tambahkan prop untuk refresh streak
 }
 
-export default function QuizPage({ notebook, onBack, isQuest = false, userId, onQuestComplete }: QuizPageProps) {
+export default function QuizPage({ 
+  notebook, 
+  onBack, 
+  isQuest = false, 
+  userId, 
+  onQuestComplete,
+  onStreakUpdate 
+}: QuizPageProps) {
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [submitted, setSubmitted] = useState(false);
   const [showResult, setShowResult] = useState(false);
@@ -23,12 +30,10 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
   const [baseScore, setBaseScore] = useState(0);
   const [saving, setSaving] = useState(false);
 
-  // Hanya ambil audioBlock yang memiliki word (tidak kosong)
   function replaceBlocks(node: any): any {
     if (!node) return node;
     if (node.type === 'audioBlock') {
       const word = node.attrs?.word || '';
-      // Jika word kosong, return null (akan di-skip)
       if (!word.trim()) {
         return null;
       }
@@ -37,7 +42,6 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
       return { type: 'quizBlank', attrs: { index: idx, word } };
     }
     if (node.content) {
-      // Filter out null children
       const filteredContent = node.content.map(replaceBlocks).filter(Boolean);
       return { ...node, content: filteredContent };
     }
@@ -46,11 +50,8 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
 
   const blankList: { word: string }[] = [];
   const quizContent = replaceBlocks(structuredClone(notebook.content));
-
-  // Hitung total soal dari blankList yang valid (tidak kosong)
   const total = blankList.length;
 
-  // Jika total < 5 dan ini quest, tampilkan pesan
   if (isQuest && total < 5) {
     return (
       <div className="space-y-6">
@@ -93,7 +94,7 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
         
         const { data: current, error: fetchError } = await supabase
           .from('user_stats')
-          .select('total_points, total_quizzes, daily_quiz_counts, streak_days, updated_at')
+          .select('total_points, total_quizzes, daily_quiz_counts')
           .eq('user_id', userId)
           .single();
 
@@ -111,21 +112,6 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
         const daily = current.daily_quiz_counts || {};
         daily[today] = (daily[today] || 0) + 1;
 
-        let newStreakDays = current.streak_days || 0;
-        if (isQuest) {
-          const lastDate = current.updated_at ? new Date(current.updated_at).toDateString() : null;
-          const todayStr = new Date().toDateString();
-          const yesterday = new Date(Date.now() - 86400000).toDateString();
-
-          if (lastDate === todayStr) {
-            // Sudah quest hari ini, streak tetap
-          } else if (lastDate === yesterday) {
-            newStreakDays = (current.streak_days || 0) + 1;
-          } else {
-            newStreakDays = 1;
-          }
-        }
-
         const newTotalPoints = (current.total_points || 0) + points;
         const newTotalQuizzes = (current.total_quizzes || 0) + 1;
 
@@ -135,7 +121,6 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
             total_points: newTotalPoints,
             total_quizzes: newTotalQuizzes,
             daily_quiz_counts: daily,
-            streak_days: newStreakDays,
             updated_at: new Date().toISOString(),
           })
           .eq('user_id', userId);
@@ -146,8 +131,48 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
         }
 
         console.log(`✅ Added ${points} points (${isQuest ? 'quest' : 'normal'} quiz)`);
-        if (isQuest) {
-          console.log(`🔥 Streak: ${newStreakDays} days`);
+
+        // 🔥 Update streak jika quest
+        if (isQuest && userId) {
+          try {
+            const { data: streakData, error: streakError } = await supabase
+              .from('user_stats')
+              .select('streak_days, updated_at')
+              .eq('user_id', userId)
+              .single();
+
+            if (!streakError && streakData) {
+              const todayStr = new Date().toDateString();
+              const lastDate = streakData.updated_at ? new Date(streakData.updated_at).toDateString() : null;
+              const yesterday = new Date(Date.now() - 86400000).toDateString();
+
+              let newStreak = streakData.streak_days || 0;
+
+              if (lastDate === todayStr) {
+                // Sudah quest hari ini, streak tetap
+              } else if (lastDate === yesterday) {
+                newStreak = (streakData.streak_days || 0) + 1;
+              } else {
+                newStreak = 1;
+              }
+
+              await supabase
+                .from('user_stats')
+                .update({
+                  streak_days: newStreak,
+                  updated_at: new Date().toISOString(),
+                })
+                .eq('user_id', userId);
+
+              console.log(`🔥 Streak updated: ${newStreak} days`);
+              
+              if (onStreakUpdate) {
+                onStreakUpdate();
+              }
+            }
+          } catch (streakErr) {
+            console.error('Failed to update streak:', streakErr);
+          }
         }
 
       } catch (err) {
