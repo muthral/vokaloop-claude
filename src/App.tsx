@@ -654,165 +654,166 @@ export default function App() {
     );
   }
 
-  // ============= MAIN APP =============
-  return (
-    <main className="min-h-screen bg-background">
-      <Navbar
-        darkMode={darkMode}
-        onToggleDarkMode={toggleDarkMode}
-        currentPage={page === 'library' ? 'library' : 'player'}
-        onNavigate={handleNavigate}
-        onNavigateToPage={navigateToPage}
-      />
+  // src/App.tsx - bagian return utama (MAIN APP)
 
-      <div className="max-w-full px-4 sm:px-12 lg:px-20 xl:px-28 py-4 sm:py-6">
-        {page === 'player' ? (
-          <div className="flex flex-col lg:flex-row gap-6">
-            <div className="flex-1 min-w-0 overflow-hidden">
-              <div className="max-w-3xl mx-auto space-y-6">
-                <div className="space-y-2">
-                  <Button
-                    className="w-full bg-white dark:bg-stone-800 border border-gray-200 dark:border-stone-700 shadow-sm hover:shadow-md hover:bg-gray-50 dark:hover:bg-stone-700 text-foreground"
-                    onClick={handleNewNotebookClick}
-                  >
-                    + New Notebook
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className="w-full border-dashed border-gray-400 dark:border-gray-500"
-                    onClick={() => navigate('library')}
-                  >
-                    Choose from Your Notebooks
-                  </Button>
+// ============= MAIN APP =============
+return (
+  <main className="min-h-screen bg-background">
+    <Navbar
+      darkMode={darkMode}
+      onToggleDarkMode={toggleDarkMode}
+      currentPage={page === 'library' ? 'library' : 'player'}
+      onNavigate={handleNavigate}
+      onNavigateToPage={navigateToPage}
+    />
+
+    <div className="max-w-full px-4 sm:px-12 lg:px-20 xl:px-28 py-4 sm:py-6">
+      {page === 'player' ? (
+        <div className="flex flex-col lg:flex-row gap-6">
+          <div className="flex-1 min-w-0 overflow-hidden">
+            <div className="max-w-3xl mx-auto space-y-6">
+              <div className="space-y-2">
+                <Button
+                  className="w-full bg-white dark:bg-stone-800 border border-gray-200 dark:border-stone-700 shadow-sm hover:shadow-md hover:bg-gray-50 dark:hover:bg-stone-700 text-foreground"
+                  onClick={handleNewNotebookClick}
+                >
+                  + New Notebook
+                </Button>
+                <Button
+                  variant="outline"
+                  className="w-full border-dashed border-gray-400 dark:border-gray-500"
+                  onClick={() => navigate('library')}
+                >
+                  Choose from Your Notebooks
+                </Button>
+              </div>
+              {isFromNotebook && (
+                <div className="flex items-center justify-between bg-muted/50 px-4 py-2 rounded-lg">
+                  <span className="text-sm text-muted-foreground">📓 Playing from notebook</span>
+                  <Button variant="ghost" size="sm" onClick={handleClearNotebook}>Clear</Button>
                 </div>
-                {isFromNotebook && (
-                  <div className="flex items-center justify-between bg-muted/50 px-4 py-2 rounded-lg">
-                    <span className="text-sm text-muted-foreground">📓 Playing from notebook</span>
-                    <Button variant="ghost" size="sm" onClick={handleClearNotebook}>Clear</Button>
-                  </div>
-                )}
-                <CurrentWord word={currentWord} hasContent={vocabText.trim().length > 0} />
-                <PlaybackControls
-                  status={status}
-                  onPlay={play}
-                  onPause={pause}
-                  onResume={resume}
-                  onStop={stop}
-                  onPrevious={previous}
-                  onNext={next}
-                />
-                <Progress currentIndex={currentIndex} totalWords={words.length} />
-                <textarea
-                  className="w-full min-h-[280px] p-4 rounded-lg border resize-y player-textarea"
-                  value={vocabText}
-                  onChange={(e) => { setVocabText(e.target.value); setIsFromNotebook(false); }}
-                  placeholder={"1. Type your first word here\n2. Add another word on this line\n3. Keep going"}
-                  readOnly={isFromNotebook}
-                />
-              </div>
-            </div>
-            <div className="lg:w-[30%] lg:min-w-[280px] lg:max-w-[340px] lg:flex-shrink-0">
-              <div className="sticky top-24 space-y-6">
-                <RecentNotebookCard />
-                <SettingsPanel
-                  settings={settings}
-                  updateSettings={updateSettings}
-                  isPremium={user?.is_premium ?? false}
-                  onUpgrade={() => setShowPremium(true)}
-                  disabled={isFromNotebook}
-                />
-              </div>
+              )}
+              <CurrentWord word={currentWord} hasContent={vocabText.trim().length > 0} />
+              <PlaybackControls
+                status={status}
+                onPlay={play}
+                onPause={pause}
+                onResume={resume}
+                onStop={stop}
+                onPrevious={previous}
+                onNext={next}
+              />
+              <Progress currentIndex={currentIndex} totalWords={words.length} />
+              <textarea
+                className="w-full min-h-[280px] p-4 rounded-lg border resize-y player-textarea"
+                value={vocabText}
+                onChange={(e) => { setVocabText(e.target.value); setIsFromNotebook(false); }}
+                placeholder={"1. Type your first word here\n2. Add another word on this line\n3. Keep going"}
+                readOnly={isFromNotebook}
+              />
             </div>
           </div>
-        ) : page === 'shared-folder' && sharedCollectionId ? (
-          <SharedCollectionPage shareId={sharedCollectionId} onClose={handleBackToPlayer} onBack={handleBackToPlayer} />
-        ) : page === 'shared' && sharedNotebookId ? (
-          <SharedNotebookPage
-            shareId={sharedNotebookId}
-            onSave={(id) => {
-              if (!user) setShowAuth(true);
-              else {
-                setActiveNotebookId(id);
-                navigate('library');
-              }
-            }}
-            onClose={handleBackToPlayer}
-          />
-        ) : page === 'library' ? (
-          <div className="flex flex-col lg:flex-row gap-6">
-            <div className="flex-1 min-w-0">
-              <div className="max-w-3xl mx-auto">
-                <div className="lg:hidden mb-6">
-                  <RecentNotebookCard compact />
-                </div>
-                <LibraryPage
-                  notebooks={notebooks}
-                  userId={user?.id ?? ''}
-                  onPlayNotebook={(id) => { setLastPlayedId(id); handlePlayFromLibrary(id); }}
-                  onEditNotebook={(id) => { setActiveNotebookId(id); setReadingMode(false); navigate('editor'); }}
-                  onReadNotebook={handleReadNotebook}
-                  onClose={handleBackToPlayer}
-                  onNewNotebook={handleNewNotebookClick}
-                  onNotebookDeleted={handleNotebookDeleted}
-                  onNotebookUpdated={handleNotebookUpdated}
-                  onLoginPrompt={() => setShowLoginPrompt(true)}
-                  onUpgrade={() => setShowPremium(true)}
-                  isLoggedIn={!!user}
-                  isPremium={user?.is_premium ?? false}
-                />
-              </div>
-            </div>
-            <div className="hidden lg:block w-[30%] min-w-[280px] max-w-[340px] flex-shrink-0">
-              <div className="sticky top-24">
-                <RecentNotebookCard />
-              </div>
+          <div className="lg:w-[30%] lg:min-w-[280px] lg:max-w-[340px] lg:flex-shrink-0">
+            <div className="sticky top-24">
+              <SettingsPanel
+                settings={settings}
+                updateSettings={updateSettings}
+                isPremium={user?.is_premium ?? false}
+                onUpgrade={() => setShowPremium(true)}
+                disabled={isFromNotebook}
+              />
             </div>
           </div>
-        ) : page === 'editor' ? (
-          <NotebookPage
-            notebookId={activeNotebookId}
-            notebookData={sharedNotebook || activeNotebook}
-            userId={user?.id ?? ''}
-            onBack={handleBackToLibrary}
-            onSavePrompt={() => setShowAuth(true)}
-            onEdit={() => setReadingMode(false)}
-            onStartQuiz={() => {
-              setLastQuizedId(activeNotebookId);
-              setQuizNotebook(activeNotebook);
-              setIsQuestMode(false);
-              setPage('quiz');
-            }}
-            mode={notebookMode}
-            initialTitle={pendingTitle}
-            isPremium={user?.is_premium ?? false}
-            onUpgrade={() => setShowPremium(true)}
-            onPlay={(audioWords: AudioWord[]) => {
-              setVocabWords(audioWords);
-              setVocabText(audioWords.map(w => w.word).join('\n'));
-              setIsFromNotebook(true);
-              setLastPlayedId(activeNotebookId);
-              navigate('player');
-            }}
-            onNotebookSaved={handleNotebookSaved}
-            readOnly={readingMode}
-          />
-        ) : null}
-      </div>
+        </div>
+      ) : page === 'shared-folder' && sharedCollectionId ? (
+        <SharedCollectionPage shareId={sharedCollectionId} onClose={handleBackToPlayer} onBack={handleBackToPlayer} />
+      ) : page === 'shared' && sharedNotebookId ? (
+        <SharedNotebookPage
+          shareId={sharedNotebookId}
+          onSave={(id) => {
+            if (!user) setShowAuth(true);
+            else {
+              setActiveNotebookId(id);
+              navigate('library');
+            }
+          }}
+          onClose={handleBackToPlayer}
+        />
+      ) : page === 'library' ? (
+        <div className="flex flex-col lg:flex-row gap-6">
+          <div className="flex-1 min-w-0">
+            <div className="max-w-3xl mx-auto">
+              <div className="lg:hidden mb-6">
+                <RecentNotebookCard compact />
+              </div>
+              <LibraryPage
+                notebooks={notebooks}
+                userId={user?.id ?? ''}
+                onPlayNotebook={(id) => { setLastPlayedId(id); handlePlayFromLibrary(id); }}
+                onEditNotebook={(id) => { setActiveNotebookId(id); setReadingMode(false); navigate('editor'); }}
+                onReadNotebook={handleReadNotebook}
+                onClose={handleBackToPlayer}
+                onNewNotebook={handleNewNotebookClick}
+                onNotebookDeleted={handleNotebookDeleted}
+                onNotebookUpdated={handleNotebookUpdated}
+                onLoginPrompt={() => setShowLoginPrompt(true)}
+                onUpgrade={() => setShowPremium(true)}
+                isLoggedIn={!!user}
+                isPremium={user?.is_premium ?? false}
+              />
+            </div>
+          </div>
+          <div className="hidden lg:block w-[30%] min-w-[280px] max-w-[340px] flex-shrink-0">
+            <div className="sticky top-24">
+              <RecentNotebookCard />
+            </div>
+          </div>
+        </div>
+      ) : page === 'editor' ? (
+        <NotebookPage
+          notebookId={activeNotebookId}
+          notebookData={sharedNotebook || activeNotebook}
+          userId={user?.id ?? ''}
+          onBack={handleBackToLibrary}
+          onSavePrompt={() => setShowAuth(true)}
+          onEdit={() => setReadingMode(false)}
+          onStartQuiz={() => {
+            setLastQuizedId(activeNotebookId);
+            setQuizNotebook(activeNotebook);
+            setIsQuestMode(false);
+            setPage('quiz');
+          }}
+          mode={notebookMode}
+          initialTitle={pendingTitle}
+          isPremium={user?.is_premium ?? false}
+          onUpgrade={() => setShowPremium(true)}
+          onPlay={(audioWords: AudioWord[]) => {
+            setVocabWords(audioWords);
+            setVocabText(audioWords.map(w => w.word).join('\n'));
+            setIsFromNotebook(true);
+            setLastPlayedId(activeNotebookId);
+            navigate('player');
+          }}
+          onNotebookSaved={handleNotebookSaved}
+          readOnly={readingMode}
+        />
+      ) : null}
+    </div>
 
-      <AuthModal
-        isOpen={showLoginPrompt}
-        onClose={() => setShowLoginPrompt(false)}
-        message="Create an account to unlock unlimited notebooks. Your first notebook is safe — sign in to save it to the cloud and create more."
-      />
-      <CreateNotebookModal
-        isOpen={showCreateModal}
-        onClose={() => setShowCreateModal(false)}
-        onCreate={handleCreateNotebook}
-        isPremium={user?.is_premium ?? false}
-      />
-      <AuthModal isOpen={showAuth && !showLoginPrompt} onClose={() => setShowAuth(false)} />
-      <PremiumModal isOpen={showPremium} onClose={() => setShowPremium(false)} />
-      <TutorialModal isOpen={showTutorial} onClose={handleTutorialClose} />
-    </main>
-  );
+    <AuthModal
+      isOpen={showLoginPrompt}
+      onClose={() => setShowLoginPrompt(false)}
+      message="Create an account to unlock unlimited notebooks. Your first notebook is safe — sign in to save it to the cloud and create more."
+    />
+    <CreateNotebookModal
+      isOpen={showCreateModal}
+      onClose={() => setShowCreateModal(false)}
+      onCreate={handleCreateNotebook}
+      isPremium={user?.is_premium ?? false}
+    />
+    <AuthModal isOpen={showAuth && !showLoginPrompt} onClose={() => setShowAuth(false)} />
+    <PremiumModal isOpen={showPremium} onClose={() => setShowPremium(false)} />
+    <TutorialModal isOpen={showTutorial} onClose={handleTutorialClose} />
+  </main>
+);
 }
