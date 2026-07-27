@@ -28,7 +28,7 @@ import Navbar from '@/components/Navbar';
 import { notebookRepository } from '@/services/notebookRepository';
 import { parseAudioBlocks, type AudioWord } from '@/utils/parseAudioBlocks';
 import { supabase } from '@/lib/supabase';
-import { Play, HelpCircle, Clock, Hash, Target } from 'lucide-react';
+import { Play, HelpCircle, Clock, Hash, Target, Check, Settings } from 'lucide-react';
 import type { Notebook, NotebookMode } from '@/types';
 
 type Page = 'player' | 'library' | 'editor' | 'shared' | 'shared-folder' | 'quiz' | 'leaderboard' | 'profile';
@@ -76,10 +76,35 @@ export default function App() {
   const [currentPage, setCurrentPage] = useState<'player' | 'library'>(() => {
     return (localStorage.getItem('vokaloop-current-page') as 'player' | 'library') || 'player';
   });
+  const [showQuestSettings, setShowQuestSettings] = useState(false);
+  const [selectedCollections, setSelectedCollections] = useState<string[]>([]);
+  const [questActive, setQuestActive] = useState(false);
+  const [collections, setCollections] = useState<any[]>([]);
 
   useEffect(() => {
     localStorage.setItem('vokaloop-current-page', currentPage);
   }, [currentPage]);
+
+  useEffect(() => {
+    if (user) {
+      fetchCollections();
+    }
+  }, [user]);
+
+  const fetchCollections = async () => {
+    if (!user) return;
+    try {
+      const { data, error } = await supabase
+        .from('collections')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      setCollections(data || []);
+    } catch (err) {
+      console.error('Failed to fetch collections:', err);
+    }
+  };
 
   const handleNavigate = (page: 'player' | 'library') => {
     setCurrentPage(page);
@@ -289,6 +314,29 @@ export default function App() {
     }
   };
 
+  const handleStartQuest = () => {
+    if (selectedCollections.length === 0) {
+      setShowQuestSettings(true);
+      return;
+    }
+    setQuestActive(true);
+    console.log('Quest started with collections:', selectedCollections);
+  };
+
+  const handleQuestSettingsSave = () => {
+    setShowQuestSettings(false);
+    if (selectedCollections.length > 0) {
+      setQuestActive(true);
+      console.log('Quest started with collections:', selectedCollections);
+    }
+  };
+
+  const toggleCollection = (id: string) => {
+    setSelectedCollections(prev =>
+      prev.includes(id) ? prev.filter(c => c !== id) : [...prev, id]
+    );
+  };
+
   const activeNotebook = notebooks.find(n => n.id === activeNotebookId) || null;
   const lastNotebook = lastQuizedId
     ? notebooks.find(n => n.id === lastQuizedId)
@@ -332,46 +380,200 @@ export default function App() {
       </div>
     );
   };
+  
+const RecentNotebookCard = ({ compact = false }: { compact?: boolean }) => {
+  const lastScore = lastNotebook ? localStorage.getItem(`quiz-score-${lastNotebook.id}`) : null;
+  const [showQuestSettings, setShowQuestSettings] = useState(false);
+  const [selectedCollections, setSelectedCollections] = useState<string[]>([]);
+  const [questActive, setQuestActive] = useState(false);
+  const [collections, setCollections] = useState<any[]>([]);
 
-  const RecentNotebookCard = ({ compact = false }: { compact?: boolean }) => {
-    const lastScore = lastNotebook ? localStorage.getItem(`quiz-score-${lastNotebook.id}`) : null;
+  useEffect(() => {
+    if (user) {
+      fetchCollections();
+    }
+  }, [user]);
 
-    return (
-      <div className="p-4 border border-muted-foreground/20 rounded-lg bg-muted/50 space-y-3 pointer-events-auto">
-        <p className="text-xs text-muted-foreground/90 uppercase tracking-wide font-semibold">Recent Notebook</p>
-        {lastNotebook ? (
-          <>
-            {!compact && (
-              <div className="aspect-[4/3] bg-[#fdf6e3] dark:bg-[#1a1816] rounded-lg p-2 overflow-hidden border border-muted-foreground/20">
-                {renderMiniContent(lastNotebook.content)}
-              </div>
-            )}
-            <div>
-              <p className="font-semibold text-sm truncate">{lastNotebook.title}</p>
-              <p className="text-xs text-muted-foreground">{lastNotebook.mode === 'focus' ? 'Focus' : lastNotebook.mode === 'translate' ? 'Translate' : 'Custom'}</p>
-            </div>
-            <div className="space-y-1 text-xs text-muted-foreground">
-              <div className="flex items-center gap-1"><Clock className="h-3 w-3" /> {new Date(lastNotebook.created_at).toLocaleDateString()}</div>
-              <div className="flex items-center gap-1"><Hash className="h-3 w-3" /> {parseAudioBlocks(lastNotebook.content).length} audio blocks</div>
-              <div className="flex items-center gap-1"><Target className="h-3 w-3" /> Last score: {lastScore ? `${lastScore}/100` : '—'}</div>
-            </div>
-            <div className="flex gap-2">
-              <Button size="sm" onClick={() => handlePlayFromLibrary(lastNotebook.id)}><Play className="h-4 w-4 mr-1" /> Play</Button>
-              <Button size="sm" variant="outline" onClick={() => handleStartQuizFromLibrary(lastNotebook.id)}><HelpCircle className="h-4 w-4 mr-1" /> Quiz</Button>
-            </div>
-          </>
-        ) : (
-          <div className="space-y-3">
-            {!compact && <div className="aspect-[4/3] bg-stone-200 dark:bg-stone-600 rounded-lg" />}
-            <div className="text-center py-2 space-y-1">
-              <p className="text-xs text-foreground/70 font-medium">No notebook yet</p>
-              <p className="text-[10px] text-muted-foreground/80">Create or play a notebook to see it here.</p>
-            </div>
-          </div>
-        )}
-      </div>
+  const fetchCollections = async () => {
+    if (!user) return;
+    try {
+      const { data, error } = await supabase
+        .from('collections')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      setCollections(data || []);
+    } catch (err) {
+      console.error('Failed to fetch collections:', err);
+    }
+  };
+
+  const handleStartQuest = () => {
+    if (selectedCollections.length === 0) {
+      setShowQuestSettings(true);
+      return;
+    }
+    setQuestActive(true);
+    console.log('Quest started with collections:', selectedCollections);
+  };
+
+  const handleQuestSettingsSave = () => {
+    setShowQuestSettings(false);
+    if (selectedCollections.length > 0) {
+      setQuestActive(true);
+      console.log('Quest started with collections:', selectedCollections);
+    }
+  };
+
+  const toggleCollection = (id: string) => {
+    setSelectedCollections(prev =>
+      prev.includes(id) ? prev.filter(c => c !== id) : [...prev, id]
     );
   };
+
+  return (
+    <div className="p-4 border border-muted-foreground/20 rounded-lg bg-muted/50 pointer-events-auto">
+      {/* SPLIT LAYOUT: mobile horizontal (kiri-kanan), desktop vertical (atas-bawah) */}
+      <div className="flex flex-row lg:flex-col gap-4">
+        {/* LEFT / TOP: Recent Notebook */}
+        <div className="flex-1 min-w-0 space-y-3">
+          <p className="text-xs text-muted-foreground/90 uppercase tracking-wide font-semibold">Recent Notebook</p>
+          {lastNotebook ? (
+            <>
+              {!compact && (
+                <div className="aspect-[4/3] bg-[#fdf6e3] dark:bg-[#1a1816] rounded-lg p-2 overflow-hidden border border-muted-foreground/20">
+                  {renderMiniContent(lastNotebook.content)}
+                </div>
+              )}
+              <div>
+                <p className="font-semibold text-sm truncate">{lastNotebook.title}</p>
+                <p className="text-xs text-muted-foreground">{lastNotebook.mode === 'focus' ? 'Focus' : lastNotebook.mode === 'translate' ? 'Translate' : 'Custom'}</p>
+              </div>
+              <div className="space-y-1 text-xs text-muted-foreground">
+                <div className="flex items-center gap-1"><Clock className="h-3 w-3" /> {new Date(lastNotebook.created_at).toLocaleDateString()}</div>
+                <div className="flex items-center gap-1"><Hash className="h-3 w-3" /> {parseAudioBlocks(lastNotebook.content).length} audio blocks</div>
+                <div className="flex items-center gap-1"><Target className="h-3 w-3" /> Last score: {lastScore ? `${lastScore}/100` : '—'}</div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" onClick={() => handlePlayFromLibrary(lastNotebook.id)}><Play className="h-4 w-4 mr-1" /> Play</Button>
+                <Button size="sm" variant="outline" onClick={() => handleStartQuizFromLibrary(lastNotebook.id)}><HelpCircle className="h-4 w-4 mr-1" /> Quiz</Button>
+              </div>
+            </>
+          ) : (
+            <div className="space-y-3">
+              {!compact && <div className="aspect-[4/3] bg-stone-200 dark:bg-stone-600 rounded-lg" />}
+              <div className="text-center py-2 space-y-1">
+                <p className="text-xs text-foreground/70 font-medium">No notebook yet</p>
+                <p className="text-[10px] text-muted-foreground/80">Create or play a notebook to see it here.</p>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* RIGHT / BOTTOM: Quest */}
+        <div className="lg:w-full flex-shrink-0 border-l lg:border-l-0 lg:border-t border-muted-foreground/20 pl-4 lg:pl-0 lg:pt-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <p className="text-xs text-muted-foreground/90 uppercase tracking-wide font-semibold">Quest</p>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-6 w-6 p-0"
+              onClick={() => setShowQuestSettings(true)}
+            >
+              <Settings className="h-3 w-3 text-muted-foreground" />
+            </Button>
+          </div>
+
+          {questActive ? (
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400">Active!</p>
+              <p className="text-xs text-muted-foreground">10x points for quiz</p>
+              <Button size="sm" className="w-full bg-purple-600 hover:bg-purple-700 text-white">
+                <Target className="h-3 w-3 mr-1" /> Start
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {selectedCollections.length > 0 ? (
+                <p className="text-xs text-muted-foreground">{selectedCollections.length} collection(s) selected</p>
+              ) : (
+                <p className="text-xs text-muted-foreground">No collections selected</p>
+              )}
+              <Button
+                size="sm"
+                className="w-full bg-purple-600 hover:bg-purple-700 text-white"
+                onClick={handleStartQuest}
+              >
+                <Target className="h-3 w-3 mr-1" /> Start Quest
+              </Button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Quest Settings Modal */}
+      {showQuestSettings && (
+        <>
+          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm" onClick={() => setShowQuestSettings(false)} />
+          <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-80 sm:w-96 max-h-[90vh] overflow-y-auto bg-background rounded-lg border shadow-lg p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-semibold text-lg">Quest Settings</h3>
+              <button
+                onClick={() => setShowQuestSettings(false)}
+                className="p-1 rounded-md hover:bg-muted transition-colors"
+              >
+                <span className="text-muted-foreground">✕</span>
+              </button>
+            </div>
+
+            <p className="text-sm text-muted-foreground mb-4">Select collections for quest</p>
+
+            <div className="space-y-2 max-h-48 overflow-y-auto">
+              {collections.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No collections yet. Create one first!</p>
+              ) : (
+                collections.map((col) => (
+                  <button
+                    key={col.id}
+                    onClick={() => toggleCollection(col.id)}
+                    className={`w-full flex items-center justify-between p-3 rounded-lg border transition-colors ${
+                      selectedCollections.includes(col.id)
+                        ? 'border-purple-500 bg-purple-50 dark:bg-purple-950/30'
+                        : 'border-muted hover:bg-muted/50'
+                    }`}
+                  >
+                    <span className="text-sm">{col.name}</span>
+                    {selectedCollections.includes(col.id) && (
+                      <Check className="h-4 w-4 text-purple-500" />
+                    )}
+                  </button>
+                ))
+              )}
+            </div>
+
+            <div className="flex gap-2 mt-4">
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={() => setShowQuestSettings(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                className="flex-1 bg-purple-600 hover:bg-purple-700 text-white"
+                onClick={handleQuestSettingsSave}
+                disabled={selectedCollections.length === 0}
+              >
+                Save & Start
+              </Button>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
 
   // ============= STATIC ROUTES =============
   if (window.location.pathname === '/delete-account') {
@@ -497,7 +699,8 @@ export default function App() {
               </div>
             </div>
             <div className="lg:w-[30%] lg:min-w-[280px] lg:max-w-[340px] lg:flex-shrink-0">
-              <div className="sticky top-24">
+              <div className="sticky top-24 space-y-6">
+                <RecentNotebookCard />
                 <SettingsPanel
                   settings={settings}
                   updateSettings={updateSettings}
