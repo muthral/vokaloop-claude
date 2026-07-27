@@ -18,6 +18,19 @@ export default function MenuPopover({ isOpen, onClose, onNavigateToPage }: MenuP
   const { darkMode, toggleDarkMode } = useDarkMode();
   const [displayName, setDisplayName] = useState('');
   const [username, setUsername] = useState('');
+  const [loadingProfile, setLoadingProfile] = useState(false);
+
+  // Load from localStorage on mount
+  useEffect(() => {
+    if (user) {
+      const cachedName = localStorage.getItem('profile_display_name');
+      const cachedUsername = localStorage.getItem('profile_username');
+      if (cachedName) setDisplayName(cachedName);
+      else setDisplayName(user.email?.split('@')[0] || 'User');
+      if (cachedUsername) setUsername(cachedUsername);
+      else setUsername(`user_${user.id.slice(0, 8)}`);
+    }
+  }, [user]);
 
   useEffect(() => {
     if (isOpen && user) {
@@ -27,6 +40,7 @@ export default function MenuPopover({ isOpen, onClose, onNavigateToPage }: MenuP
 
   const fetchProfile = async () => {
     if (!user) return;
+    setLoadingProfile(true);
     try {
       const { data, error } = await supabase
         .from('profiles')
@@ -39,10 +53,18 @@ export default function MenuPopover({ isOpen, onClose, onNavigateToPage }: MenuP
         return;
       }
 
-      setDisplayName(data?.display_name || user.email?.split('@')[0] || 'User');
-      setUsername(data?.username || `user_${user.id.slice(0, 8)}`);
+      const name = data?.display_name || user.email?.split('@')[0] || 'User';
+      const uname = data?.username || `user_${user.id.slice(0, 8)}`;
+      
+      setDisplayName(name);
+      setUsername(uname);
+      
+      localStorage.setItem('profile_display_name', name);
+      localStorage.setItem('profile_username', uname);
     } catch (err) {
       console.error('Failed to fetch profile:', err);
+    } finally {
+      setLoadingProfile(false);
     }
   };
 
@@ -90,8 +112,17 @@ export default function MenuPopover({ isOpen, onClose, onNavigateToPage }: MenuP
             <div className="min-w-0">
               {user ? (
                 <>
-                  <p className="font-semibold truncate">{displayName || user.email?.split('@')[0] || 'User'}</p>
-                  <p className="text-sm text-muted-foreground truncate">@{username || `user_${user.id.slice(0, 8)}`}</p>
+                  {loadingProfile ? (
+                    <>
+                      <div className="h-5 w-24 bg-muted rounded animate-pulse mb-1" />
+                      <div className="h-4 w-20 bg-muted rounded animate-pulse" />
+                    </>
+                  ) : (
+                    <>
+                      <p className="font-semibold truncate">{displayName}</p>
+                      <p className="text-sm text-muted-foreground truncate">@{username}</p>
+                    </>
+                  )}
                 </>
               ) : (
                 <>
