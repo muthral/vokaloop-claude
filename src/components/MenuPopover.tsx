@@ -75,27 +75,27 @@ export default function MenuPopover({ isOpen, onClose, onNavigateToPage }: MenuP
     <Portal>
       <div className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm" onClick={onClose} />
       <div className="fixed inset-0 z-50 flex items-center justify-center pointer-events-none p-4">
-        <div className="w-full max-w-sm max-h-[90vh] overflow-y-auto bg-background border rounded-2xl shadow-2xl p-6 pointer-events-auto relative">
+        <div className="w-full max-w-sm max-h-[90vh] overflow-y-auto bg-background rounded-lg border shadow-lg p-6 pointer-events-auto relative">
           <button
             onClick={onClose}
-            className="absolute top-3 right-3 p-1 rounded-full hover:bg-muted transition-colors"
+            className="absolute top-3 right-3 p-1 rounded-md hover:bg-muted transition-colors"
           >
-            <X className="h-5 w-5 text-muted-foreground" />
+            <X className="h-4 w-4 text-muted-foreground" />
           </button>
 
           <div className="flex items-center gap-3 mt-2">
-            <div className="h-14 w-14 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-              <User className="h-7 w-7 text-primary" />
+            <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+              <User className="h-6 w-6 text-primary" />
             </div>
             <div className="min-w-0">
               {user ? (
                 <>
-                  <p className="font-semibold truncate text-lg">{displayName || user.email?.split('@')[0] || 'User'}</p>
+                  <p className="font-semibold truncate">{displayName || user.email?.split('@')[0] || 'User'}</p>
                   <p className="text-sm text-muted-foreground truncate">@{username || `user_${user.id.slice(0, 8)}`}</p>
                 </>
               ) : (
                 <>
-                  <p className="font-semibold truncate text-lg">Guest</p>
+                  <p className="font-semibold truncate">Guest</p>
                   <p className="text-sm text-muted-foreground truncate">Sign in to view your profile</p>
                 </>
               )}
@@ -103,21 +103,23 @@ export default function MenuPopover({ isOpen, onClose, onNavigateToPage }: MenuP
           </div>
 
           {user ? (
-            <button
+            <Button
+              variant="outline"
+              className="w-full mt-4 shadow-sm hover:shadow-md transition-shadow"
               onClick={handleViewProfile}
-              className="w-full mt-4 py-2.5 px-3 rounded-xl border border-gray-200 dark:border-stone-700 text-sm flex items-center justify-center gap-2 transition-colors hover:shadow-md bg-white dark:bg-stone-800 shadow-sm hover:bg-gray-50 dark:hover:bg-stone-700 text-foreground font-medium"
             >
-              <Eye className="h-4 w-4" />
+              <Eye className="h-4 w-4 mr-2" />
               View Profile
-            </button>
+            </Button>
           ) : (
-            <button
+            <Button
+              variant="outline"
+              className="w-full mt-4 shadow-sm hover:shadow-md transition-shadow"
               onClick={handleSignIn}
-              className="w-full mt-4 py-2.5 px-3 rounded-xl border border-gray-200 dark:border-stone-700 text-sm flex items-center justify-center gap-2 transition-colors hover:shadow-md bg-white dark:bg-stone-800 shadow-sm hover:bg-gray-50 dark:hover:bg-stone-700 text-foreground font-medium"
             >
-              <User className="h-4 w-4" />
+              <User className="h-4 w-4 mr-2" />
               Sign In
-            </button>
+            </Button>
           )}
 
           <div className="border-t my-4" />
@@ -143,7 +145,7 @@ export default function MenuPopover({ isOpen, onClose, onNavigateToPage }: MenuP
             <div className="flex gap-2 mt-2">
               <button
                 onClick={() => darkMode && toggleDarkMode()}
-                className={`flex-1 py-2 px-3 rounded-lg border text-sm flex items-center justify-center gap-2 transition-colors ${
+                className={`flex-1 py-2 px-3 rounded-md border text-sm flex items-center justify-center gap-2 transition-colors ${
                   !darkMode ? 'bg-primary text-primary-foreground border-primary' : 'border-gray-300 dark:border-gray-600 hover:bg-muted'
                 }`}
               >
@@ -151,7 +153,7 @@ export default function MenuPopover({ isOpen, onClose, onNavigateToPage }: MenuP
               </button>
               <button
                 onClick={() => !darkMode && toggleDarkMode()}
-                className={`flex-1 py-2 px-3 rounded-lg border text-sm flex items-center justify-center gap-2 transition-colors ${
+                className={`flex-1 py-2 px-3 rounded-md border text-sm flex items-center justify-center gap-2 transition-colors ${
                   darkMode ? 'bg-primary text-primary-foreground border-primary' : 'border-gray-300 dark:border-gray-600 hover:bg-muted'
                 }`}
               >
