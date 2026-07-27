@@ -1,4 +1,4 @@
-// src/pages/ProfilePage.tsx (FULL - tanpa Navbar)
+// src/pages/ProfilePage.tsx (FULL - loading dihapus)
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useUserStats } from '@/hooks/useUserStats';
@@ -287,17 +287,6 @@ export default function ProfilePage() {
   const handleGoBack = () => {
     window.history.back();
   };
-
-  if ((loading || statsLoading) && !profileUser) {
-    return (
-      <div className="flex items-center justify-center min-h-[80vh]">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-rose-500 mx-auto" />
-          <p className="text-muted-foreground mt-2">Loading profile...</p>
-        </div>
-      </div>
-    );
-  }
 
   if (error || !profileUser) {
     return (
