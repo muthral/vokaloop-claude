@@ -1,4 +1,5 @@
-// src/pages/ProfilePage.tsx (FULL - loading dihapus)
+// src/pages/ProfilePage.tsx (FULL - tanpa local storage, tanpa loading)
+
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useUserStats } from '@/hooks/useUserStats';
@@ -31,8 +32,6 @@ export default function ProfilePage() {
   const { user } = useAuth();
   const { stats, loading: statsLoading, fetchStats } = useUserStats(user?.id);
   const [profileUser, setProfileUser] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [displayName, setDisplayName] = useState('');
   const [tempName, setTempName] = useState('');
   const [editingName, setEditingName] = useState(false);
@@ -68,13 +67,7 @@ export default function ProfilePage() {
   }, [user, username]);
 
   const fetchProfile = async () => {
-    if (!user) {
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
-    setError(null);
+    if (!user) return;
 
     try {
       let targetId: string;
@@ -88,8 +81,7 @@ export default function ProfilePage() {
           .maybeSingle();
 
         if (profileError || !profileData) {
-          setError('User not found');
-          setLoading(false);
+          console.error('User not found');
           return;
         }
 
@@ -111,8 +103,6 @@ export default function ProfilePage() {
 
         if (profileError) {
           console.error('Failed to fetch profile:', profileError);
-          setError('Failed to load profile');
-          setLoading(false);
           return;
         }
 
@@ -190,9 +180,6 @@ export default function ProfilePage() {
 
     } catch (err) {
       console.error('Failed to fetch profile:', err);
-      setError('Failed to load profile');
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -288,17 +275,8 @@ export default function ProfilePage() {
     window.history.back();
   };
 
-  if (error || !profileUser) {
-    return (
-      <div className="flex items-center justify-center min-h-[80vh] p-4">
-        <div className="max-w-md w-full bg-card border rounded-xl p-6 text-center space-y-4">
-          <User className="h-12 w-12 text-muted-foreground mx-auto" />
-          <h1 className="text-xl font-bold">User Not Found</h1>
-          <p className="text-muted-foreground">The user you're looking for doesn't exist.</p>
-          <Button onClick={() => window.location.href = '/leaderboard'}>Back to Leaderboard</Button>
-        </div>
-      </div>
-    );
+  if (!profileUser) {
+    return null;
   }
 
   const leagueName = LEAGUE_NAMES[stats?.current_league || 3] || 'Silver';
