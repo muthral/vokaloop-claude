@@ -1,4 +1,4 @@
-// src/services/notebookRepository.ts
+// src/services/notebookRepository.ts (tambahkan di dalam object)
 import { supabase } from '@/lib/supabase';
 import { localNotebookHelper } from '@/hooks/useLocalNotebook';
 import type { Notebook, NotebookMode } from '@/types';
@@ -105,5 +105,21 @@ export const notebookRepository = {
       return;
     }
     localNotebookHelper.remove(id);
+  },
+
+  // 🔥 FUNGSI BARU: toggle public
+  async togglePublic(id: string, isPublic: boolean, userId?: string): Promise<Notebook> {
+    if (isLoggedIn(userId) && !id.startsWith('local-')) {
+      const { data, error } = await supabase
+        .from('notebooks')
+        .update({ is_public: isPublic })
+        .eq('id', id)
+        .select()
+        .single();
+      if (error) throw error;
+      return data;
+    }
+    // Untuk local notebook, update langsung
+    return localNotebookHelper.update(id, { is_public: isPublic } as Partial<Notebook>);
   },
 };

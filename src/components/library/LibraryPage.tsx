@@ -19,6 +19,8 @@ interface LibraryPageProps {
   onPlayNotebook: (id: string) => void;
   onEditNotebook: (id: string) => void;
   onReadNotebook: (id: string) => void;
+  onQuizNotebook: (id: string) => void;
+  onTogglePublic: (id: string, isPublic: boolean) => void;
   onClose: () => void;
   onNewNotebook?: () => void;
   onNotebookDeleted?: (id: string) => void;
@@ -35,6 +37,8 @@ export default function LibraryPage({
   onPlayNotebook,
   onEditNotebook,
   onReadNotebook,
+  onQuizNotebook,
+  onTogglePublic,
   onClose,
   onNewNotebook,
   onNotebookDeleted,
@@ -203,7 +207,9 @@ export default function LibraryPage({
               onEdit={onEditNotebook}
               onDelete={handleDelete}
               onShare={handleShare}
+              onTogglePublic={onTogglePublic}
               onClick={onReadNotebook}
+              onQuiz={onQuizNotebook}
             />
           ))
         )}
