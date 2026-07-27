@@ -292,7 +292,6 @@ export default function ProfilePage() {
   const leagueName = LEAGUE_NAMES[stats?.current_league || 3] || 'Silver';
   const leagueColor = LEAGUE_COLORS[stats?.current_league || 3] || LEAGUE_COLORS[3];
 
-  // 🔥 PERBAIKI CHART VISUAL
   const chartData: { day: string; count: number }[] = [];
   const daily = stats?.daily_quiz_counts || {};
   for (let i = 6; i >= 0; i--) {
@@ -306,8 +305,8 @@ export default function ProfilePage() {
     });
   }
   
-  // Gunakan max yang lebih masuk akal - minimal 5 agar perbedaan keliatan
-  const maxCount = Math.max(...chartData.map(d => d.count), 5);
+  // 🔥 PERBAIKI: maxCount adalah nilai tertinggi di data, minimal 10
+  const maxCount = Math.max(...chartData.map(d => d.count), 10);
 
   const displayUsername = isOwnProfile ? usernameField : profileUser.username || `user_${profileUser.id.slice(0, 8)}`;
 
@@ -453,9 +452,11 @@ export default function ProfilePage() {
         <p className="text-sm font-semibold mb-3">Quiz Activity (Last 7 Days)</p>
         <div className="flex items-end gap-2 h-32">
           {chartData.map((data, index) => {
-            const height = data.count > 0 ? (data.count / maxCount) * 100 : 8;
+            // 🔥 Hitung tinggi batang berdasarkan maxCount
+            const heightPercent = maxCount > 0 ? (data.count / maxCount) * 100 : 0;
+            const height = Math.max(heightPercent, 6); // minimal 6% biar keliatan
             return (
-              <div key={index} className="flex-1 flex flex-col items-center gap-1">
+              <div key={index} className="flex-1 flex flex-col items-center gap-1 h-full justify-end">
                 <div
                   className="w-full bg-rose-500 rounded-t transition-all duration-300"
                   style={{ height: `${height}%`, minHeight: '4px' }}
