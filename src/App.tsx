@@ -380,7 +380,7 @@ export default function App() {
       </div>
     );
   };
-  
+
 const RecentNotebookCard = ({ compact = false }: { compact?: boolean }) => {
   const lastScore = lastNotebook ? localStorage.getItem(`quiz-score-${lastNotebook.id}`) : null;
   const [showQuestSettings, setShowQuestSettings] = useState(false);
@@ -438,7 +438,9 @@ const RecentNotebookCard = ({ compact = false }: { compact?: boolean }) => {
       <div className="flex flex-row lg:flex-col gap-4">
         {/* LEFT / TOP: Recent Notebook */}
         <div className="flex-1 min-w-0 space-y-3">
-          <p className="text-xs text-muted-foreground/90 uppercase tracking-wide font-semibold">Recent Notebook</p>
+          <div className="flex items-center justify-between">
+            <p className="text-xs text-muted-foreground/90 uppercase tracking-wide font-semibold">Recent Notebook</p>
+          </div>
           {lastNotebook ? (
             <>
               {!compact && (
@@ -488,7 +490,7 @@ const RecentNotebookCard = ({ compact = false }: { compact?: boolean }) => {
           {questActive ? (
             <div className="space-y-2">
               <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400">Active!</p>
-              <p className="text-xs text-muted-foreground">10x points for quiz</p>
+              <p className="text-xs text-muted-foreground">5x per quiz</p>
               <Button size="sm" className="w-full bg-purple-600 hover:bg-purple-700 text-white">
                 <Target className="h-3 w-3 mr-1" /> Start
               </Button>
@@ -496,16 +498,24 @@ const RecentNotebookCard = ({ compact = false }: { compact?: boolean }) => {
           ) : (
             <div className="space-y-2">
               {selectedCollections.length > 0 ? (
-                <p className="text-xs text-muted-foreground">{selectedCollections.length} collection(s) selected</p>
+                <p className="text-xs text-muted-foreground text-center">{selectedCollections.length} collection(s) selected</p>
               ) : (
-                <p className="text-xs text-muted-foreground">No collections selected</p>
+                <>
+                  {compact ? (
+                    <p className="text-xs text-muted-foreground text-center leading-tight">
+                      No collections<br />selected
+                    </p>
+                  ) : (
+                    <p className="text-xs text-muted-foreground text-center">No collections selected</p>
+                  )}
+                </>
               )}
               <Button
                 size="sm"
                 className="w-full bg-purple-600 hover:bg-purple-700 text-white"
                 onClick={handleStartQuest}
               >
-                <Target className="h-3 w-3 mr-1" /> Start Quest
+                <Target className="h-3 w-3 mr-1" /> Start
               </Button>
             </div>
           )}
