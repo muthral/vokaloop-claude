@@ -37,9 +37,12 @@ export default function LeaderboardPage() {
             Weekly League
           </h1>
         </div>
-        <div className="bg-card border rounded-xl p-12 text-center text-muted-foreground">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-rose-500 mx-auto mb-3" />
-          <p>Loading leaderboard...</p>
+        <div className="bg-card border rounded-xl p-8 text-center text-muted-foreground">
+          <div className="flex flex-col items-center gap-3">
+            <div className="h-10 w-10 bg-muted rounded animate-pulse" />
+            <div className="h-4 w-32 bg-muted rounded animate-pulse" />
+            <div className="h-3 w-24 bg-muted rounded animate-pulse" />
+          </div>
         </div>
       </div>
     );
