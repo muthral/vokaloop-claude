@@ -1,4 +1,5 @@
 // src/pages/QuestResultModal.tsx
+
 import { useState, useEffect } from 'react';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Star, X } from 'lucide-react';
@@ -28,13 +29,11 @@ export default function QuestResultModal({
       return;
     }
 
-    // Jika poin 0, langsung tampilkan 0 (tanpa animasi)
     if (points === 0) {
       setDisplayPoints(0);
       return;
     }
 
-    // Count-up animation
     const duration = 800;
     const steps = 30;
     const increment = points / steps;
@@ -55,8 +54,9 @@ export default function QuestResultModal({
     return () => clearInterval(interval);
   }, [isOpen, points]);
 
-  // Jika total soal < 5, tidak muncul pop up (di handle di QuizPage)
-  if (totalQuestions < 5) return null;
+  if (totalQuestions < 5) {
+    return null;
+  }
 
   const hasPoints = points > 0;
 

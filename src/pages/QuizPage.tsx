@@ -1,4 +1,4 @@
-// src/pages/QuizPage.tsx (FULL - perbaiki logic poin + animasi count up)
+// src/pages/QuizPage.tsx 
 
 import { useState } from 'react';
 import { ArrowLeft, Send, Repeat } from 'lucide-react';
@@ -43,6 +43,12 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
   const scorePercent = total > 0 ? Math.round((correctCount / total) * 100) : 0;
 
   const handleSubmit = async () => {
+    console.log('🔍 handleSubmit called');
+    console.log('userId:', userId);
+    console.log('total:', total);
+    console.log('isQuest:', isQuest);
+    console.log('scorePercent:', scorePercent);
+
     setSubmitted(true);
     localStorage.setItem(`quiz-score-${notebook.id}`, String(scorePercent));
 
@@ -55,10 +61,11 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
       setEarnedPoints(points);
       setBaseScore(scorePercent);
 
+      console.log('📊 points to add:', points);
+
       try {
         setSaving(true);
         
-        // 1. Ambil data user_stats saat ini
         const { data: current, error: fetchError } = await supabase
           .from('user_stats')
           .select('total_points, total_quizzes, daily_quiz_counts')
@@ -66,52 +73,68 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
           .single();
 
         if (fetchError) {
-          console.error('Failed to fetch user stats:', fetchError);
+          console.error('❌ Failed to fetch user stats:', fetchError);
           return;
         }
 
         if (!current) {
-          console.error('User stats not found');
+          console.error('❌ User stats not found');
           return;
         }
 
-        // 2. Update daily_quiz_counts
+        console.log('📦 Current stats:', current);
+
         const today = new Date().toISOString().split('T')[0];
         const daily = current.daily_quiz_counts || {};
         daily[today] = (daily[today] || 0) + 1;
 
-        // 3. Update database
+        const newTotalPoints = (current.total_points || 0) + points;
+        const newTotalQuizzes = (current.total_quizzes || 0) + 1;
+
+        console.log('📈 New total points:', newTotalPoints);
+
         const { error: updateError } = await supabase
           .from('user_stats')
           .update({
-            total_points: (current.total_points || 0) + points,
-            total_quizzes: (current.total_quizzes || 0) + 1,
+            total_points: newTotalPoints,
+            total_quizzes: newTotalQuizzes,
             daily_quiz_counts: daily,
           })
           .eq('user_id', userId);
 
         if (updateError) {
-          console.error('Failed to update user stats:', updateError);
+          console.error('❌ Failed to update user stats:', updateError);
           return;
         }
 
         console.log(`✅ Added ${points} points (${isQuest ? 'quest' : 'normal'} quiz)`);
 
-        if (isQuest && onQuestComplete) {
-          onQuestComplete(points);
-        }
+        // Jangan panggil onQuestComplete di sini!
+        // Dipanggil setelah modal ditutup di handleCloseResult
       } catch (err) {
-        console.error('Failed to save quiz points:', err);
+        console.error('❌ Error in handleSubmit:', err);
       } finally {
         setSaving(false);
       }
+    } else {
+      console.log(`ℹ️ Total questions: ${total}. Points not awarded (need 5+).`);
     }
 
-    setShowResult(true);
+    // 🔥 TAMPILKAN POP UP SETELAH SEMUA PROSES SELESAI
+    if (total >= 5) {
+      console.log('🎉 Showing result popup');
+      setShowResult(true);
+    }
   };
 
   const handleCloseResult = () => {
+    console.log('🔴 Pop up ditutup');
     setShowResult(false);
+    // 🔥 Panggil onQuestComplete SETELAH modal ditutup
+    if (isQuest && onQuestComplete && earnedPoints > 0) {
+      console.log('📤 Calling onQuestComplete with points:', earnedPoints);
+      onQuestComplete(earnedPoints);
+    }
   };
 
   const handleRetake = () => {
@@ -162,8 +185,6 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
     });
   }
 
-  const showPoints = submitted && total >= 5 && earnedPoints > 0;
-
   return (
     <>
       <div className="space-y-6">
@@ -183,9 +204,6 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
           <div className="bg-primary/10 border border-primary/30 rounded-lg p-6 text-center">
             <p className="text-3xl font-bold text-primary">{scorePercent}/100</p>
             <p className="text-sm text-muted-foreground mt-1">{correctCount} of {total} correct</p>
-            {showPoints && (
-              <p className="text-sm text-amber-600 mt-2">⭐ +{earnedPoints} points</p>
-            )}
             {total < 5 && (
               <p className="text-sm text-muted-foreground mt-2">No points earned (need 5+ questions)</p>
             )}
@@ -201,7 +219,7 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
             <Button onClick={handleSubmit} disabled={saving}><Send className="h-4 w-4 mr-1" /> Submit</Button>
           ) : (
             <>
-              <Button variant="outline" onClick={onBack}>Back to Notebook</Button>
+              <Button variant="outline" onClick={onBack}>Back to Library</Button>
               <Button variant="outline" onClick={handleRetake}><Repeat className="h-4 w-4 mr-1" /> Retake</Button>
             </>
           )}
@@ -209,11 +227,12 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
       </div>
 
       <QuestResultModal
-        isOpen={showResult && showPoints}
+        isOpen={showResult}
         onClose={handleCloseResult}
         points={earnedPoints}
         isQuest={isQuest}
         baseScore={baseScore}
+        totalQuestions={total}
       />
     </>
   );
