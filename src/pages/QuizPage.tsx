@@ -1,4 +1,4 @@
-// src/pages/QuizPage.tsx 
+// src/pages/QuizPage.tsx (FULL - perbaiki typo)
 
 import { useState } from 'react';
 import { ArrowLeft, Send, Repeat } from 'lucide-react';

@@ -598,7 +598,7 @@ export default function App() {
             notebook={quizNotebook}
             onBack={() => {
               setQuizNotebook(null);
-              setPage('editor');
+              setPage('library');
               setIsQuestMode(false);
               setQuestNotebook(null);
             }}
