@@ -61,60 +61,6 @@ export function useUserStats(userId: string | undefined) {
     }
   }, [userId]);
 
-  const updateStreak = useCallback(async () => {
-    if (!userId) return;
-
-    try {
-      const { data: current, error } = await supabase
-        .from('user_stats')
-        .select('streak_days, updated_at')
-        .eq('user_id', userId)
-        .maybeSingle();
-
-      if (error || !current) {
-        console.error('Failed to fetch current streak:', error);
-        return;
-      }
-
-      const today = new Date().toDateString();
-      const lastDate = current.updated_at ? new Date(current.updated_at).toDateString() : null;
-      const yesterday = new Date(Date.now() - 86400000).toDateString();
-
-      let newStreak = current.streak_days || 0;
-
-      if (lastDate === today) {
-        // Sudah quest hari ini, streak tetap
-        console.log('🔥 Already did quest today, streak:', newStreak);
-        return;
-      } else if (lastDate === yesterday) {
-        // Quest kemarin, streak +1
-        newStreak = (current.streak_days || 0) + 1;
-        console.log('🔥 Streak +1! New streak:', newStreak);
-      } else {
-        // Streak putus, mulai dari 1
-        newStreak = 1;
-        console.log('🔥 Streak reset to 1');
-      }
-
-      const { error: updateError } = await supabase
-        .from('user_stats')
-        .update({
-          streak_days: newStreak,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('user_id', userId);
-
-      if (updateError) {
-        console.error('Failed to update streak:', updateError);
-        return;
-      }
-
-      setStats(prev => prev ? { ...prev, streak_days: newStreak } : null);
-    } catch (err) {
-      console.error('Failed to update streak:', err);
-    }
-  }, [userId]);
-
   const addPoints = useCallback(async (points: number, isQuest: boolean = false) => {
     if (!userId) return;
 
@@ -129,11 +75,23 @@ export function useUserStats(userId: string | undefined) {
 
       const updates: any = {
         total_points: (current.total_points || 0) + points,
-        updated_at: new Date().toISOString(),
       };
 
-      // Streak hanya di update melalui fungsi terpisah updateStreak
-      // untuk menghindari logic ganda
+      // Streak hanya bertambah jika isQuest = true
+      if (isQuest) {
+        const today = new Date().toDateString();
+        const lastDate = current.updated_at ? new Date(current.updated_at).toDateString() : null;
+        const yesterday = new Date(Date.now() - 86400000).toDateString();
+
+        if (lastDate === today) {
+          // Sudah quest hari ini, streak tetap
+        } else if (lastDate === yesterday) {
+          updates.streak_days = (current.streak_days || 0) + 1;
+        } else {
+          updates.streak_days = 1;
+        }
+        updates.updated_at = new Date().toISOString();
+      }
 
       await supabase
         .from('user_stats')
@@ -211,7 +169,6 @@ export function useUserStats(userId: string | undefined) {
     loading,
     fetchStats,
     updateStats,
-    updateStreak,
     addPoints,
     addQuiz,
     addDiamond,

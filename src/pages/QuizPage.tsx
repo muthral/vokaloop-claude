@@ -1,547 +1,286 @@
-// src/pages/ProfilePage.tsx 
+// src/pages/QuizPage.tsx (FULL - streak berfungsi)
 
-import { useState, useEffect } from 'react';
-import { useAuth } from '@/hooks/useAuth';
-import { useUserStats } from '@/hooks/useUserStats';
-import { supabase } from '@/lib/supabase';
+import { useState } from 'react';
+import { ArrowLeft, Send, Repeat } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import FollowButton from '@/components/FollowButton';
-import ReportModal from '@/pages/ReportModal';
-import { 
-  Star, BookOpen, Medal, Flame, Diamond, 
-  Edit2, Check, X, Globe, User, Flag
-} from 'lucide-react';
 import type { Notebook } from '@/types';
+import QuestResultModal from './QuestResultModal';
+import { supabase } from '@/lib/supabase';
 
-const LEAGUE_NAMES: Record<number, string> = {
-  1: 'Diamond',
-  2: 'Gold',
-  3: 'Silver',
-  4: 'Bronze',
-};
+interface QuizPageProps {
+  notebook: Notebook;
+  onBack: () => void;
+  isQuest?: boolean;
+  userId?: string;
+  onQuestComplete?: (points: number) => void;
+}
 
-const LEAGUE_COLORS: Record<number, string> = {
-  1: 'text-purple-700 border-purple-500 bg-purple-100 dark:bg-purple-900/50 dark:text-purple-300',
-  2: 'text-amber-700 border-amber-500 bg-amber-100 dark:bg-amber-900/50 dark:text-amber-300',
-  3: 'text-gray-600 border-gray-400 bg-gray-100 dark:bg-gray-800/50 dark:text-gray-300',
-  4: 'text-amber-800 border-amber-600 bg-amber-100 dark:bg-amber-900/50 dark:text-amber-300',
-};
-
-export default function ProfilePage() {
-  const { user } = useAuth();
-  const { stats, loading: statsLoading, fetchStats } = useUserStats(user?.id);
-  const [profileUser, setProfileUser] = useState<any>(null);
-  const [displayName, setDisplayName] = useState('');
-  const [tempName, setTempName] = useState('');
-  const [editingName, setEditingName] = useState(false);
-  const [usernameField, setUsernameField] = useState('');
-  const [tempUsername, setTempUsername] = useState('');
-  const [editingUsername, setEditingUsername] = useState(false);
-  const [usernameError, setUsernameError] = useState('');
-  const [publicNotebooks, setPublicNotebooks] = useState<Notebook[]>([]);
-  const [followerCount, setFollowerCount] = useState(0);
-  const [followingCount, setFollowingCount] = useState(0);
-  const [isFollowing, setIsFollowing] = useState(false);
+export default function QuizPage({ notebook, onBack, isQuest = false, userId, onQuestComplete }: QuizPageProps) {
+  const [answers, setAnswers] = useState<Record<number, string>>({});
+  const [submitted, setSubmitted] = useState(false);
+  const [showResult, setShowResult] = useState(false);
+  const [earnedPoints, setEarnedPoints] = useState(0);
+  const [baseScore, setBaseScore] = useState(0);
   const [saving, setSaving] = useState(false);
-  const [showReport, setShowReport] = useState(false);
-  const [isOwnProfile, setIsOwnProfile] = useState(false);
-  const [targetUserId, setTargetUserId] = useState<string>('');
-  const [totalNotebooks, setTotalNotebooks] = useState(0);
-  const [loading, setLoading] = useState(true);
 
-  const getUsernameFromUrl = () => {
-    const path = window.location.pathname;
-    if (path === '/profile') return null;
-    if (path.startsWith('/profile/')) {
-      return path.replace('/profile/', '');
-    }
-    return null;
-  };
-
-  const username = getUsernameFromUrl();
-
-  // 🔥 Refresh data setiap kali komponen di-mount atau user berubah
-  useEffect(() => {
-    if (user) {
-      fetchProfile();
-    }
-  }, [user, username]);
-
-  // 🔥 Refresh data ketika page di-focus (misal balik dari quiz)
-  useEffect(() => {
-    const handleFocus = () => {
-      if (user) {
-        console.log('🔄 Page focused, refreshing profile...');
-        fetchProfile();
-        fetchStats();
+  function replaceBlocks(node: any): any {
+    if (!node) return node;
+    if (node.type === 'audioBlock') {
+      const word = node.attrs?.word || '';
+      if (!word.trim()) {
+        return null;
       }
-    };
-    window.addEventListener('focus', handleFocus);
-    return () => window.removeEventListener('focus', handleFocus);
-  }, [user]);
-
-  const fetchProfile = async () => {
-    if (!user) {
-      setLoading(false);
-      return;
+      const idx = blankList.length;
+      blankList.push({ word });
+      return { type: 'quizBlank', attrs: { index: idx, word } };
     }
+    if (node.content) {
+      const filteredContent = node.content.map(replaceBlocks).filter(Boolean);
+      return { ...node, content: filteredContent };
+    }
+    return node;
+  }
 
-    setLoading(true);
+  const blankList: { word: string }[] = [];
+  const quizContent = replaceBlocks(structuredClone(notebook.content));
+  const total = blankList.length;
 
-    try {
-      let targetId: string;
-      let targetUsername: string;
+  if (isQuest && total < 5) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-start gap-3">
+          <Button variant="ghost" size="icon" className="flex-shrink-0 mt-0.5" onClick={onBack}>
+            <ArrowLeft className="h-5 w-5" />
+          </Button>
+          <div>
+            <h2 className="text-xl font-bold break-all line-clamp-2 leading-tight">{notebook.title}</h2>
+            <p className="text-xs text-muted-foreground">🎯 Quest Mode</p>
+          </div>
+        </div>
+        <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg p-8 text-center">
+          <p className="text-amber-800 dark:text-amber-200 font-semibold text-lg">Notebook has less than 5 valid questions</p>
+          <p className="text-sm text-amber-700 dark:text-amber-300 mt-2">Quest requires at least 5 questions. Please add more words to this notebook.</p>
+          <Button onClick={onBack} className="mt-4">Back to Library</Button>
+        </div>
+      </div>
+    );
+  }
 
-      if (username) {
-        const { data: profileData, error: profileError } = await supabase
-          .from('profiles')
-          .select('id, display_name, username')
-          .eq('username', username)
-          .maybeSingle();
+  const correctCount = blankList.filter((b, i) => (answers[i] || '').trim().toLowerCase() === b.word.trim().toLowerCase()).length;
+  const scorePercent = total > 0 ? Math.round((correctCount / total) * 100) : 0;
 
-        if (profileError || !profileData) {
-          console.error('User not found');
-          setLoading(false);
+  const handleSubmit = async () => {
+    setSubmitted(true);
+    localStorage.setItem(`quiz-score-${notebook.id}`, String(scorePercent));
+
+    let points = 0;
+    if (total >= 5 && userId) {
+      points = scorePercent;
+      if (isQuest) {
+        points = scorePercent * 5;
+      }
+      setEarnedPoints(points);
+      setBaseScore(scorePercent);
+
+      try {
+        setSaving(true);
+        
+        const { data: current, error: fetchError } = await supabase
+          .from('user_stats')
+          .select('total_points, total_quizzes, daily_quiz_counts, streak_days, updated_at')
+          .eq('user_id', userId)
+          .single();
+
+        if (fetchError) {
+          console.error('❌ Failed to fetch user stats:', fetchError);
           return;
         }
 
-        targetId = profileData.id;
-        targetUsername = profileData.username || `user_${targetId.slice(0, 8)}`;
-        setProfileUser(profileData);
-        setDisplayName(profileData.display_name || 'User');
-        setUsernameField(targetUsername);
-        setIsOwnProfile(targetId === user.id);
-      } else {
-        targetId = user.id;
-        setIsOwnProfile(true);
-
-        const { data: profileData, error: profileError } = await supabase
-          .from('profiles')
-          .select('display_name, username')
-          .eq('id', user.id)
-          .maybeSingle();
-
-        if (profileError) {
-          console.error('Failed to fetch profile:', profileError);
-          setLoading(false);
+        if (!current) {
+          console.error('❌ User stats not found');
           return;
         }
 
-        const fallbackName = user.email?.split('@')[0] || 'User';
-        setProfileUser(profileData || {});
-        setDisplayName(profileData?.display_name || fallbackName);
-        setUsernameField(profileData?.username || `user_${user.id.slice(0, 8)}`);
-      }
+        const today = new Date().toISOString().split('T')[0];
+        const daily = current.daily_quiz_counts || {};
+        daily[today] = (daily[today] || 0) + 1;
 
-      setTargetUserId(targetId);
+        // 🎯 Streak: hanya untuk quest
+        let newStreakDays = current.streak_days || 0;
+        if (isQuest) {
+          const lastDate = current.updated_at ? new Date(current.updated_at).toDateString() : null;
+          const todayStr = new Date().toDateString();
+          const yesterday = new Date(Date.now() - 86400000).toDateString();
 
-      if (isOwnProfile) {
-        setTempName(displayName);
-        setTempUsername(usernameField);
-      }
+          if (lastDate === todayStr) {
+            // Sudah quest hari ini, streak tetap
+          } else if (lastDate === yesterday) {
+            newStreakDays = (current.streak_days || 0) + 1;
+          } else {
+            newStreakDays = 1;
+          }
+        }
 
-      // 🔥 Ambil stats langsung dari database (bukan dari cache)
-      const { data: statsData, error: statsError } = await supabase
-        .from('user_stats')
-        .select('*')
-        .eq('user_id', targetId)
-        .maybeSingle();
+        const newTotalPoints = (current.total_points || 0) + points;
+        const newTotalQuizzes = (current.total_quizzes || 0) + 1;
 
-      if (statsError) {
-        console.error('Failed to fetch stats:', statsError);
-      }
+        const { error: updateError } = await supabase
+          .from('user_stats')
+          .update({
+            total_points: newTotalPoints,
+            total_quizzes: newTotalQuizzes,
+            daily_quiz_counts: daily,
+            streak_days: newStreakDays,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('user_id', userId);
 
-      // 🔥 Update stats di hook juga
-      if (statsData) {
-        await fetchStats();
-      }
+        if (updateError) {
+          console.error('❌ Failed to update user stats:', updateError);
+          return;
+        }
 
-      const { data: notebooks, error: notebooksError } = await supabase
-        .from('notebooks')
-        .select('*')
-        .eq('user_id', targetId)
-        .eq('is_public', true)
-        .order('updated_at', { ascending: false });
+        console.log(`✅ Added ${points} points (${isQuest ? 'quest' : 'normal'} quiz)`);
+        if (isQuest) {
+          console.log(`🔥 Streak: ${newStreakDays} days`);
+        }
 
-      if (notebooksError) {
-        console.error('Failed to fetch public notebooks:', notebooksError);
-      }
-
-      setPublicNotebooks(notebooks || []);
-
-      const { count: notebookCount, error: countError } = await supabase
-        .from('notebooks')
-        .select('*', { count: 'exact', head: true })
-        .eq('user_id', targetId);
-
-      if (countError) {
-        console.error('Failed to count notebooks:', countError);
-      }
-
-      setTotalNotebooks(notebookCount || 0);
-
-      const { count: fCount } = await supabase
-        .from('follows')
-        .select('*', { count: 'exact', head: true })
-        .eq('following_id', targetId);
-
-      setFollowerCount(fCount || 0);
-
-      const { count: fgCount } = await supabase
-        .from('follows')
-        .select('*', { count: 'exact', head: true })
-        .eq('follower_id', targetId);
-
-      setFollowingCount(fgCount || 0);
-
-      if (!isOwnProfile) {
-        const { data: followData } = await supabase
-          .from('follows')
-          .select('id')
-          .eq('follower_id', user.id)
-          .eq('following_id', targetId)
-          .maybeSingle();
-
-        setIsFollowing(!!followData);
-      }
-
-    } catch (err) {
-      console.error('Failed to fetch profile:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleSaveName = async () => {
-    if (!user || !isOwnProfile) return;
-    setSaving(true);
-    try {
-      const nameToSave = tempName.trim() || user.email?.split('@')[0] || 'User';
-      const { error } = await supabase
-        .from('profiles')
-        .update({ display_name: nameToSave })
-        .eq('id', user.id);
-      
-      if (error) {
-        console.error('Update error:', error);
-        throw error;
-      }
-      
-      setDisplayName(nameToSave);
-      setEditingName(false);
-      await fetchProfile();
-    } catch (err) {
-      console.error('Failed to update name:', err);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleSaveUsername = async () => {
-    if (!user || !isOwnProfile) return;
-    const newUsername = tempUsername.trim().toLowerCase();
-
-    if (!newUsername) {
-      setUsernameError('Username cannot be empty');
-      return;
-    }
-
-    if (!/^[a-z0-9_]{3,20}$/.test(newUsername)) {
-      setUsernameError('Username must be 3-20 characters, letters, numbers, or underscore');
-      return;
-    }
-
-    setSaving(true);
-    setUsernameError('');
-
-    try {
-      const { data: existing, error: checkError } = await supabase
-        .from('profiles')
-        .select('id')
-        .eq('username', newUsername)
-        .neq('id', user.id)
-        .maybeSingle();
-
-      if (checkError) {
-        console.error('Check error:', checkError);
-        throw checkError;
-      }
-
-      if (existing) {
-        setUsernameError('Username already taken');
+      } catch (err) {
+        console.error('❌ Error in handleSubmit:', err);
+      } finally {
         setSaving(false);
-        return;
       }
+    }
 
-      const { error: updateError } = await supabase
-        .from('profiles')
-        .update({ username: newUsername })
-        .eq('id', user.id);
-
-      if (updateError) {
-        console.error('Update error:', updateError);
-        throw updateError;
-      }
-
-      setUsernameField(newUsername);
-      setEditingUsername(false);
-      setUsernameError('');
-      await fetchProfile();
-    } catch (err) {
-      console.error('Failed to update username:', err);
-      setUsernameError('Failed to update username');
-    } finally {
-      setSaving(false);
+    if (total >= 5) {
+      setShowResult(true);
     }
   };
 
-  const handleFollowChange = (following: boolean) => {
-    setIsFollowing(following);
-    setFollowerCount(prev => following ? prev + 1 : prev - 1);
+  const handleCloseResult = () => {
+    setShowResult(false);
+    if (isQuest && onQuestComplete && earnedPoints > 0) {
+      onQuestComplete(earnedPoints);
+    }
   };
 
-  const handleGoBack = () => {
-    window.history.back();
+  const handleRetake = () => {
+    setSubmitted(false);
+    setAnswers({});
+    setShowResult(false);
+    setEarnedPoints(0);
+    setBaseScore(0);
   };
 
-  // 🔥 Sembunyikan loading, langsung tampilkan data yang ada
-  if (!profileUser) {
+  function renderInline(inline: any, key: number): React.ReactNode {
+    if (inline.type === 'quizBlank') {
+      const idx = inline.attrs.index, word = inline.attrs.word;
+      const userAnswer = answers[idx] || '';
+      const isCorrect = submitted && userAnswer.trim().toLowerCase() === word.trim().toLowerCase();
+      const isWrong = submitted && !isCorrect && userAnswer.trim() !== '';
+      return (
+        <span key={key} className="inline-flex items-center gap-1 mx-0.5">
+          {submitted ? (
+            <span className={`inline-block min-w-[50px] px-2 py-0.5 rounded border text-sm ${isCorrect ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950' : isWrong ? 'border-red-500 bg-red-50 dark:bg-red-950' : 'border-gray-300'}`}>
+              <span className={isCorrect ? 'text-emerald-700' : isWrong ? 'text-red-700' : ''}>{userAnswer || '_____'}</span>
+              {isWrong && <span className="text-emerald-600 text-xs ml-1">→ {word}</span>}
+            </span>
+          ) : (
+            <input type="text" value={userAnswer} onChange={(e) => setAnswers({ ...answers, [idx]: e.target.value })} className="min-w-[50px] px-2 py-0.5 rounded border border-gray-300 dark:border-gray-600 bg-background text-sm" placeholder="_____" />
+          )}
+        </span>
+      );
+    }
+    if (inline.type === 'text') {
+      let content: React.ReactNode = inline.text;
+      if (inline.marks) inline.marks.forEach((m: any) => {
+        if (m.type === 'bold') content = <strong key={`b-${key}`}>{content}</strong>;
+        if (m.type === 'italic') content = <em key={`i-${key}`}>{content}</em>;
+      });
+      return <span key={key}>{content}</span>;
+    }
+    if (inline.type === 'hardBreak') return <br key={key} />;
     return null;
   }
 
-  const leagueName = LEAGUE_NAMES[stats?.current_league || 3] || 'Silver';
-  const leagueColor = LEAGUE_COLORS[stats?.current_league || 3] || LEAGUE_COLORS[3];
-
-  const chartData: { day: string; count: number }[] = [];
-  const daily = stats?.daily_quiz_counts || {};
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    const key = d.toISOString().split('T')[0];
-    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    chartData.push({
-      day: dayNames[d.getDay()],
-      count: daily[key] || 0,
-    });
-  }
-  
-  const maxCount = Math.max(...chartData.map(d => d.count), 10);
-
-  const displayUsername = isOwnProfile ? usernameField : profileUser.username || `user_${profileUser.id.slice(0, 8)}`;
-
-  return (
-    <div className="max-w-3xl mx-auto p-4 sm:p-6">
-      <div className="pb-4 border-b border-muted/50">
-        <div className="flex items-center gap-4">
-          <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-            <User className="h-8 w-8 text-primary" />
-          </div>
-          <div className="flex-1 min-w-0">
-            {isOwnProfile && editingName ? (
-              <div className="flex items-center gap-2">
-                <Input
-                  value={tempName}
-                  onChange={(e) => setTempName(e.target.value)}
-                  className="max-w-xs"
-                  placeholder="Display name"
-                  autoFocus
-                />
-                <Button size="sm" variant="ghost" onClick={handleSaveName} disabled={saving}>
-                  <Check className="h-4 w-4 text-emerald-500" />
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => {
-                  setTempName(displayName);
-                  setEditingName(false);
-                }}>
-                  <X className="h-4 w-4 text-muted-foreground" />
-                </Button>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2">
-                <p className="text-xl font-bold truncate">{displayName}</p>
-                {isOwnProfile && (
-                  <Button size="sm" variant="ghost" className="h-6 w-6 p-0" onClick={() => {
-                    setTempName(displayName);
-                    setEditingName(true);
-                  }}>
-                    <Edit2 className="h-3 w-3 text-muted-foreground" />
-                  </Button>
+  function renderContent(content: any): React.ReactNode {
+    if (!content?.content) return null;
+    return content.content.map((node: any, i: number) => {
+      if (node.type === 'paragraph') {
+        return (
+          <p key={i} className="min-h-[32px] leading-[32px] my-0">
+            {node.content?.map((c: any, j: number) => renderInline(c, j))}
+          </p>
+        );
+      }
+      if (node.type === 'orderedList' || node.type === 'bulletList') {
+        return (
+          <div key={i} className="my-0">
+            {node.content?.map((item: any, j: number) => (
+              <div key={j}>
+                {item.content?.map((c: any, k: number) => 
+                  c.type === 'paragraph' 
+                    ? c.content?.map((inline: any, l: number) => renderInline(inline, l))
+                    : renderInline(c, k)
                 )}
-              </div>
-            )}
-
-            {isOwnProfile && editingUsername ? (
-              <div className="flex items-center gap-2 mt-1">
-                <Input
-                  value={tempUsername}
-                  onChange={(e) => setTempUsername(e.target.value)}
-                  className="max-w-xs text-sm"
-                  placeholder="Username"
-                  autoFocus
-                />
-                <Button size="sm" variant="ghost" onClick={handleSaveUsername} disabled={saving}>
-                  <Check className="h-4 w-4 text-emerald-500" />
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => {
-                  setTempUsername(usernameField);
-                  setEditingUsername(false);
-                  setUsernameError('');
-                }}>
-                  <X className="h-4 w-4 text-muted-foreground" />
-                </Button>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2">
-                <p className="text-sm text-muted-foreground">@{displayUsername}</p>
-                {isOwnProfile && (
-                  <Button size="sm" variant="ghost" className="h-5 w-5 p-0" onClick={() => {
-                    setTempUsername(usernameField);
-                    setEditingUsername(true);
-                    setUsernameError('');
-                  }}>
-                    <Edit2 className="h-3 w-3 text-muted-foreground" />
-                  </Button>
-                )}
-              </div>
-            )}
-            {usernameError && (
-              <p className="text-xs text-red-500 mt-1">{usernameError}</p>
-            )}
-          </div>
-
-          {!isOwnProfile && (
-            <FollowButton
-              targetUserId={targetUserId}
-              currentUserId={user?.id}
-              initialIsFollowing={isFollowing}
-              onFollowChange={handleFollowChange}
-            />
-          )}
-        </div>
-
-        {!isOwnProfile && (
-          <div className="flex gap-6 text-sm mt-3">
-            <div>
-              <span className="font-semibold">{followerCount}</span>
-              <span className="text-muted-foreground ml-1">Followers</span>
-            </div>
-            <div>
-              <span className="font-semibold">{followingCount}</span>
-              <span className="text-muted-foreground ml-1">Following</span>
-            </div>
-          </div>
-        )}
-      </div>
-
-      <div className="pt-4 border-b border-muted/50">
-        <p className="text-lg font-semibold text-foreground mb-3">Statistics</p>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="bg-card border rounded-xl p-4 text-center shadow-sm">
-            <Star className="h-5 w-5 text-amber-500 mx-auto mb-1" />
-            <p className="text-xl font-bold">{stats?.total_points || 0}</p>
-            <p className="text-[10px] text-muted-foreground uppercase">Points</p>
-          </div>
-          <div className="bg-card border rounded-xl p-4 text-center shadow-sm">
-            <BookOpen className="h-5 w-5 text-blue-500 mx-auto mb-1" />
-            <p className="text-xl font-bold">{totalNotebooks}</p>
-            <p className="text-[10px] text-muted-foreground uppercase">Notebooks</p>
-          </div>
-          <div className={`bg-card border rounded-xl p-4 text-center shadow-sm ${leagueColor}`}>
-            <Medal className="h-5 w-5 mx-auto mb-1" />
-            <p className="text-xl font-bold">{leagueName}</p>
-            <p className="text-[10px] text-muted-foreground uppercase">League</p>
-          </div>
-          <div className="bg-card border rounded-xl p-4 text-center shadow-sm">
-            <Flame className="h-5 w-5 text-orange-500 mx-auto mb-1" />
-            <p className="text-xl font-bold">{stats?.streak_days || 0}</p>
-            <p className="text-[10px] text-muted-foreground uppercase">Streak</p>
-          </div>
-        </div>
-      </div>
-
-      <div className="bg-card border rounded-xl p-4 mt-4 flex items-center justify-between shadow-sm">
-        <div className="flex items-center gap-2">
-          <Diamond className="h-5 w-5 text-blue-500" />
-          <span className="font-medium">Diamonds</span>
-        </div>
-        <span className="text-xl font-bold">{stats?.total_diamonds || 0}</span>
-      </div>
-
-      <div className="bg-card border rounded-xl p-4 mt-4 shadow-sm">
-        <p className="text-sm font-semibold mb-3">Quiz Activity (Last 7 Days)</p>
-        <div className="flex items-end gap-2 h-32">
-          {chartData.map((data, index) => {
-            const heightPercent = maxCount > 0 ? (data.count / maxCount) * 100 : 0;
-            const height = Math.max(heightPercent, 6);
-            return (
-              <div key={index} className="flex-1 flex flex-col items-center gap-1 h-full justify-end">
-                <div
-                  className="w-full bg-rose-500 rounded-t transition-all duration-300"
-                  style={{ height: `${height}%`, minHeight: '4px' }}
-                />
-                <span className="text-[10px] text-muted-foreground">{data.day}</span>
-                <span className="text-[9px] font-medium">{data.count}</span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="mt-6">
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-lg font-semibold flex items-center gap-2 text-foreground">
-            <Globe className="h-5 w-5 text-muted-foreground" />
-            Public Notebooks
-          </h2>
-          {isOwnProfile && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => window.location.href = '/library'}
-            >
-              Manage
-            </Button>
-          )}
-        </div>
-
-        {publicNotebooks.length === 0 ? (
-          <div className="bg-card border rounded-xl p-8 text-center text-muted-foreground">
-            <Globe className="h-8 w-8 mx-auto mb-2 text-muted-foreground/50" />
-            <p>{isOwnProfile ? 'No public notebooks yet' : 'No public notebooks'}</p>
-            <p className="text-sm">
-              {isOwnProfile ? 'Make a notebook public to share it with others' : 'This user hasn\'t shared any notebooks yet'}
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {publicNotebooks.map((nb) => (
-              <div
-                key={nb.id}
-                className="bg-card border rounded-xl p-3 flex items-center justify-between cursor-pointer hover:bg-muted/50 transition-colors"
-                onClick={() => {
-                  window.location.href = `/notebook/${nb.id}`;
-                }}
-              >
-                <div className="min-w-0">
-                  <p className="font-medium truncate">{nb.title}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {nb.mode} • {new Date(nb.updated_at).toLocaleDateString()}
-                  </p>
-                </div>
-                <Globe className="h-4 w-4 text-muted-foreground flex-shrink-0 ml-2" />
               </div>
             ))}
           </div>
+        );
+      }
+      return null;
+    });
+  }
+
+  return (
+    <>
+      <div className="space-y-6">
+        <div className="flex items-start gap-3">
+          <Button variant="ghost" size="icon" className="flex-shrink-0 mt-0.5" onClick={onBack}><ArrowLeft className="h-5 w-5" /></Button>
+          <div>
+            <h2 className="text-xl font-bold break-all line-clamp-2 leading-tight">{notebook.title}</h2>
+            <p className="text-xs text-muted-foreground">{isQuest ? '🎯 Quest Mode' : 'Quiz Mode'}</p>
+          </div>
+        </div>
+
+        {!submitted && (
+          <p className="text-base font-semibold text-muted-foreground">Fill in the blanks with the exact words from your notebook.</p>
         )}
+
+        {submitted && (
+          <div className="bg-primary/10 border border-primary/30 rounded-lg p-6 text-center">
+            <p className="text-3xl font-bold text-primary">{scorePercent}/100</p>
+            <p className="text-sm text-muted-foreground mt-1">{correctCount} of {total} correct</p>
+            {total < 5 && (
+              <p className="text-sm text-muted-foreground mt-2">No points earned (need 5+ questions)</p>
+            )}
+          </div>
+        )}
+
+        <div className="border rounded-lg p-6 paper-lines bg-[#fdf6e3] dark:bg-[#1e1b18] min-h-[300px] text-sm">
+          {renderContent(quizContent)}
+        </div>
+
+        <div className="flex justify-end gap-2">
+          {!submitted ? (
+            <Button onClick={handleSubmit} disabled={saving}><Send className="h-4 w-4 mr-1" /> Submit</Button>
+          ) : (
+            <>
+              <Button variant="outline" onClick={onBack}>Back to Library</Button>
+              <Button variant="outline" onClick={handleRetake}><Repeat className="h-4 w-4 mr-1" /> Retake</Button>
+            </>
+          )}
+        </div>
       </div>
 
-      <ReportModal
-        isOpen={showReport}
-        onClose={() => setShowReport(false)}
-        targetUserId={targetUserId}
-        targetUsername={displayUsername}
+      <QuestResultModal
+        isOpen={showResult}
+        onClose={handleCloseResult}
+        points={earnedPoints}
+        isQuest={isQuest}
+        baseScore={baseScore}
+        totalQuestions={total}
       />
-    </div>
+    </>
   );
 }

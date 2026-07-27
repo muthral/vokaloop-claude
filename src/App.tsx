@@ -86,13 +86,6 @@ export default function App() {
 
   const { getQuestCollections, saveQuestCollections, getRandomNotebookForQuest } = useQuest(user?.id);
 
-  // 🔥 useEffect untuk handle navigasi ke quiz HANYA ketika quizNotebook sudah ada
-  useEffect(() => {
-    if (quizNotebook) {
-      setPage('quiz');
-    }
-  }, [quizNotebook]);
-
   useEffect(() => {
     localStorage.setItem('vokaloop-current-page', currentPage);
   }, [currentPage]);
@@ -328,48 +321,44 @@ export default function App() {
     navigate('editor');
   };
 
+  const handleStartQuest = async () => {
+    if (selectedCollections.length === 0) {
+      setShowQuestSettings(true);
+      return;
+    }
+    await saveQuestCollections(selectedCollections);
+    const notebook = await getRandomNotebookForQuest();
+    if (notebook) {
+      setQuestNotebook(notebook);
+      setIsQuestMode(true);
+      setQuizNotebook(notebook);
+      setPage('quiz');
+    } else {
+      console.error('No notebook found for quest');
+    }
+  };
+
   const handleStartQuizFromLibrary = (id: string) => {
     const nb = notebooks.find(n => n.id === id);
     if (nb) {
       setLastQuizedId(id);
       setQuizNotebook(nb);
       setIsQuestMode(false);
-      // 🔥 JANGAN setPage('quiz') di sini! useEffect akan handle
-    }
-  };
-
-  const handleStartQuest = async () => {
-    if (selectedCollections.length === 0) {
-      setShowQuestSettings(true);
-      return;
-    }
-    
-    await saveQuestCollections(selectedCollections);
-    const notebook = await getRandomNotebookForQuest();
-    
-    if (notebook) {
-      setQuestNotebook(notebook);
-      setIsQuestMode(true);
-      setQuizNotebook(notebook);
-      // 🔥 JANGAN setPage('quiz') di sini! useEffect akan handle
+      setPage('quiz');
     }
   };
 
   const handleQuestSettingsSave = async () => {
     setShowQuestSettings(false);
-    
-    if (selectedCollections.length === 0) {
-      return;
-    }
-    
-    await saveQuestCollections(selectedCollections);
-    const notebook = await getRandomNotebookForQuest();
-    
-    if (notebook) {
-      setQuestNotebook(notebook);
-      setIsQuestMode(true);
-      setQuizNotebook(notebook);
-      // 🔥 JANGAN setPage('quiz') di sini! useEffect akan handle
+    if (selectedCollections.length > 0) {
+      await saveQuestCollections(selectedCollections);
+      const notebook = await getRandomNotebookForQuest();
+      if (notebook) {
+        setQuestNotebook(notebook);
+        setIsQuestMode(true);
+        setQuizNotebook(notebook);
+        setPage('quiz');
+      }
     }
   };
 
@@ -601,13 +590,12 @@ export default function App() {
     </main>
   );
 
-  // ============= QUIZ PAGE =============
   if (page === 'quiz' && quizNotebook) {
     return (
       <main className="min-h-screen bg-background">
         <div className="max-w-3xl mx-auto p-4 sm:p-6">
           <QuizPage
-            notebook={quizNotebook!}
+            notebook={quizNotebook}
             onBack={() => {
               setQuizNotebook(null);
               setPage('library');
@@ -617,7 +605,6 @@ export default function App() {
             isQuest={isQuestMode}
             userId={user?.id}
             onQuestComplete={handleQuestComplete}
-            onStreakUpdate={() => {}}
           />
         </div>
       </main>
@@ -786,7 +773,7 @@ export default function App() {
               setLastQuizedId(activeNotebookId);
               setQuizNotebook(activeNotebook);
               setIsQuestMode(false);
-              // 🔥 JANGAN setPage('quiz') di sini! useEffect akan handle
+              setPage('quiz');
             }}
             mode={notebookMode}
             initialTitle={pendingTitle}
