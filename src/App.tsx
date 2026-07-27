@@ -322,12 +322,17 @@ export default function App() {
   };
 
   const handleStartQuest = async () => {
+    console.log('🟢 handleStartQuest called');
+    console.log('selectedCollections:', selectedCollections);
+    
     if (selectedCollections.length === 0) {
       setShowQuestSettings(true);
       return;
     }
+    
     await saveQuestCollections(selectedCollections);
     const notebook = await getRandomNotebookForQuest();
+    
     if (notebook) {
       setQuestNotebook(notebook);
       setIsQuestMode(true);
@@ -358,6 +363,8 @@ export default function App() {
         setIsQuestMode(true);
         setQuizNotebook(notebook);
         setPage('quiz');
+      } else {
+        console.error('No notebook found for quest');
       }
     }
   };

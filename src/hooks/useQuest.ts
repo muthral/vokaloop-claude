@@ -38,14 +38,28 @@ export function useQuest(userId: string | undefined) {
     if (!userId) return null;
     try {
       const collectionIds = await getQuestCollections();
-      if (collectionIds.length === 0) return null;
+      console.log('🟢 getRandomNotebookForQuest called');
+      console.log('collectionIds:', collectionIds);
+      
+      if (collectionIds.length === 0) {
+        console.log('No collections selected');
+        return null;
+      }
 
       const { data: notebookIds, error: linkError } = await supabase
         .from('collection_notebooks')
         .select('notebook_id')
         .in('collection_id', collectionIds);
 
-      if (linkError || !notebookIds || notebookIds.length === 0) return null;
+      if (linkError) {
+        console.error('Failed to fetch notebook IDs:', linkError);
+        return null;
+      }
+
+      if (!notebookIds || notebookIds.length === 0) {
+        console.log('No notebooks in selected collections');
+        return null;
+      }
 
       const ids = notebookIds.map((item: any) => item.notebook_id);
 
@@ -55,10 +69,42 @@ export function useQuest(userId: string | undefined) {
         .in('id', ids)
         .eq('user_id', userId);
 
-      if (nbError || !notebooks || notebooks.length === 0) return null;
+      if (nbError) {
+        console.error('Failed to fetch notebooks:', nbError);
+        return null;
+      }
 
-      const randomIndex = Math.floor(Math.random() * notebooks.length);
-      return notebooks[randomIndex];
+      if (!notebooks || notebooks.length === 0) {
+        console.log('No notebooks found');
+        return null;
+      }
+
+      // Filter notebooks dengan minimal 5 audio blocks yang tidak kosong
+      const validNotebooks = notebooks.filter((nb: any) => {
+        if (!nb.content?.content) return false;
+        let count = 0;
+        function countAudioBlocks(node: any) {
+          if (!node) return;
+          if (node.type === 'audioBlock') {
+            const word = node.attrs?.word || '';
+            if (word.trim()) count++;
+          }
+          if (node.content) {
+            node.content.forEach(countAudioBlocks);
+          }
+        }
+        nb.content.content.forEach(countAudioBlocks);
+        return count >= 5;
+      });
+
+      if (validNotebooks.length === 0) {
+        console.log('No notebooks with 5+ valid questions');
+        return null;
+      }
+
+      const randomIndex = Math.floor(Math.random() * validNotebooks.length);
+      console.log('Selected notebook:', validNotebooks[randomIndex].title);
+      return validNotebooks[randomIndex];
     } catch (err) {
       console.error('Failed to get random notebook:', err);
       return null;
