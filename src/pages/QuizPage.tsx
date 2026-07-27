@@ -3,12 +3,24 @@ import { useState } from 'react';
 import { ArrowLeft, Send, Repeat } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { Notebook } from '@/types';
+import QuestResultModal from './QuestResultModal';
+import { supabase } from '@/lib/supabase';
 
-interface QuizPageProps { notebook: Notebook; onBack: () => void; }
+interface QuizPageProps {
+  notebook: Notebook;
+  onBack: () => void;
+  isQuest?: boolean;
+  userId?: string;
+  onQuestComplete?: (points: number) => void;
+}
 
-export default function QuizPage({ notebook, onBack }: QuizPageProps) {
+export default function QuizPage({ notebook, onBack, isQuest = false, userId, onQuestComplete }: QuizPageProps) {
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [submitted, setSubmitted] = useState(false);
+  const [showResult, setShowResult] = useState(false);
+  const [earnedPoints, setEarnedPoints] = useState(0);
+  const [baseScore, setBaseScore] = useState(0);
+  const [saving, setSaving] = useState(false);
 
   function replaceBlocks(node: any): any {
     if (!node) return node;
@@ -29,12 +41,69 @@ export default function QuizPage({ notebook, onBack }: QuizPageProps) {
   const total = blankList.length;
   const scorePercent = total > 0 ? Math.round((correctCount / total) * 100) : 0;
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     setSubmitted(true);
     localStorage.setItem(`quiz-score-${notebook.id}`, String(scorePercent));
+
+    let points = 0;
+    if (total >= 5 && userId) {
+      points = scorePercent;
+      if (isQuest) {
+        points = scorePercent * 5;
+      }
+      setEarnedPoints(points);
+      setBaseScore(scorePercent);
+
+      try {
+        setSaving(true);
+        const { data: current, error } = await supabase
+          .from('user_stats')
+          .select('total_points, total_quizzes, daily_quiz_counts')
+          .eq('user_id', userId)
+          .single();
+
+        if (error || !current) {
+          console.error('Failed to fetch user stats:', error);
+          return;
+        }
+
+        const today = new Date().toISOString().split('T')[0];
+        const daily = current.daily_quiz_counts || {};
+        daily[today] = (daily[today] || 0) + 1;
+
+        await supabase
+          .from('user_stats')
+          .update({
+            total_points: (current.total_points || 0) + points,
+            total_quizzes: (current.total_quizzes || 0) + 1,
+            daily_quiz_counts: daily,
+          })
+          .eq('user_id', userId);
+
+        if (isQuest && onQuestComplete) {
+          onQuestComplete(points);
+        }
+      } catch (err) {
+        console.error('Failed to save quiz points:', err);
+      } finally {
+        setSaving(false);
+      }
+    }
+
+    setShowResult(true);
   };
 
-  const handleRetake = () => { setSubmitted(false); setAnswers({}); };
+  const handleCloseResult = () => {
+    setShowResult(false);
+  };
+
+  const handleRetake = () => {
+    setSubmitted(false);
+    setAnswers({});
+    setShowResult(false);
+    setEarnedPoints(0);
+    setBaseScore(0);
+  };
 
   function renderInline(inline: any, key: number): React.ReactNode {
     if (inline.type === 'quizBlank') {
@@ -76,41 +145,59 @@ export default function QuizPage({ notebook, onBack }: QuizPageProps) {
     });
   }
 
+  const showPoints = submitted && total >= 5 && earnedPoints > 0;
+
   return (
-    <div className="space-y-6">
-      <div className="flex items-start gap-3">
-        <Button variant="ghost" size="icon" className="flex-shrink-0 mt-0.5" onClick={onBack}><ArrowLeft className="h-5 w-5" /></Button>
-        <div>
-          <h2 className="text-xl font-bold break-all line-clamp-2 leading-tight">{notebook.title}</h2>
-          <p className="text-xs text-muted-foreground">Quiz Mode</p>
+    <>
+      <div className="space-y-6">
+        <div className="flex items-start gap-3">
+          <Button variant="ghost" size="icon" className="flex-shrink-0 mt-0.5" onClick={onBack}><ArrowLeft className="h-5 w-5" /></Button>
+          <div>
+            <h2 className="text-xl font-bold break-all line-clamp-2 leading-tight">{notebook.title}</h2>
+            <p className="text-xs text-muted-foreground">{isQuest ? '🎯 Quest Mode' : 'Quiz Mode'}</p>
+          </div>
         </div>
-      </div>
 
-      {!submitted && (
-         <p className="text-base font-semibold text-muted-foreground">Fill in the blanks with the exact words from your notebook.</p>
-      )}
-
-      {submitted && (
-        <div className="bg-primary/10 border border-primary/30 rounded-lg p-6 text-center">
-          <p className="text-3xl font-bold text-primary">{scorePercent}/100</p>
-          <p className="text-sm text-muted-foreground mt-1">{correctCount} of {total} correct</p>
-        </div>
-      )}
-
-      <div className="border rounded-lg p-6 paper-lines bg-[#fdf6e3] dark:bg-[#1e1b18] min-h-[300px] text-sm">
-        {renderContent(quizContent)}
-      </div>
-
-      <div className="flex justify-end gap-2">
-        {!submitted ? (
-          <Button onClick={handleSubmit}><Send className="h-4 w-4 mr-1" /> Submit</Button>
-        ) : (
-          <>
-            <Button variant="outline" onClick={onBack}>Back to Notebook</Button>
-            <Button variant="outline" onClick={handleRetake}><Repeat className="h-4 w-4 mr-1" /> Retake</Button>
-          </>
+        {!submitted && (
+          <p className="text-base font-semibold text-muted-foreground">Fill in the blanks with the exact words from your notebook.</p>
         )}
+
+        {submitted && (
+          <div className="bg-primary/10 border border-primary/30 rounded-lg p-6 text-center">
+            <p className="text-3xl font-bold text-primary">{scorePercent}/100</p>
+            <p className="text-sm text-muted-foreground mt-1">{correctCount} of {total} correct</p>
+            {showPoints && (
+              <p className="text-sm text-amber-600 mt-2">⭐ +{earnedPoints} points</p>
+            )}
+            {total < 5 && (
+              <p className="text-sm text-muted-foreground mt-2">No points earned (need 5+ questions)</p>
+            )}
+          </div>
+        )}
+
+        <div className="border rounded-lg p-6 paper-lines bg-[#fdf6e3] dark:bg-[#1e1b18] min-h-[300px] text-sm">
+          {renderContent(quizContent)}
+        </div>
+
+        <div className="flex justify-end gap-2">
+          {!submitted ? (
+            <Button onClick={handleSubmit} disabled={saving}><Send className="h-4 w-4 mr-1" /> Submit</Button>
+          ) : (
+            <>
+              <Button variant="outline" onClick={onBack}>Back to Notebook</Button>
+              <Button variant="outline" onClick={handleRetake}><Repeat className="h-4 w-4 mr-1" /> Retake</Button>
+            </>
+          )}
+        </div>
       </div>
-    </div>
+
+      <QuestResultModal
+        isOpen={showResult && showPoints}
+        onClose={handleCloseResult}
+        points={earnedPoints}
+        isQuest={isQuest}
+        baseScore={baseScore}
+      />
+    </>
   );
 }

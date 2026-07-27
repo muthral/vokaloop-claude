@@ -1,10 +1,12 @@
-// src/pages/ProfilePage.tsx
+// src/pages/ProfilePage.tsx (FULL)
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useUserStats } from '@/hooks/useUserStats';
+import { useDarkMode } from '@/hooks/useDarkMode';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import Navbar from '@/components/Navbar';
 import FollowButton from '@/components/FollowButton';
 import ReportModal from '@/pages/ReportModal';
 import { 
@@ -30,6 +32,7 @@ const LEAGUE_COLORS: Record<number, string> = {
 export default function ProfilePage() {
   const { user } = useAuth();
   const { stats, loading: statsLoading, fetchStats } = useUserStats(user?.id);
+  const { darkMode, toggleDarkMode } = useDarkMode();
   const [profileUser, setProfileUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -48,6 +51,19 @@ export default function ProfilePage() {
   const [showReport, setShowReport] = useState(false);
   const [isOwnProfile, setIsOwnProfile] = useState(false);
   const [targetUserId, setTargetUserId] = useState<string>('');
+  const [currentPage, setCurrentPage] = useState<'player' | 'library'>(() => {
+    return (localStorage.getItem('vokaloop-current-page') as 'player' | 'library') || 'player';
+  });
+  const [totalNotebooks, setTotalNotebooks] = useState(0);
+
+  useEffect(() => {
+    localStorage.setItem('vokaloop-current-page', currentPage);
+  }, [currentPage]);
+
+  const handleNavigate = (page: 'player' | 'library') => {
+    setCurrentPage(page);
+    window.location.href = page === 'library' ? '/library' : '/';
+  };
 
   const getUsernameFromUrl = () => {
     const path = window.location.pathname;
@@ -134,14 +150,29 @@ export default function ProfilePage() {
         .eq('user_id', targetId)
         .maybeSingle();
 
-      const { data: notebooks } = await supabase
+      const { data: notebooks, error: notebooksError } = await supabase
         .from('notebooks')
         .select('*')
         .eq('user_id', targetId)
         .eq('is_public', true)
         .order('updated_at', { ascending: false });
 
+      if (notebooksError) {
+        console.error('Failed to fetch public notebooks:', notebooksError);
+      }
+
       setPublicNotebooks(notebooks || []);
+
+      const { count: notebookCount, error: countError } = await supabase
+        .from('notebooks')
+        .select('*', { count: 'exact', head: true })
+        .eq('user_id', targetId);
+
+      if (countError) {
+        console.error('Failed to count notebooks:', countError);
+      }
+
+      setTotalNotebooks(notebookCount || 0);
 
       const { count: fCount } = await supabase
         .from('follows')
@@ -272,9 +303,16 @@ export default function ProfilePage() {
     window.history.back();
   };
 
-  if (loading || statsLoading) {
-  return null;
-}
+  if ((loading || statsLoading) && !profileUser) {
+    return (
+      <div className="flex items-center justify-center min-h-[80vh]">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-rose-500 mx-auto" />
+          <p className="text-muted-foreground mt-2">Loading profile...</p>
+        </div>
+      </div>
+    );
+  }
 
   if (error || !profileUser) {
     return (
@@ -309,208 +347,218 @@ export default function ProfilePage() {
   const displayUsername = isOwnProfile ? usernameField : profileUser.username || `user_${profileUser.id.slice(0, 8)}`;
 
   return (
-    <div className="max-w-3xl mx-auto p-4 sm:p-6">
-      <div className="pb-4 border-b border-muted/50">
-        <div className="flex items-center gap-4">
-          <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-            <User className="h-8 w-8 text-primary" />
-          </div>
-          <div className="flex-1 min-w-0">
-            {isOwnProfile && editingName ? (
-              <div className="flex items-center gap-2">
-                <Input
-                  value={tempName}
-                  onChange={(e) => setTempName(e.target.value)}
-                  className="max-w-xs"
-                  placeholder="Display name"
-                  autoFocus
-                />
-                <Button size="sm" variant="ghost" onClick={handleSaveName} disabled={saving}>
-                  <Check className="h-4 w-4 text-emerald-500" />
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => {
-                  setTempName(displayName);
-                  setEditingName(false);
-                }}>
-                  <X className="h-4 w-4 text-muted-foreground" />
-                </Button>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2">
-                <p className="text-xl font-bold truncate">{displayName}</p>
-                {isOwnProfile && (
-                  <Button size="sm" variant="ghost" className="h-6 w-6 p-0" onClick={() => {
-                    setTempName(displayName);
-                    setEditingName(true);
-                  }}>
-                    <Edit2 className="h-3 w-3 text-muted-foreground" />
-                  </Button>
-                )}
-              </div>
-            )}
+    <main className="min-h-screen bg-background">
+      <Navbar
+        darkMode={darkMode}
+        onToggleDarkMode={toggleDarkMode}
+        currentPage={currentPage}
+        onNavigate={handleNavigate}
+        onNavigateToPage={() => {}}
+      />
 
-            {isOwnProfile && editingUsername ? (
-              <div className="flex items-center gap-2 mt-1">
-                <Input
-                  value={tempUsername}
-                  onChange={(e) => setTempUsername(e.target.value)}
-                  className="max-w-xs text-sm"
-                  placeholder="Username"
-                  autoFocus
-                />
-                <Button size="sm" variant="ghost" onClick={handleSaveUsername} disabled={saving}>
-                  <Check className="h-4 w-4 text-emerald-500" />
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => {
-                  setTempUsername(usernameField);
-                  setEditingUsername(false);
-                  setUsernameError('');
-                }}>
-                  <X className="h-4 w-4 text-muted-foreground" />
-                </Button>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2">
-                <p className="text-sm text-muted-foreground">@{displayUsername}</p>
-                {isOwnProfile && (
-                  <Button size="sm" variant="ghost" className="h-5 w-5 p-0" onClick={() => {
+      <div className="max-w-3xl mx-auto p-4 sm:p-6">
+        <div className="pb-4 border-b border-muted/50">
+          <div className="flex items-center gap-4">
+            <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+              <User className="h-8 w-8 text-primary" />
+            </div>
+            <div className="flex-1 min-w-0">
+              {isOwnProfile && editingName ? (
+                <div className="flex items-center gap-2">
+                  <Input
+                    value={tempName}
+                    onChange={(e) => setTempName(e.target.value)}
+                    className="max-w-xs"
+                    placeholder="Display name"
+                    autoFocus
+                  />
+                  <Button size="sm" variant="ghost" onClick={handleSaveName} disabled={saving}>
+                    <Check className="h-4 w-4 text-emerald-500" />
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => {
+                    setTempName(displayName);
+                    setEditingName(false);
+                  }}>
+                    <X className="h-4 w-4 text-muted-foreground" />
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <p className="text-xl font-bold truncate">{displayName}</p>
+                  {isOwnProfile && (
+                    <Button size="sm" variant="ghost" className="h-6 w-6 p-0" onClick={() => {
+                      setTempName(displayName);
+                      setEditingName(true);
+                    }}>
+                      <Edit2 className="h-3 w-3 text-muted-foreground" />
+                    </Button>
+                  )}
+                </div>
+              )}
+
+              {isOwnProfile && editingUsername ? (
+                <div className="flex items-center gap-2 mt-1">
+                  <Input
+                    value={tempUsername}
+                    onChange={(e) => setTempUsername(e.target.value)}
+                    className="max-w-xs text-sm"
+                    placeholder="Username"
+                    autoFocus
+                  />
+                  <Button size="sm" variant="ghost" onClick={handleSaveUsername} disabled={saving}>
+                    <Check className="h-4 w-4 text-emerald-500" />
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => {
                     setTempUsername(usernameField);
-                    setEditingUsername(true);
+                    setEditingUsername(false);
                     setUsernameError('');
                   }}>
-                    <Edit2 className="h-3 w-3 text-muted-foreground" />
+                    <X className="h-4 w-4 text-muted-foreground" />
                   </Button>
-                )}
-              </div>
-            )}
-            {usernameError && (
-              <p className="text-xs text-red-500 mt-1">{usernameError}</p>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <p className="text-sm text-muted-foreground">@{displayUsername}</p>
+                  {isOwnProfile && (
+                    <Button size="sm" variant="ghost" className="h-5 w-5 p-0" onClick={() => {
+                      setTempUsername(usernameField);
+                      setEditingUsername(true);
+                      setUsernameError('');
+                    }}>
+                      <Edit2 className="h-3 w-3 text-muted-foreground" />
+                    </Button>
+                  )}
+                </div>
+              )}
+              {usernameError && (
+                <p className="text-xs text-red-500 mt-1">{usernameError}</p>
+              )}
+            </div>
+
+            {!isOwnProfile && (
+              <FollowButton
+                targetUserId={targetUserId}
+                currentUserId={user?.id}
+                initialIsFollowing={isFollowing}
+                onFollowChange={handleFollowChange}
+              />
             )}
           </div>
 
           {!isOwnProfile && (
-            <FollowButton
-              targetUserId={targetUserId}
-              currentUserId={user?.id}
-              initialIsFollowing={isFollowing}
-              onFollowChange={handleFollowChange}
-            />
-          )}
-        </div>
-
-        {!isOwnProfile && (
-          <div className="flex gap-6 text-sm mt-3">
-            <div>
-              <span className="font-semibold">{followerCount}</span>
-              <span className="text-muted-foreground ml-1">Followers</span>
-            </div>
-            <div>
-              <span className="font-semibold">{followingCount}</span>
-              <span className="text-muted-foreground ml-1">Following</span>
-            </div>
-          </div>
-        )}
-      </div>
-
-      <div className="pt-4 border-b border-muted/50">
-        <p className="text-lg font-semibold text-foreground mb-3">Statistics</p>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="bg-card border rounded-xl p-4 text-center shadow-sm">
-            <Star className="h-5 w-5 text-amber-500 mx-auto mb-1" />
-            <p className="text-xl font-bold">{stats?.total_points || 0}</p>
-            <p className="text-[10px] text-muted-foreground uppercase">Points</p>
-          </div>
-          <div className="bg-card border rounded-xl p-4 text-center shadow-sm">
-            <BookOpen className="h-5 w-5 text-blue-500 mx-auto mb-1" />
-            <p className="text-xl font-bold">{stats?.total_notebooks || 0}</p>
-            <p className="text-[10px] text-muted-foreground uppercase">Notebooks</p>
-          </div>
-          <div className={`bg-card border rounded-xl p-4 text-center shadow-sm ${leagueColor}`}>
-            <Medal className="h-5 w-5 mx-auto mb-1" />
-            <p className="text-xl font-bold">{leagueName}</p>
-            <p className="text-[10px] text-muted-foreground uppercase">League</p>
-          </div>
-          <div className="bg-card border rounded-xl p-4 text-center shadow-sm">
-            <Flame className="h-5 w-5 text-orange-500 mx-auto mb-1" />
-            <p className="text-xl font-bold">{stats?.streak_days || 0}</p>
-            <p className="text-[10px] text-muted-foreground uppercase">Streak</p>
-          </div>
-        </div>
-      </div>
-
-      <div className="bg-card border rounded-xl p-4 mt-4 flex items-center justify-between shadow-sm">
-        <div className="flex items-center gap-2">
-          <Diamond className="h-5 w-5 text-blue-500" />
-          <span className="font-medium">Diamonds</span>
-        </div>
-        <span className="text-xl font-bold">{stats?.total_diamonds || 0}</span>
-      </div>
-
-      <div className="bg-card border rounded-xl p-4 mt-4 shadow-sm">
-        <p className="text-sm font-semibold mb-3">Quiz Activity (Last 7 Days)</p>
-        <div className="flex items-end gap-2 h-32">
-          {chartData.map((data, index) => {
-            const height = data.count > 0 ? (data.count / maxCount) * 100 : 4;
-            return (
-              <div key={index} className="flex-1 flex flex-col items-center gap-1">
-                <div
-                  className="w-full bg-rose-500 rounded-t transition-all duration-300"
-                  style={{ height: `${height}%`, minHeight: '4px' }}
-                />
-                <span className="text-[10px] text-muted-foreground">{data.day}</span>
-                <span className="text-[9px] font-medium">{data.count}</span>
+            <div className="flex gap-6 text-sm mt-3">
+              <div>
+                <span className="font-semibold">{followerCount}</span>
+                <span className="text-muted-foreground ml-1">Followers</span>
               </div>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="mt-6">
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-lg font-semibold flex items-center gap-2 text-foreground">
-            <Globe className="h-5 w-5 text-muted-foreground" />
-            Public Notebooks
-          </h2>
-          {isOwnProfile && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => window.location.href = '/library'}
-            >
-              Manage
-            </Button>
+              <div>
+                <span className="font-semibold">{followingCount}</span>
+                <span className="text-muted-foreground ml-1">Following</span>
+              </div>
+            </div>
           )}
         </div>
 
-        {publicNotebooks.length === 0 ? (
-          <div className="bg-card border rounded-xl p-8 text-center text-muted-foreground">
-            <Globe className="h-8 w-8 mx-auto mb-2 text-muted-foreground/50" />
-            <p>{isOwnProfile ? 'No public notebooks yet' : 'No public notebooks'}</p>
-            <p className="text-sm">
-              {isOwnProfile ? 'Make a notebook public to share it with others' : 'This user hasn\'t shared any notebooks yet'}
-            </p>
+        <div className="pt-4 border-b border-muted/50">
+          <p className="text-lg font-semibold text-foreground mb-3">Statistics</p>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="bg-card border rounded-xl p-4 text-center shadow-sm">
+              <Star className="h-5 w-5 text-amber-500 mx-auto mb-1" />
+              <p className="text-xl font-bold">{stats?.total_points || 0}</p>
+              <p className="text-[10px] text-muted-foreground uppercase">Points</p>
+            </div>
+            <div className="bg-card border rounded-xl p-4 text-center shadow-sm">
+              <BookOpen className="h-5 w-5 text-blue-500 mx-auto mb-1" />
+              <p className="text-xl font-bold">{totalNotebooks}</p>
+              <p className="text-[10px] text-muted-foreground uppercase">Notebooks</p>
+            </div>
+            <div className={`bg-card border rounded-xl p-4 text-center shadow-sm ${leagueColor}`}>
+              <Medal className="h-5 w-5 mx-auto mb-1" />
+              <p className="text-xl font-bold">{leagueName}</p>
+              <p className="text-[10px] text-muted-foreground uppercase">League</p>
+            </div>
+            <div className="bg-card border rounded-xl p-4 text-center shadow-sm">
+              <Flame className="h-5 w-5 text-orange-500 mx-auto mb-1" />
+              <p className="text-xl font-bold">{stats?.streak_days || 0}</p>
+              <p className="text-[10px] text-muted-foreground uppercase">Streak</p>
+            </div>
           </div>
-        ) : (
-          <div className="space-y-2">
-            {publicNotebooks.map((nb) => (
-              <div
-                key={nb.id}
-                className="bg-card border rounded-xl p-3 flex items-center justify-between cursor-pointer hover:bg-muted/50 transition-colors"
-                onClick={() => {
-                  window.location.href = `/notebook/${nb.id}`;
-                }}
-              >
-                <div className="min-w-0">
-                  <p className="font-medium truncate">{nb.title}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {nb.mode} • {new Date(nb.updated_at).toLocaleDateString()}
-                  </p>
+        </div>
+
+        <div className="bg-card border rounded-xl p-4 mt-4 flex items-center justify-between shadow-sm">
+          <div className="flex items-center gap-2">
+            <Diamond className="h-5 w-5 text-blue-500" />
+            <span className="font-medium">Diamonds</span>
+          </div>
+          <span className="text-xl font-bold">{stats?.total_diamonds || 0}</span>
+        </div>
+
+        <div className="bg-card border rounded-xl p-4 mt-4 shadow-sm">
+          <p className="text-sm font-semibold mb-3">Quiz Activity (Last 7 Days)</p>
+          <div className="flex items-end gap-2 h-32">
+            {chartData.map((data, index) => {
+              const height = data.count > 0 ? (data.count / maxCount) * 100 : 4;
+              return (
+                <div key={index} className="flex-1 flex flex-col items-center gap-1">
+                  <div
+                    className="w-full bg-rose-500 rounded-t transition-all duration-300"
+                    style={{ height: `${height}%`, minHeight: '4px' }}
+                  />
+                  <span className="text-[10px] text-muted-foreground">{data.day}</span>
+                  <span className="text-[9px] font-medium">{data.count}</span>
                 </div>
-                <Globe className="h-4 w-4 text-muted-foreground flex-shrink-0 ml-2" />
-              </div>
-            ))}
+              );
+            })}
           </div>
-        )}
+        </div>
+
+        <div className="mt-6">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-lg font-semibold flex items-center gap-2 text-foreground">
+              <Globe className="h-5 w-5 text-muted-foreground" />
+              Public Notebooks
+            </h2>
+            {isOwnProfile && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => window.location.href = '/library'}
+              >
+                Manage
+              </Button>
+            )}
+          </div>
+
+          {publicNotebooks.length === 0 ? (
+            <div className="bg-card border rounded-xl p-8 text-center text-muted-foreground">
+              <Globe className="h-8 w-8 mx-auto mb-2 text-muted-foreground/50" />
+              <p>{isOwnProfile ? 'No public notebooks yet' : 'No public notebooks'}</p>
+              <p className="text-sm">
+                {isOwnProfile ? 'Make a notebook public to share it with others' : 'This user hasn\'t shared any notebooks yet'}
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {publicNotebooks.map((nb) => (
+                <div
+                  key={nb.id}
+                  className="bg-card border rounded-xl p-3 flex items-center justify-between cursor-pointer hover:bg-muted/50 transition-colors"
+                  onClick={() => {
+                    window.location.href = `/notebook/${nb.id}`;
+                  }}
+                >
+                  <div className="min-w-0">
+                    <p className="font-medium truncate">{nb.title}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {nb.mode} • {new Date(nb.updated_at).toLocaleDateString()}
+                    </p>
+                  </div>
+                  <Globe className="h-4 w-4 text-muted-foreground flex-shrink-0 ml-2" />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       <ReportModal
@@ -519,6 +567,6 @@ export default function ProfilePage() {
         targetUserId={targetUserId}
         targetUsername={displayUsername}
       />
-    </div>
+    </main>
   );
 }

@@ -1,4 +1,4 @@
-// src/hooks/useUserStats.ts
+// src/hooks/useUserStats.ts (FULL - sudah ada, tapi pastikan ini versi terakhir)
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 
