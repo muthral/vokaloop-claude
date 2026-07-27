@@ -1,6 +1,6 @@
 // src/components/library/NotebookCard.tsx
 import { useState, useRef, useEffect } from 'react';
-import { Play, EllipsisVertical, X, Pencil, Share2, Trash2, Globe } from 'lucide-react';
+import { Play, EllipsisVertical, X, Pencil, Share2, Trash2, Globe, HelpCircle } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import type { Notebook } from '@/types';
@@ -97,7 +97,7 @@ export default function NotebookCard({
               className="h-8 w-8 sm:h-8 sm:w-auto ml-2" 
               onClick={() => onQuiz(notebook.id)}
             >
-              <span className="text-xs">Quiz</span>
+              <HelpCircle className="h-4 w-4" />
             </Button>
 
             <div className="ml-2 relative" ref={menuRef}>

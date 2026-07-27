@@ -28,7 +28,7 @@ import Navbar from '@/components/Navbar';
 import { notebookRepository } from '@/services/notebookRepository';
 import { parseAudioBlocks, type AudioWord } from '@/utils/parseAudioBlocks';
 import { supabase } from '@/lib/supabase';
-import { Play, HelpCircle, Clock, Hash, Target, Check, Settings } from 'lucide-react';
+import { Play, HelpCircle, Clock, Hash, Target, Check, Settings, Flame } from 'lucide-react';
 import type { Notebook, NotebookMode } from '@/types';
 import { useQuest } from '@/hooks/useQuest';
 
@@ -478,7 +478,10 @@ export default function App() {
 
           <div className="lg:w-full flex-shrink-0 border-l lg:border-l-0 lg:border-t border-muted-foreground/20 pl-4 lg:pl-0 lg:pt-4 space-y-3">
             <div className="flex items-center justify-between">
-              <p className="text-xs text-muted-foreground/90 uppercase tracking-wide font-semibold">Quest</p>
+              <div className="flex items-center gap-2">
+                <Flame className="h-5 w-5 text-orange-500" />
+                <p className="text-xs text-muted-foreground/90 uppercase tracking-wide font-semibold">Quest</p>
+              </div>
               <Button
                 size="sm"
                 variant="ghost"

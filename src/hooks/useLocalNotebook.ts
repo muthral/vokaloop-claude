@@ -71,6 +71,7 @@ export const localNotebookHelper = {
       targetLang: 'id-ID',
       globalLang: 'en-US',
       is_published: false,
+      is_public: false,
       share_id: null,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
