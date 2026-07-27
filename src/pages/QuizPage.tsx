@@ -1,4 +1,4 @@
-// src/pages/QuizPage.tsx (FULL - perbaiki typo)
+// src/pages/QuizPage.tsx 
 
 import { useState } from 'react';
 import { ArrowLeft, Send, Repeat } from 'lucide-react';
@@ -23,23 +23,56 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
   const [baseScore, setBaseScore] = useState(0);
   const [saving, setSaving] = useState(false);
 
+  // Hanya ambil audioBlock yang memiliki word (tidak kosong)
   function replaceBlocks(node: any): any {
     if (!node) return node;
     if (node.type === 'audioBlock') {
       const word = node.attrs?.word || '';
+      // Jika word kosong, return null (akan di-skip)
+      if (!word.trim()) {
+        return null;
+      }
       const idx = blankList.length;
       blankList.push({ word });
       return { type: 'quizBlank', attrs: { index: idx, word } };
     }
-    if (node.content) return { ...node, content: node.content.map(replaceBlocks) };
+    if (node.content) {
+      // Filter out null children
+      const filteredContent = node.content.map(replaceBlocks).filter(Boolean);
+      return { ...node, content: filteredContent };
+    }
     return node;
   }
 
   const blankList: { word: string }[] = [];
   const quizContent = replaceBlocks(structuredClone(notebook.content));
 
-  const correctCount = blankList.filter((b, i) => (answers[i] || '').trim().toLowerCase() === b.word.trim().toLowerCase()).length;
+  // Hitung total soal dari blankList yang valid (tidak kosong)
   const total = blankList.length;
+
+  // Jika total < 5 dan ini quest, tampilkan pesan
+  if (isQuest && total < 5) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-start gap-3">
+          <Button variant="ghost" size="icon" className="flex-shrink-0 mt-0.5" onClick={onBack}>
+            <ArrowLeft className="h-5 w-5" />
+          </Button>
+          <div>
+            <h2 className="text-xl font-bold break-all line-clamp-2 leading-tight">{notebook.title}</h2>
+            <p className="text-xs text-muted-foreground">🎯 Quest Mode</p>
+          </div>
+        </div>
+        <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg p-8 text-center">
+          <p className="text-amber-800 dark:text-amber-200 font-semibold text-lg">Notebook has less than 5 valid questions</p>
+          <p className="text-sm text-amber-700 dark:text-amber-300 mt-2">Quest requires at least 5 questions. Please add more words to this notebook.</p>
+          <Button onClick={onBack} className="mt-4">Back to Library</Button>
+        </div>
+      </div>
+    );
+  }
+
+  const correctCount = blankList.filter((b, i) => (answers[i] || '').trim().toLowerCase() === b.word.trim().toLowerCase()).length;
   const scorePercent = total > 0 ? Math.round((correctCount / total) * 100) : 0;
 
   const handleSubmit = async () => {
@@ -178,8 +211,28 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
   function renderContent(content: any): React.ReactNode {
     if (!content?.content) return null;
     return content.content.map((node: any, i: number) => {
-      if (node.type === 'paragraph') return <p key={i} className="min-h-[32px] leading-[32px] my-0">{node.content?.map((c: any, j: number) => renderInline(c, j))}</p>;
-      if (node.type === 'orderedList' || node.type === 'bulletList') return <div key={i} className="my-0">{node.content?.map((item: any, j: number) => <div key={j}>{item.content?.map((c: any, k: number) => c.type === 'paragraph' ? c.content?.map((inline: any, l: number) => renderInline(inline, l)) : renderInline(c, k))}</div>)}</div>;
+      if (node.type === 'paragraph') {
+        return (
+          <p key={i} className="min-h-[32px] leading-[32px] my-0">
+            {node.content?.map((c: any, j: number) => renderInline(c, j))}
+          </p>
+        );
+      }
+      if (node.type === 'orderedList' || node.type === 'bulletList') {
+        return (
+          <div key={i} className="my-0">
+            {node.content?.map((item: any, j: number) => (
+              <div key={j}>
+                {item.content?.map((c: any, k: number) => 
+                  c.type === 'paragraph' 
+                    ? c.content?.map((inline: any, l: number) => renderInline(inline, l))
+                    : renderInline(c, k)
+                )}
+              </div>
+            ))}
+          </div>
+        );
+      }
       return null;
     });
   }
