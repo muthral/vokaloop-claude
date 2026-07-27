@@ -28,26 +28,7 @@ export default function LeaderboardPage() {
   const { user } = useAuth();
   const { leaderboard, loading, getLeagueName, userLeague, userGroup } = useLeaderboard(user?.id);
 
-  if (loading && !leaderboard) {
-    return (
-      <div className="max-w-3xl mx-auto p-4 sm:p-6">
-        <div className="flex items-center gap-3 mb-6">
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <Trophy className="h-6 w-6 text-amber-500" />
-            Weekly League
-          </h1>
-        </div>
-        <div className="bg-card border rounded-xl p-8 text-center text-muted-foreground">
-          <div className="flex flex-col items-center gap-3">
-            <div className="h-10 w-10 bg-muted rounded animate-pulse" />
-            <div className="h-4 w-32 bg-muted rounded animate-pulse" />
-            <div className="h-3 w-24 bg-muted rounded animate-pulse" />
-          </div>
-        </div>
-      </div>
-    );
-  }
-
+  // Selalu render layout, ganti isi berdasarkan loading
   const leagueName = LEAGUE_NAMES[userLeague || 3] || 'Silver';
   const leagueIcon = LEAGUE_ICONS[userLeague || 3] || LEAGUE_ICONS[3];
   const leagueColor = LEAGUE_COLORS[userLeague || 3] || LEAGUE_COLORS[3];
@@ -73,11 +54,15 @@ export default function LeaderboardPage() {
           <div className="text-right">
             <p className="text-sm text-muted-foreground">Group {userGroup}</p>
             <p className="text-sm font-medium">
-              #{leaderboard?.userRank || '?'} of {leaderboard?.totalUsers || 0}
+              {loading ? (
+                <span className="inline-block h-4 w-8 bg-muted rounded animate-pulse" />
+              ) : (
+                <>#{leaderboard?.userRank || '?'} of {leaderboard?.totalUsers || 0}</>
+              )}
             </p>
           </div>
         </div>
-        {leaderboard && (
+        {!loading && leaderboard && (
           <div className="mt-3 flex items-center gap-4 text-sm flex-wrap">
             <div>
               <span className="text-muted-foreground">Your Points:</span>
@@ -97,7 +82,29 @@ export default function LeaderboardPage() {
         )}
       </div>
 
-      {!leaderboard || leaderboard.users.length === 0 ? (
+      {loading ? (
+        <div className="bg-card border rounded-xl overflow-hidden">
+          <div className="divide-y divide-border">
+            {[1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="flex items-center gap-3 px-4 py-3">
+                <div className="w-8 text-center flex-shrink-0">
+                  <div className="h-5 w-5 bg-muted rounded animate-pulse mx-auto" />
+                </div>
+                <div className="flex-1 min-w-0 flex items-center gap-2">
+                  <div className="h-8 w-8 rounded-full bg-muted animate-pulse flex-shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <div className="h-4 w-32 bg-muted rounded animate-pulse mb-1" />
+                    <div className="h-3 w-20 bg-muted rounded animate-pulse" />
+                  </div>
+                </div>
+                <div className="text-right flex-shrink-0">
+                  <div className="h-4 w-12 bg-muted rounded animate-pulse" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : !leaderboard || leaderboard.users.length === 0 ? (
         <div className="bg-card border rounded-xl p-12 text-center text-muted-foreground">
           <Trophy className="h-12 w-12 mx-auto mb-3 text-muted-foreground" />
           <p className="font-medium">No users in your league yet</p>
