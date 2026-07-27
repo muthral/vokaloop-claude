@@ -1,4 +1,4 @@
-// src/pages/ProfilePage.tsx (FULL - tanpa local storage, tanpa loading)
+// src/pages/ProfilePage.tsx 
 
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
@@ -48,6 +48,7 @@ export default function ProfilePage() {
   const [isOwnProfile, setIsOwnProfile] = useState(false);
   const [targetUserId, setTargetUserId] = useState<string>('');
   const [totalNotebooks, setTotalNotebooks] = useState(0);
+  const [loading, setLoading] = useState(true);
 
   const getUsernameFromUrl = () => {
     const path = window.location.pathname;
@@ -67,7 +68,12 @@ export default function ProfilePage() {
   }, [user, username]);
 
   const fetchProfile = async () => {
-    if (!user) return;
+    if (!user) {
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
 
     try {
       let targetId: string;
@@ -82,6 +88,7 @@ export default function ProfilePage() {
 
         if (profileError || !profileData) {
           console.error('User not found');
+          setLoading(false);
           return;
         }
 
@@ -103,6 +110,7 @@ export default function ProfilePage() {
 
         if (profileError) {
           console.error('Failed to fetch profile:', profileError);
+          setLoading(false);
           return;
         }
 
@@ -180,6 +188,8 @@ export default function ProfilePage() {
 
     } catch (err) {
       console.error('Failed to fetch profile:', err);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -275,13 +285,14 @@ export default function ProfilePage() {
     window.history.back();
   };
 
-  if (!profileUser) {
+  if (loading || !profileUser) {
     return null;
   }
 
   const leagueName = LEAGUE_NAMES[stats?.current_league || 3] || 'Silver';
   const leagueColor = LEAGUE_COLORS[stats?.current_league || 3] || LEAGUE_COLORS[3];
 
+  // 🔥 PERBAIKI CHART VISUAL
   const chartData: { day: string; count: number }[] = [];
   const daily = stats?.daily_quiz_counts || {};
   for (let i = 6; i >= 0; i--) {
@@ -294,7 +305,9 @@ export default function ProfilePage() {
       count: daily[key] || 0,
     });
   }
-  const maxCount = Math.max(...chartData.map(d => d.count), 1);
+  
+  // Gunakan max yang lebih masuk akal - minimal 5 agar perbedaan keliatan
+  const maxCount = Math.max(...chartData.map(d => d.count), 5);
 
   const displayUsername = isOwnProfile ? usernameField : profileUser.username || `user_${profileUser.id.slice(0, 8)}`;
 
@@ -440,7 +453,7 @@ export default function ProfilePage() {
         <p className="text-sm font-semibold mb-3">Quiz Activity (Last 7 Days)</p>
         <div className="flex items-end gap-2 h-32">
           {chartData.map((data, index) => {
-            const height = data.count > 0 ? (data.count / maxCount) * 100 : 4;
+            const height = data.count > 0 ? (data.count / maxCount) * 100 : 8;
             return (
               <div key={index} className="flex-1 flex flex-col items-center gap-1">
                 <div

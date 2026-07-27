@@ -43,12 +43,6 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
   const scorePercent = total > 0 ? Math.round((correctCount / total) * 100) : 0;
 
   const handleSubmit = async () => {
-    console.log('🔍 handleSubmit called');
-    console.log('userId:', userId);
-    console.log('total:', total);
-    console.log('isQuest:', isQuest);
-    console.log('scorePercent:', scorePercent);
-
     setSubmitted(true);
     localStorage.setItem(`quiz-score-${notebook.id}`, String(scorePercent));
 
@@ -61,14 +55,12 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
       setEarnedPoints(points);
       setBaseScore(scorePercent);
 
-      console.log('📊 points to add:', points);
-
       try {
         setSaving(true);
         
         const { data: current, error: fetchError } = await supabase
           .from('user_stats')
-          .select('total_points, total_quizzes, daily_quiz_counts')
+          .select('total_points, total_quizzes, daily_quiz_counts, streak_days, updated_at')
           .eq('user_id', userId)
           .single();
 
@@ -82,16 +74,27 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
           return;
         }
 
-        console.log('📦 Current stats:', current);
-
         const today = new Date().toISOString().split('T')[0];
         const daily = current.daily_quiz_counts || {};
         daily[today] = (daily[today] || 0) + 1;
 
+        let newStreakDays = current.streak_days || 0;
+        if (isQuest) {
+          const lastDate = current.updated_at ? new Date(current.updated_at).toDateString() : null;
+          const todayStr = new Date().toDateString();
+          const yesterday = new Date(Date.now() - 86400000).toDateString();
+
+          if (lastDate === todayStr) {
+            // Sudah quest hari ini, streak tetap
+          } else if (lastDate === yesterday) {
+            newStreakDays = (current.streak_days || 0) + 1;
+          } else {
+            newStreakDays = 1;
+          }
+        }
+
         const newTotalPoints = (current.total_points || 0) + points;
         const newTotalQuizzes = (current.total_quizzes || 0) + 1;
-
-        console.log('📈 New total points:', newTotalPoints);
 
         const { error: updateError } = await supabase
           .from('user_stats')
@@ -99,6 +102,8 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
             total_points: newTotalPoints,
             total_quizzes: newTotalQuizzes,
             daily_quiz_counts: daily,
+            streak_days: newStreakDays,
+            updated_at: new Date().toISOString(),
           })
           .eq('user_id', userId);
 
@@ -108,31 +113,25 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
         }
 
         console.log(`✅ Added ${points} points (${isQuest ? 'quest' : 'normal'} quiz)`);
+        if (isQuest) {
+          console.log(`🔥 Streak: ${newStreakDays} days`);
+        }
 
-        // Jangan panggil onQuestComplete di sini!
-        // Dipanggil setelah modal ditutup di handleCloseResult
       } catch (err) {
         console.error('❌ Error in handleSubmit:', err);
       } finally {
         setSaving(false);
       }
-    } else {
-      console.log(`ℹ️ Total questions: ${total}. Points not awarded (need 5+).`);
     }
 
-    // 🔥 TAMPILKAN POP UP SETELAH SEMUA PROSES SELESAI
     if (total >= 5) {
-      console.log('🎉 Showing result popup');
       setShowResult(true);
     }
   };
 
   const handleCloseResult = () => {
-    console.log('🔴 Pop up ditutup');
     setShowResult(false);
-    // 🔥 Panggil onQuestComplete SETELAH modal ditutup
     if (isQuest && onQuestComplete && earnedPoints > 0) {
-      console.log('📤 Calling onQuestComplete with points:', earnedPoints);
       onQuestComplete(earnedPoints);
     }
   };
