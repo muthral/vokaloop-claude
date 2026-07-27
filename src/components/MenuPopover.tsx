@@ -19,6 +19,7 @@ export default function MenuPopover({ isOpen, onClose, onNavigateToPage }: MenuP
   const [displayName, setDisplayName] = useState('');
   const [username, setUsername] = useState('');
   const [loadingProfile, setLoadingProfile] = useState(false);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
 
   // Load from localStorage on mount
   useEffect(() => {
@@ -26,21 +27,22 @@ export default function MenuPopover({ isOpen, onClose, onNavigateToPage }: MenuP
       const cachedName = localStorage.getItem('profile_display_name');
       const cachedUsername = localStorage.getItem('profile_username');
       if (cachedName) setDisplayName(cachedName);
-      else setDisplayName(user.email?.split('@')[0] || 'User');
       if (cachedUsername) setUsername(cachedUsername);
-      else setUsername(`user_${user.id.slice(0, 8)}`);
+      if (cachedName && cachedUsername) {
+        setHasLoadedOnce(true);
+      }
     }
   }, [user]);
 
   useEffect(() => {
-    if (isOpen && user) {
+    if (isOpen && user && !hasLoadedOnce) {
+      setLoadingProfile(true);
       fetchProfile();
     }
-  }, [isOpen, user]);
+  }, [isOpen, user, hasLoadedOnce]);
 
   const fetchProfile = async () => {
     if (!user) return;
-    setLoadingProfile(true);
     try {
       const { data, error } = await supabase
         .from('profiles')
@@ -58,6 +60,7 @@ export default function MenuPopover({ isOpen, onClose, onNavigateToPage }: MenuP
       
       setDisplayName(name);
       setUsername(uname);
+      setHasLoadedOnce(true);
       
       localStorage.setItem('profile_display_name', name);
       localStorage.setItem('profile_username', uname);
@@ -119,8 +122,8 @@ export default function MenuPopover({ isOpen, onClose, onNavigateToPage }: MenuP
                     </>
                   ) : (
                     <>
-                      <p className="font-semibold truncate">{displayName}</p>
-                      <p className="text-sm text-muted-foreground truncate">@{username}</p>
+                      <p className="font-semibold truncate">{displayName || 'User'}</p>
+                      <p className="text-sm text-muted-foreground truncate">@{username || `user_${user.id.slice(0, 8)}`}</p>
                     </>
                   )}
                 </>
