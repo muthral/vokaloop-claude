@@ -1,4 +1,5 @@
-// src/pages/QuizPage.tsx
+// src/pages/QuizPage.tsx (FULL - perbaiki logic poin + animasi count up)
+
 import { useState } from 'react';
 import { ArrowLeft, Send, Repeat } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -56,22 +57,31 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
 
       try {
         setSaving(true);
-        const { data: current, error } = await supabase
+        
+        // 1. Ambil data user_stats saat ini
+        const { data: current, error: fetchError } = await supabase
           .from('user_stats')
           .select('total_points, total_quizzes, daily_quiz_counts')
           .eq('user_id', userId)
           .single();
 
-        if (error || !current) {
-          console.error('Failed to fetch user stats:', error);
+        if (fetchError) {
+          console.error('Failed to fetch user stats:', fetchError);
           return;
         }
 
+        if (!current) {
+          console.error('User stats not found');
+          return;
+        }
+
+        // 2. Update daily_quiz_counts
         const today = new Date().toISOString().split('T')[0];
         const daily = current.daily_quiz_counts || {};
         daily[today] = (daily[today] || 0) + 1;
 
-        await supabase
+        // 3. Update database
+        const { error: updateError } = await supabase
           .from('user_stats')
           .update({
             total_points: (current.total_points || 0) + points,
@@ -79,6 +89,13 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
             daily_quiz_counts: daily,
           })
           .eq('user_id', userId);
+
+        if (updateError) {
+          console.error('Failed to update user stats:', updateError);
+          return;
+        }
+
+        console.log(`✅ Added ${points} points (${isQuest ? 'quest' : 'normal'} quiz)`);
 
         if (isQuest && onQuestComplete) {
           onQuestComplete(points);
