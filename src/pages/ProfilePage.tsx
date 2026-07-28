@@ -8,8 +8,8 @@ import { Input } from '@/components/ui/input';
 import FollowButton from '@/components/FollowButton';
 import ReportModal from '@/pages/ReportModal';
 import { 
-  Star, BookOpen, Medal, Flame, Diamond, 
-  Edit2, Check, X, Globe, User, Flag, Folder, ChevronDown, ChevronRight, Play, Trash2
+  Star, BookOpen, Medal, Flame, Gem, 
+  Edit2, Check, X, Globe, User, Folder, ChevronDown, ChevronRight, Play,
 } from 'lucide-react';
 import type { Notebook } from '@/types';
 import { notebookRepository } from '@/services/notebookRepository';
@@ -581,7 +581,7 @@ export default function ProfilePage() {
 
       <div className="bg-card border rounded-xl p-4 mt-4 flex items-center justify-between shadow-sm">
         <div className="flex items-center gap-2">
-          <Diamond className="h-5 w-5 text-blue-500" />
+          <Gem className="h-5 w-5 text-blue-500" />
           <span className="font-medium">Diamonds</span>
         </div>
         <span className="text-xl font-bold">{stats?.total_diamonds || 0}</span>
