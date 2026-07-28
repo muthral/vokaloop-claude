@@ -9,9 +9,11 @@ import FollowButton from '@/components/FollowButton';
 import ReportModal from '@/pages/ReportModal';
 import { 
   Star, BookOpen, Medal, Flame, Diamond, 
-  Edit2, Check, X, Globe, User, Flag, Folder, ChevronDown, ChevronRight, Play
+  Edit2, Check, X, Globe, User, Flag, Folder, ChevronDown, ChevronRight, Play, Trash2
 } from 'lucide-react';
 import type { Notebook } from '@/types';
+import { notebookRepository } from '@/services/notebookRepository';
+import { removeNotebookFromCollectionPublicView } from '@/services/collection';
 
 const LEAGUE_NAMES: Record<number, string> = {
   1: 'Diamond',
@@ -117,6 +119,18 @@ export default function ProfilePage() {
       console.error('Failed to fetch collection notebooks:', err);
       setCollectionNotebooks(prev => ({ ...prev, [collectionId]: [] }));
     }
+  };
+
+  const handleRemoveFromPublicView = async (notebookId: string) => {
+    if (!user) return;
+    await notebookRepository.removeFromPublicView(notebookId, user.id);
+    fetchProfile();
+  };
+
+  const handleRemoveFromCollectionPublicView = async (collectionId: string, notebookId: string) => {
+    if (!user) return;
+    await removeNotebookFromCollectionPublicView(collectionId, notebookId);
+    fetchProfile();
   };
 
   const handleSaveNotebook = async (notebookId: string) => {
@@ -686,6 +700,20 @@ export default function ProfilePage() {
                               >
                                 {savedNotebooks.has(nb.id) ? 'Saved' : 'Save'}
                               </Button>
+                              {/* Tombol X - hapus dari collection public view */}
+                              {!isOwnProfile && (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleRemoveFromCollectionPublicView(collection.id, nb.id);
+                                  }}
+                                >
+                                  <X className="h-4 w-4" />
+                                </Button>
+                              )}
                             </div>
                           </div>
                         ))
@@ -738,6 +766,19 @@ export default function ProfilePage() {
                       disabled={savedNotebooks.has(nb.id)}
                     >
                       {savedNotebooks.has(nb.id) ? 'Saved' : 'Save'}
+                    </Button>
+                  )}
+                  {!isOwnProfile && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleRemoveFromPublicView(nb.id);
+                      }}
+                    >
+                      <X className="h-4 w-4" />
                     </Button>
                   )}
                 </div>

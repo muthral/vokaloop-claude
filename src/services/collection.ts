@@ -1,4 +1,4 @@
-// src/services/collection.ts (tambah togglePublicCollection)
+// src/services/collection.ts
 import { supabase } from '@/lib/supabase';
 import type { Collection } from '@/types';
 
@@ -64,6 +64,16 @@ export async function removeNotebookFromCollection(collectionId: string, noteboo
     .delete()
     .eq('collection_id', collectionId)
     .eq('notebook_id', notebookId);
+  if (error) throw error;
+}
+
+export async function removeNotebookFromCollectionPublicView(collectionId: string, notebookId: string): Promise<void> {
+  const { error } = await supabase
+    .from('collection_notebooks')
+    .delete()
+    .eq('collection_id', collectionId)
+    .eq('notebook_id', notebookId);
+  
   if (error) throw error;
 }
 

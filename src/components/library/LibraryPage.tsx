@@ -1,12 +1,12 @@
-// src/components/library/LibraryPage.tsx (tambah props onTogglePublicCollection)
-
+// src/components/library/LibraryPage.tsx
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useCollection } from '@/hooks/useCollection';
 import { notebookRepository } from '@/services/notebookRepository';
 import { publishNotebook, unpublishNotebook } from '@/services/notebook';
-import { publishCollection, unpublishCollection, togglePublicCollection } from '@/services/collection';
+import { publishCollection, unpublishCollection, togglePublicCollection, fetchNotebookIdsByCollection } from '@/services/collection';
+import { supabase } from '@/lib/supabase';
 import NotebookCard from './NotebookCard';
 import CollectionList from './CollectionList';
 import ShareModal from './ShareModal';
@@ -105,8 +105,57 @@ export default function LibraryPage({
 
   const handleTogglePublicCollection = async (id: string, isPublic: boolean) => {
     try {
-      const updated = await togglePublicCollection(id, isPublic);
-      // Refresh collections
+      await togglePublicCollection(id, isPublic);
+      
+      if (isPublic) {
+        const notebookIds = await fetchNotebookIdsByCollection(id);
+        if (notebookIds.length > 0) {
+          await supabase
+            .from('notebooks')
+            .update({ is_public: true })
+            .in('id', notebookIds)
+            .eq('user_id', userId);
+        }
+      } else {
+        const notebookIds = await fetchNotebookIdsByCollection(id);
+        if (notebookIds.length > 0) {
+          for (const notebookId of notebookIds) {
+            const { data: otherCollections, error: otherError } = await supabase
+              .from('collection_notebooks')
+              .select('collection_id')
+              .eq('notebook_id', notebookId)
+              .neq('collection_id', id);
+            
+            if (otherError) {
+              console.error('Failed to check other collections:', otherError);
+              continue;
+            }
+            
+            let isStillPublic = false;
+            if (otherCollections && otherCollections.length > 0) {
+              const otherIds = otherCollections.map(c => c.collection_id);
+              const { data: pubCollections } = await supabase
+                .from('collections')
+                .select('id')
+                .in('id', otherIds)
+                .eq('is_published', true);
+              
+              if (pubCollections && pubCollections.length > 0) {
+                isStillPublic = true;
+              }
+            }
+            
+            if (!isStillPublic) {
+              await supabase
+                .from('notebooks')
+                .update({ is_public: false })
+                .eq('id', notebookId)
+                .eq('user_id', userId);
+            }
+          }
+        }
+      }
+      
       loadCollections();
     } catch (err) {
       console.error('Failed to toggle collection public:', err);

@@ -131,4 +131,42 @@ export const notebookRepository = {
     }
     return localNotebookHelper.update(id, { is_public: isPublic } as Partial<Notebook>);
   },
+
+ async removeFromPublicView(notebookId: string, userId: string): Promise<void> {
+   const { data: collections, error: colError } = await supabase
+      .from('collection_notebooks')
+      .select('collection_id')
+      .eq('notebook_id', notebookId);
+
+    if (colError) {
+      console.error('Failed to check collections:', colError);
+      return;
+    }
+
+    if (collections && collections.length > 0) {
+      const collectionIds = collections.map(c => c.collection_id);
+      
+     const { data: publicCollections, error: pubError } = await supabase
+        .from('collections')
+        .select('id')
+        .in('id', collectionIds)
+        .eq('is_published', true);
+
+      if (pubError) {
+        console.error('Failed to check public collections:', pubError);
+        return;
+      }
+
+     if (publicCollections && publicCollections.length > 0) {
+        console.log('Notebook still in public collection, keeping public');
+        return;
+      }
+    }
+
+   await supabase
+      .from('notebooks')
+      .update({ is_public: false })
+      .eq('id', notebookId)
+      .eq('user_id', userId);
+  },
 };
