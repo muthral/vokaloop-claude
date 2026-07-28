@@ -258,8 +258,6 @@ export default function ProfilePage() {
         console.error('Failed to fetch public notebooks:', notebooksError);
       }
 
-      setPublicNotebooks(notebooks || []);
-
       const { data: collections, error: collectionsError } = await supabase
         .from('collections')
         .select('*')
@@ -271,6 +269,16 @@ export default function ProfilePage() {
         console.error('Failed to fetch public collections:', collectionsError);
       }
 
+      const publicCollectionIds = (collections || []).map(c => c.id);
+
+      const filteredNotebooks = (notebooks || []).filter(nb => {
+        const isInPublicCollection = publicCollectionIds.some(colId => 
+          (collectionNotebooks[colId] || []).some(cnb => cnb.id === nb.id)
+        );
+        return !isInPublicCollection;
+      });
+
+      setPublicNotebooks(filteredNotebooks);
       setPublicCollections(collections || []);
 
       const { count: notebookCount, error: countError } = await supabase
@@ -438,6 +446,8 @@ export default function ProfilePage() {
 
   const hasPublicContent = publicCollections.length > 0 || publicNotebooks.length > 0;
 
+  const showXButtons = isOwnProfile;
+
   return (
     <div className="max-w-3xl mx-auto p-4 sm:p-6">
       <div className="pb-4 border-b border-muted/50">
@@ -596,7 +606,6 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      {/* Public Collections & Notebooks */}
       <div className="mt-6">
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-lg font-semibold flex items-center gap-2 text-foreground">
@@ -624,7 +633,6 @@ export default function ProfilePage() {
           </div>
         ) : (
           <div className="space-y-3">
-            {/* Public Collections */}
             {publicCollections.map((collection) => {
               const isExpanded = expandedCollections.has(collection.id);
               const notebooksInCollection = collectionNotebooks[collection.id] || [];
@@ -645,9 +653,6 @@ export default function ProfilePage() {
                       <Folder className="h-5 w-5 text-amber-500 flex-shrink-0" />
                       <div className="min-w-0">
                         <p className="font-medium truncate text-left">{collection.name}</p>
-                        <p className="text-xs text-muted-foreground text-left">
-                          {collection.notebook_count || 0} notebooks
-                        </p>
                       </div>
                     </div>
                     {!isExpanded && (
@@ -700,8 +705,7 @@ export default function ProfilePage() {
                               >
                                 {savedNotebooks.has(nb.id) ? 'Saved' : 'Save'}
                               </Button>
-                              {/* Tombol X - hapus dari collection public view */}
-                              {!isOwnProfile && (
+                              {showXButtons && (
                                 <Button
                                   size="sm"
                                   variant="ghost"
@@ -724,12 +728,10 @@ export default function ProfilePage() {
               );
             })}
 
-            {/* Separator */}
             {publicCollections.length > 0 && publicNotebooks.length > 0 && (
               <div className="border-t border-muted/50 my-2" />
             )}
 
-            {/* Public Notebooks (not in collections) */}
             {publicNotebooks.map((nb) => (
               <div
                 key={nb.id}
@@ -768,7 +770,7 @@ export default function ProfilePage() {
                       {savedNotebooks.has(nb.id) ? 'Saved' : 'Save'}
                     </Button>
                   )}
-                  {!isOwnProfile && (
+                  {showXButtons && (
                     <Button
                       size="sm"
                       variant="ghost"
