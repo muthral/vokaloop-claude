@@ -57,9 +57,20 @@ function getDefaultContent(mode: NotebookMode, sourceLang: string, targetLang: s
 }
 
 export default function NotebookPage({
-  notebookId, notebookData, userId, onBack, onSavePrompt, onEdit, onStartQuiz,
-  mode, initialTitle = 'Untitled Notebook', isPremium = false, onUpgrade,
-  onPlay, onNotebookSaved, readOnly = false,
+  notebookId,
+  notebookData,
+  userId,
+  onBack,
+  onSavePrompt,
+  onEdit,
+  onStartQuiz,
+  mode,
+  initialTitle = 'Untitled Notebook',
+  isPremium = false,
+  onUpgrade,
+  onPlay,
+  onNotebookSaved,
+  readOnly = false,
 }: NotebookPageProps) {
   const [title, setTitle] = useState(initialTitle.slice(0, 100));
   const [sourceLang, setSourceLang] = useState('en-US');
@@ -132,6 +143,22 @@ export default function NotebookPage({
   const words = parseAudioBlocks(content || getDefaultContent(mode, sourceLang, targetLang));
   const modeLabel = mode === 'focus' ? 'Focus' : mode === 'translate' ? 'Translate' : 'Custom';
   const statusText = saveStatus === 'saving' ? 'Saving...' : saveStatus === 'saved' ? 'Saved' : 'Unsaved';
+
+  // Jika tidak ada notebookId dan bukan readOnly, tampilkan pesan
+  if (!notebookId && !readOnly) {
+    return (
+      <div className="space-y-3 max-w-5xl mx-auto">
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" onClick={onBack}><ArrowLeft className="h-5 w-5" /></Button>
+          <h1 className="text-xl font-bold">No Notebook Selected</h1>
+        </div>
+        <div className="bg-muted/50 border rounded-lg p-8 text-center">
+          <p className="text-muted-foreground">Please select a notebook from the library.</p>
+          <Button className="mt-4" onClick={onBack}>Back to Library</Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-3 max-w-5xl mx-auto">

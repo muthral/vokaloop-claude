@@ -24,6 +24,7 @@ import DeleteAccountPage from '@/pages/DeleteAccountPage';
 import DataDeletionPolicy from '@/pages/DataDeletionPolicy';
 import ProfilePage from '@/pages/ProfilePage';
 import LeaderboardPage from '@/pages/LeaderboardPage';
+import PublicNotebookPage from '@/pages/PublicNotebookPage';
 import Navbar from '@/components/Navbar';
 import { notebookRepository } from '@/services/notebookRepository';
 import { parseAudioBlocks, type AudioWord } from '@/utils/parseAudioBlocks';
@@ -322,17 +323,12 @@ export default function App() {
   };
 
   const handleStartQuest = async () => {
-    console.log('🟢 handleStartQuest called');
-    console.log('selectedCollections:', selectedCollections);
-    
     if (selectedCollections.length === 0) {
       setShowQuestSettings(true);
       return;
     }
-    
     await saveQuestCollections(selectedCollections);
     const notebook = await getRandomNotebookForQuest();
-    
     if (notebook) {
       setQuestNotebook(notebook);
       setIsQuestMode(true);
@@ -479,7 +475,7 @@ export default function App() {
           <div className="lg:w-full flex-shrink-0 border-l lg:border-l-0 lg:border-t border-muted-foreground/20 pl-4 lg:pl-0 lg:pt-4 space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Flame className="h-5 w-5 text-orange-500" />
+                <Flame className="h-4 w-4 text-orange-500" />
                 <p className="text-xs text-muted-foreground/90 uppercase tracking-wide font-semibold">Quest</p>
               </div>
               <Button
@@ -600,6 +596,30 @@ export default function App() {
 
   if (window.location.pathname === '/reset-password') {
     return <ResetPasswordPage />;
+  }
+
+  // Route: Public Notebook
+  if (window.location.pathname.startsWith('/notebook/')) {
+    const notebookId = window.location.pathname.replace('/notebook/', '');
+    return (
+      <main className="min-h-screen bg-background">
+        <Navbar
+          darkMode={darkMode}
+          onToggleDarkMode={toggleDarkMode}
+          currentPage={currentPage}
+          onNavigate={handleNavigate}
+          onNavigateToPage={navigateToPage}
+        />
+        <div className="max-w-full px-4 sm:px-12 lg:px-20 xl:px-28 py-4 sm:py-6">
+          <PublicNotebookPage
+            notebookId={notebookId}
+            onClose={() => {
+              window.history.back();
+            }}
+          />
+        </div>
+      </main>
+    );
   }
 
   if (loading) return (
@@ -798,7 +818,9 @@ export default function App() {
             onSavePrompt={() => setShowAuth(true)}
             onEdit={() => setReadingMode(false)}
             onStartQuiz={() => {
-              setLastQuizedId(activeNotebookId);
+              if (activeNotebookId) {
+                setLastQuizedId(activeNotebookId);
+              }
               setQuizNotebook(activeNotebook);
               setIsQuestMode(false);
               setPage('quiz');
@@ -811,7 +833,9 @@ export default function App() {
               setVocabWords(audioWords);
               setVocabText(audioWords.map(w => w.word).join('\n'));
               setIsFromNotebook(true);
-              setLastPlayedId(activeNotebookId);
+              if (activeNotebookId) {
+                setLastPlayedId(activeNotebookId);
+              }
               navigate('player');
             }}
             onNotebookSaved={handleNotebookSaved}

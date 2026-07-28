@@ -1,4 +1,4 @@
-// src/services/collection.ts
+// src/services/collection.ts (tambah fungsi toggle public collection)
 import { supabase } from '@/lib/supabase';
 import type { Collection } from '@/types';
 
@@ -92,6 +92,17 @@ export async function unpublishCollection(collectionId: string): Promise<void> {
     .update({ share_id: null, is_published: false })
     .eq('id', collectionId);
   if (error) throw error;
+}
+
+export async function togglePublicCollection(collectionId: string, isPublic: boolean): Promise<Collection> {
+  const { data, error } = await supabase
+    .from('collections')
+    .update({ is_published: isPublic })
+    .eq('id', collectionId)
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
 }
 
 export async function getCollectionByShareId(shareId: string): Promise<{ collection: any; notebooks: any[] } | null> {

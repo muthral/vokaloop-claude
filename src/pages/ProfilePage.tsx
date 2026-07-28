@@ -1,5 +1,4 @@
-// src/pages/ProfilePage.tsx 
-
+// src/pages/ProfilePage.tsx
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useUserStats } from '@/hooks/useUserStats';
@@ -10,7 +9,7 @@ import FollowButton from '@/components/FollowButton';
 import ReportModal from '@/pages/ReportModal';
 import { 
   Star, BookOpen, Medal, Flame, Diamond, 
-  Edit2, Check, X, Globe, User, Flag
+  Edit2, Check, X, Globe, User, Flag, Folder, ChevronDown, ChevronRight, Play
 } from 'lucide-react';
 import type { Notebook } from '@/types';
 
@@ -40,6 +39,9 @@ export default function ProfilePage() {
   const [editingUsername, setEditingUsername] = useState(false);
   const [usernameError, setUsernameError] = useState('');
   const [publicNotebooks, setPublicNotebooks] = useState<Notebook[]>([]);
+  const [publicCollections, setPublicCollections] = useState<any[]>([]);
+  const [expandedCollections, setExpandedCollections] = useState<Set<string>>(new Set());
+  const [collectionNotebooks, setCollectionNotebooks] = useState<Record<string, Notebook[]>>({});
   const [followerCount, setFollowerCount] = useState(0);
   const [followingCount, setFollowingCount] = useState(0);
   const [isFollowing, setIsFollowing] = useState(false);
@@ -49,6 +51,7 @@ export default function ProfilePage() {
   const [targetUserId, setTargetUserId] = useState<string>('');
   const [totalNotebooks, setTotalNotebooks] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [savedNotebooks, setSavedNotebooks] = useState<Set<string>>(new Set());
 
   const getUsernameFromUrl = () => {
     const path = window.location.pathname;
@@ -66,6 +69,103 @@ export default function ProfilePage() {
       fetchProfile();
     }
   }, [user, username]);
+
+  const toggleCollection = (collectionId: string) => {
+    setExpandedCollections(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(collectionId)) {
+        newSet.delete(collectionId);
+      } else {
+        newSet.add(collectionId);
+        if (!collectionNotebooks[collectionId]) {
+          fetchCollectionNotebooks(collectionId);
+        }
+      }
+      return newSet;
+    });
+  };
+
+  const fetchCollectionNotebooks = async (collectionId: string) => {
+    try {
+      const { data: notebookIds, error: linkError } = await supabase
+        .from('collection_notebooks')
+        .select('notebook_id')
+        .eq('collection_id', collectionId);
+
+      if (linkError || !notebookIds || notebookIds.length === 0) {
+        setCollectionNotebooks(prev => ({ ...prev, [collectionId]: [] }));
+        return;
+      }
+
+      const ids = notebookIds.map((item: any) => item.notebook_id);
+
+      const { data: notebooks, error: nbError } = await supabase
+        .from('notebooks')
+        .select('*')
+        .in('id', ids)
+        .eq('is_public', true)
+        .order('updated_at', { ascending: false });
+
+      if (nbError) {
+        console.error('Failed to fetch collection notebooks:', nbError);
+        setCollectionNotebooks(prev => ({ ...prev, [collectionId]: [] }));
+        return;
+      }
+
+      setCollectionNotebooks(prev => ({ ...prev, [collectionId]: notebooks || [] }));
+    } catch (err) {
+      console.error('Failed to fetch collection notebooks:', err);
+      setCollectionNotebooks(prev => ({ ...prev, [collectionId]: [] }));
+    }
+  };
+
+  const handleSaveNotebook = async (notebookId: string) => {
+    if (!user) {
+      window.dispatchEvent(new CustomEvent('open-auth'));
+      return;
+    }
+
+    try {
+      if (savedNotebooks.has(notebookId)) {
+        return;
+      }
+
+      const { data: notebook, error: fetchError } = await supabase
+        .from('notebooks')
+        .select('*')
+        .eq('id', notebookId)
+        .single();
+
+      if (fetchError || !notebook) {
+        console.error('Failed to fetch notebook:', fetchError);
+        return;
+      }
+
+      const { data: newNotebook, error: createError } = await supabase
+        .from('notebooks')
+        .insert({
+          user_id: user.id,
+          title: `${notebook.title} (copy)`,
+          mode: notebook.mode,
+          content: notebook.content,
+          sourceLang: notebook.sourceLang || 'en-US',
+          targetLang: notebook.targetLang || 'id-ID',
+          globalLang: notebook.globalLang || 'en-US',
+          is_public: false,
+        })
+        .select()
+        .single();
+
+      if (createError) {
+        console.error('Failed to save notebook:', createError);
+        return;
+      }
+
+      setSavedNotebooks(prev => new Set(prev).add(notebookId));
+    } catch (err) {
+      console.error('Failed to save notebook:', err);
+    }
+  };
 
   const fetchProfile = async () => {
     if (!user) {
@@ -145,6 +245,19 @@ export default function ProfilePage() {
       }
 
       setPublicNotebooks(notebooks || []);
+
+      const { data: collections, error: collectionsError } = await supabase
+        .from('collections')
+        .select('*')
+        .eq('user_id', targetId)
+        .eq('is_published', true)
+        .order('created_at', { ascending: false });
+
+      if (collectionsError) {
+        console.error('Failed to fetch public collections:', collectionsError);
+      }
+
+      setPublicCollections(collections || []);
 
       const { count: notebookCount, error: countError } = await supabase
         .from('notebooks')
@@ -305,10 +418,11 @@ export default function ProfilePage() {
     });
   }
   
-  // 🔥 PERBAIKI: maxCount adalah nilai tertinggi di data, minimal 10
   const maxCount = Math.max(...chartData.map(d => d.count), 10);
 
   const displayUsername = isOwnProfile ? usernameField : profileUser.username || `user_${profileUser.id.slice(0, 8)}`;
+
+  const hasPublicContent = publicCollections.length > 0 || publicNotebooks.length > 0;
 
   return (
     <div className="max-w-3xl mx-auto p-4 sm:p-6">
@@ -452,9 +566,8 @@ export default function ProfilePage() {
         <p className="text-sm font-semibold mb-3">Quiz Activity (Last 7 Days)</p>
         <div className="flex items-end gap-2 h-32">
           {chartData.map((data, index) => {
-            // 🔥 Hitung tinggi batang berdasarkan maxCount
             const heightPercent = maxCount > 0 ? (data.count / maxCount) * 100 : 0;
-            const height = Math.max(heightPercent, 6); // minimal 6% biar keliatan
+            const height = Math.max(heightPercent, 6);
             return (
               <div key={index} className="flex-1 flex flex-col items-center gap-1 h-full justify-end">
                 <div
@@ -469,11 +582,12 @@ export default function ProfilePage() {
         </div>
       </div>
 
+      {/* Public Collections & Notebooks */}
       <div className="mt-6">
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-lg font-semibold flex items-center gap-2 text-foreground">
             <Globe className="h-5 w-5 text-muted-foreground" />
-            Public Notebooks
+            Public
           </h2>
           {isOwnProfile && (
             <Button
@@ -486,31 +600,147 @@ export default function ProfilePage() {
           )}
         </div>
 
-        {publicNotebooks.length === 0 ? (
+        {!hasPublicContent ? (
           <div className="bg-card border rounded-xl p-8 text-center text-muted-foreground">
             <Globe className="h-8 w-8 mx-auto mb-2 text-muted-foreground/50" />
-            <p>{isOwnProfile ? 'No public notebooks yet' : 'No public notebooks'}</p>
+            <p>{isOwnProfile ? 'No public content yet' : 'No public content'}</p>
             <p className="text-sm">
-              {isOwnProfile ? 'Make a notebook public to share it with others' : 'This user hasn\'t shared any notebooks yet'}
+              {isOwnProfile ? 'Make a collection or notebook public to share it with others' : 'This user hasn\'t shared anything yet'}
             </p>
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-3">
+            {/* Public Collections */}
+            {publicCollections.map((collection) => {
+              const isExpanded = expandedCollections.has(collection.id);
+              const notebooksInCollection = collectionNotebooks[collection.id] || [];
+              const isLoading = collectionNotebooks[collection.id] === undefined;
+
+              return (
+                <div key={collection.id} className="bg-card border rounded-xl overflow-hidden shadow-sm">
+                  <button
+                    onClick={() => toggleCollection(collection.id)}
+                    className="w-full flex items-center justify-between p-4 hover:bg-muted/30 transition-colors"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      {isExpanded ? (
+                        <ChevronDown className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                      ) : (
+                        <ChevronRight className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                      )}
+                      <Folder className="h-5 w-5 text-amber-500 flex-shrink-0" />
+                      <div className="min-w-0">
+                        <p className="font-medium truncate text-left">{collection.name}</p>
+                        <p className="text-xs text-muted-foreground text-left">
+                          {collection.notebook_count || 0} notebooks
+                        </p>
+                      </div>
+                    </div>
+                    {!isExpanded && (
+                      <ChevronRight className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                    )}
+                  </button>
+
+                  {isExpanded && (
+                    <div className="border-t px-4 py-3 space-y-2">
+                      {isLoading ? (
+                        <div className="flex items-center justify-center py-4">
+                          <div className="animate-pulse text-sm text-muted-foreground">Loading notebooks...</div>
+                        </div>
+                      ) : notebooksInCollection.length === 0 ? (
+                        <p className="text-sm text-muted-foreground text-center py-4">No public notebooks in this collection</p>
+                      ) : (
+                        notebooksInCollection.map((nb) => (
+                          <div
+                            key={nb.id}
+                            className="flex items-center justify-between p-2 rounded-lg hover:bg-muted/30 transition-colors cursor-pointer"
+                            onClick={() => {
+                              window.location.href = `/notebook/${nb.id}`;
+                            }}
+                          >
+                            <div className="min-w-0 flex-1">
+                              <p className="text-sm font-medium truncate">{nb.title}</p>
+                              <p className="text-xs text-muted-foreground">{nb.mode}</p>
+                            </div>
+                            <div className="flex items-center gap-2 flex-shrink-0 ml-2">
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-8 w-8"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  console.log('Play:', nb.id);
+                                }}
+                              >
+                                <Play className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-8 text-xs"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleSaveNotebook(nb.id);
+                                }}
+                                disabled={savedNotebooks.has(nb.id)}
+                              >
+                                {savedNotebooks.has(nb.id) ? 'Saved' : 'Save'}
+                              </Button>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+
+            {/* Separator */}
+            {publicCollections.length > 0 && publicNotebooks.length > 0 && (
+              <div className="border-t border-muted/50 my-2" />
+            )}
+
+            {/* Public Notebooks (not in collections) */}
             {publicNotebooks.map((nb) => (
               <div
                 key={nb.id}
-                className="bg-card border rounded-xl p-3 flex items-center justify-between cursor-pointer hover:bg-muted/50 transition-colors"
+                className="bg-card border rounded-xl p-4 flex items-center justify-between shadow-sm cursor-pointer hover:bg-muted/30 transition-colors"
                 onClick={() => {
                   window.location.href = `/notebook/${nb.id}`;
                 }}
               >
                 <div className="min-w-0">
                   <p className="font-medium truncate">{nb.title}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {nb.mode} • {new Date(nb.updated_at).toLocaleDateString()}
-                  </p>
+                  <p className="text-xs text-muted-foreground">{nb.mode} • {new Date(nb.updated_at).toLocaleDateString()}</p>
                 </div>
-                <Globe className="h-4 w-4 text-muted-foreground flex-shrink-0 ml-2" />
+                <div className="flex items-center gap-2 flex-shrink-0 ml-2">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-8 w-8"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      console.log('Play:', nb.id);
+                    }}
+                  >
+                    <Play className="h-4 w-4" />
+                  </Button>
+                  {!isOwnProfile && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-8 text-xs"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleSaveNotebook(nb.id);
+                      }}
+                      disabled={savedNotebooks.has(nb.id)}
+                    >
+                      {savedNotebooks.has(nb.id) ? 'Saved' : 'Save'}
+                    </Button>
+                  )}
+                </div>
               </div>
             ))}
           </div>
