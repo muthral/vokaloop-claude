@@ -135,8 +135,8 @@ export function useQuest(userId: string | undefined, isPremium: boolean = false)
       });
 
       if (validNotebooks.length === 0) {
-        return { notebook: null, message: 'No notebooks with 5+ valid questions in selected collections.' };
-      }
+  return { notebook: null, message: 'No notebooks with min. 5 questions' };
+}
 
       let availableNotebooks = validNotebooks;
       if (!isPremium) {
