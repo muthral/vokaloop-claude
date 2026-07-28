@@ -2,7 +2,7 @@
 import { useState, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 
-export function useQuest(userId: string | undefined) {
+export function useQuest(userId: string | undefined, isPremium: boolean = false) {
   const [loading, setLoading] = useState(false);
 
   const getQuestCollections = useCallback(async () => {
@@ -34,16 +34,66 @@ export function useQuest(userId: string | undefined) {
     }
   }, [userId]);
 
+  const getTodayQuests = useCallback(async () => {
+    if (!userId) return { count: 0, notebookCounts: {} as Record<string, number> };
+    try {
+      const today = new Date().toISOString().split('T')[0];
+      const { data, error } = await supabase
+        .from('quest_history')
+        .select('notebook_id')
+        .eq('user_id', userId)
+        .gte('played_at', today)
+        .lt('played_at', today + 'T23:59:59.999Z');
+
+      if (error) {
+        console.error('Failed to fetch quest history:', error);
+        return { count: 0, notebookCounts: {} };
+      }
+
+      const notebookCounts: Record<string, number> = {};
+      (data || []).forEach((item: any) => {
+        notebookCounts[item.notebook_id] = (notebookCounts[item.notebook_id] || 0) + 1;
+      });
+
+      return { count: data?.length || 0, notebookCounts };
+    } catch (err) {
+      console.error('Failed to get today quests:', err);
+      return { count: 0, notebookCounts: {} };
+    }
+  }, [userId]);
+
+  const recordQuestPlay = useCallback(async (notebookId: string) => {
+    if (!userId) return;
+    try {
+      await supabase
+        .from('quest_history')
+        .insert({
+          user_id: userId,
+          notebook_id: notebookId,
+          played_at: new Date().toISOString(),
+        });
+    } catch (err) {
+      console.error('Failed to record quest play:', err);
+    }
+  }, [userId]);
+
+  const MAX_QUEST_PER_DAY = 10;
+  const MAX_NOTEBOOK_PER_DAY = 3;
+
   const getRandomNotebookForQuest = useCallback(async () => {
-    if (!userId) return null;
+    if (!userId) return { notebook: null, message: null };
+
     try {
       const collectionIds = await getQuestCollections();
-      console.log('🟢 getRandomNotebookForQuest called');
-      console.log('collectionIds:', collectionIds);
-      
       if (collectionIds.length === 0) {
-        console.log('No collections selected');
-        return null;
+        return { notebook: null, message: 'Please select a collection first.' };
+      }
+
+      const todayQuests = await getTodayQuests();
+      const totalQuestsToday = todayQuests.count;
+
+      if (!isPremium && totalQuestsToday >= MAX_QUEST_PER_DAY) {
+        return { notebook: null, message: 'You have reached the daily quest limit of 10.' };
       }
 
       const { data: notebookIds, error: linkError } = await supabase
@@ -51,14 +101,8 @@ export function useQuest(userId: string | undefined) {
         .select('notebook_id')
         .in('collection_id', collectionIds);
 
-      if (linkError) {
-        console.error('Failed to fetch notebook IDs:', linkError);
-        return null;
-      }
-
-      if (!notebookIds || notebookIds.length === 0) {
-        console.log('No notebooks in selected collections');
-        return null;
+      if (linkError || !notebookIds || notebookIds.length === 0) {
+        return { notebook: null, message: 'No notebooks in selected collections.' };
       }
 
       const ids = notebookIds.map((item: any) => item.notebook_id);
@@ -69,17 +113,10 @@ export function useQuest(userId: string | undefined) {
         .in('id', ids)
         .eq('user_id', userId);
 
-      if (nbError) {
-        console.error('Failed to fetch notebooks:', nbError);
-        return null;
+      if (nbError || !notebooks || notebooks.length === 0) {
+        return { notebook: null, message: 'No notebooks found.' };
       }
 
-      if (!notebooks || notebooks.length === 0) {
-        console.log('No notebooks found');
-        return null;
-      }
-
-      // Filter notebooks dengan minimal 5 audio blocks yang tidak kosong
       const validNotebooks = notebooks.filter((nb: any) => {
         if (!nb.content?.content) return false;
         let count = 0;
@@ -98,44 +135,44 @@ export function useQuest(userId: string | undefined) {
       });
 
       if (validNotebooks.length === 0) {
-        console.log('No notebooks with 5+ valid questions');
-        return null;
+        return { notebook: null, message: 'No notebooks with 5+ valid questions in selected collections.' };
       }
 
-      const randomIndex = Math.floor(Math.random() * validNotebooks.length);
-      console.log('Selected notebook:', validNotebooks[randomIndex].title);
-      return validNotebooks[randomIndex];
+      let availableNotebooks = validNotebooks;
+      if (!isPremium) {
+        availableNotebooks = validNotebooks.filter(nb => {
+          const count = todayQuests.notebookCounts[nb.id] || 0;
+          return count < MAX_NOTEBOOK_PER_DAY;
+        });
+      }
+
+      if (availableNotebooks.length === 0) {
+        return { notebook: null, message: 'All notebooks in selected collections have been played 3 times today. Try another collection.' };
+      }
+
+      const randomIndex = Math.floor(Math.random() * availableNotebooks.length);
+      return { notebook: availableNotebooks[randomIndex], message: null };
     } catch (err) {
       console.error('Failed to get random notebook:', err);
-      return null;
+      return { notebook: null, message: 'Failed to get quest. Please try again.' };
     }
-  }, [userId, getQuestCollections]);
+  }, [userId, isPremium, getQuestCollections, getTodayQuests]);
 
-  const addQuestPoints = useCallback(async (points: number) => {
-    if (!userId) return;
-    try {
-      const { data: current, error } = await supabase
-        .from('user_stats')
-        .select('total_points')
-        .eq('user_id', userId)
-        .single();
-
-      if (error || !current) return;
-
-      await supabase
-        .from('user_stats')
-        .update({ total_points: (current.total_points || 0) + points })
-        .eq('user_id', userId);
-    } catch (err) {
-      console.error('Failed to add quest points:', err);
+  const startQuest = useCallback(async () => {
+    const result = await getRandomNotebookForQuest();
+    if (result.notebook) {
+      await recordQuestPlay(result.notebook.id);
     }
-  }, [userId]);
+    return result;
+  }, [getRandomNotebookForQuest, recordQuestPlay]);
 
   return {
     getQuestCollections,
     saveQuestCollections,
     getRandomNotebookForQuest,
-    addQuestPoints,
+    startQuest,
+    getTodayQuests,
+    recordQuestPlay,
     loading,
   };
 }

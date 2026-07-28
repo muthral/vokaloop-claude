@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useDarkMode } from '@/hooks/useDarkMode';
+import { usePremium } from '@/hooks/usePremium';
 import { parseVocabulary } from '@/utils/parser';
 import { useSpeechPlayer } from '@/hooks/useSpeechPlayer';
 import { useWakeLock } from '@/hooks/useWakeLock';
@@ -49,6 +50,8 @@ const PAGE_PATHS: Record<Page, string> = {
 export default function App() {
   const { user, loading, signOut } = useAuth();
   const { darkMode, toggleDarkMode } = useDarkMode();
+  const { isPremium } = usePremium(user?.id);
+  const { startQuest } = useQuest(user?.id, isPremium);
   const [vocabText, setVocabText] = useState('');
   const [vocabWords, setVocabWords] = useState<AudioWord[]>([]);
   const [showAuth, setShowAuth] = useState(false);
@@ -84,8 +87,9 @@ export default function App() {
   const [collections, setCollections] = useState<any[]>([]);
   const [isQuestMode, setIsQuestMode] = useState(false);
   const [questNotebook, setQuestNotebook] = useState<Notebook | null>(null);
+  const [questMessage, setQuestMessage] = useState<string | null>(null);
 
-  const { getQuestCollections, saveQuestCollections, getRandomNotebookForQuest } = useQuest(user?.id);
+  const { getQuestCollections, saveQuestCollections } = useQuest(user?.id, isPremium);
 
   useEffect(() => {
     localStorage.setItem('vokaloop-current-page', currentPage);
@@ -323,19 +327,28 @@ export default function App() {
   };
 
   const handleStartQuest = async () => {
+    setQuestMessage(null);
+    
     if (selectedCollections.length === 0) {
       setShowQuestSettings(true);
       return;
     }
+    
     await saveQuestCollections(selectedCollections);
-    const notebook = await getRandomNotebookForQuest();
-    if (notebook) {
-      setQuestNotebook(notebook);
+    const result = await startQuest();
+    
+    if (result.message) {
+      setQuestMessage(result.message);
+      return;
+    }
+    
+    if (result.notebook) {
+      setQuestNotebook(result.notebook);
       setIsQuestMode(true);
-      setQuizNotebook(notebook);
+      setQuizNotebook(result.notebook);
       setPage('quiz');
     } else {
-      console.error('No notebook found for quest');
+      setQuestMessage('Failed to start quest. Please try again.');
     }
   };
 
@@ -350,17 +363,25 @@ export default function App() {
   };
 
   const handleQuestSettingsSave = async () => {
+    setQuestMessage(null);
     setShowQuestSettings(false);
+    
     if (selectedCollections.length > 0) {
       await saveQuestCollections(selectedCollections);
-      const notebook = await getRandomNotebookForQuest();
-      if (notebook) {
-        setQuestNotebook(notebook);
+      const result = await startQuest();
+      
+      if (result.message) {
+        setQuestMessage(result.message);
+        return;
+      }
+      
+      if (result.notebook) {
+        setQuestNotebook(result.notebook);
         setIsQuestMode(true);
-        setQuizNotebook(notebook);
+        setQuizNotebook(result.notebook);
         setPage('quiz');
       } else {
-        console.error('No notebook found for quest');
+        setQuestMessage('Failed to start quest. Please try again.');
       }
     }
   };
@@ -487,6 +508,12 @@ export default function App() {
                 <Settings className="h-3 w-3 text-muted-foreground" />
               </Button>
             </div>
+
+            {questMessage && (
+              <div className="text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 rounded-md border border-amber-200 dark:border-amber-800">
+                {questMessage}
+              </div>
+            )}
 
             {questActive ? (
               <div className="space-y-2">
