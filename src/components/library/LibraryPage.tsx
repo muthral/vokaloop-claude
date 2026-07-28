@@ -1,11 +1,12 @@
-// src/components/library/LibraryPage.tsx
+// src/components/library/LibraryPage.tsx (tambah props onTogglePublicCollection)
+
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useCollection } from '@/hooks/useCollection';
 import { notebookRepository } from '@/services/notebookRepository';
 import { publishNotebook, unpublishNotebook } from '@/services/notebook';
-import { publishCollection, unpublishCollection } from '@/services/collection';
+import { publishCollection, unpublishCollection, togglePublicCollection } from '@/services/collection';
 import NotebookCard from './NotebookCard';
 import CollectionList from './CollectionList';
 import ShareModal from './ShareModal';
@@ -102,6 +103,16 @@ export default function LibraryPage({
     if (col) setShareCollection(col);
   };
 
+  const handleTogglePublicCollection = async (id: string, isPublic: boolean) => {
+    try {
+      const updated = await togglePublicCollection(id, isPublic);
+      // Refresh collections
+      loadCollections();
+    } catch (err) {
+      console.error('Failed to toggle collection public:', err);
+    }
+  };
+
   const handlePublishNotebook = async () => {
     if (!shareNotebook) return;
     const shareId = await publishNotebook(shareNotebook.id);
@@ -181,6 +192,7 @@ export default function LibraryPage({
         onDrop={handleDropOnCollection}
         onReadNotebook={onReadNotebook}
         onShareCollection={handleShareCollection}
+        onTogglePublicCollection={handleTogglePublicCollection}
         onRemoveNotebook={handleRemoveFromCollection}
       />
 

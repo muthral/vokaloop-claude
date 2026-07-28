@@ -1,6 +1,7 @@
-// src/components/library/CollectionList.tsx
+// src/components/library/CollectionList.tsx (FULL - tambah tombol public collection)
+
 import { useState, useEffect, useRef } from 'react';
-import { Folder, FolderOpen, Pencil, Trash2, ChevronRight, Check, X, Share2, ChevronUp } from 'lucide-react';
+import { Folder, FolderOpen, Pencil, Trash2, ChevronRight, Check, X, Share2, ChevronUp, Globe } from 'lucide-react';
 import { Input } from '@/components/ui/input'; 
 import { Button } from '@/components/ui/button';
 import type { Collection, Notebook } from '@/types';
@@ -15,11 +16,22 @@ interface CollectionListProps {
   onDrop: (collectionId: string, notebookId: string) => void;
   onReadNotebook: (id: string) => void;
   onShareCollection: (id: string) => void;
+  onTogglePublicCollection: (id: string, isPublic: boolean) => void;
   onRemoveNotebook?: (collectionId: string, notebookId: string) => void;
 }
 
 export default function CollectionList({
-  collections, notebooks, collectionNotebooks, loading, onRename, onDelete, onDrop, onReadNotebook, onShareCollection, onRemoveNotebook
+  collections,
+  notebooks,
+  collectionNotebooks,
+  loading,
+  onRename,
+  onDelete,
+  onDrop,
+  onReadNotebook,
+  onShareCollection,
+  onTogglePublicCollection,
+  onRemoveNotebook,
 }: CollectionListProps) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -27,7 +39,6 @@ export default function CollectionList({
   const [dragOverId, setDragOverId] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
-  
   useEffect(() => {
     const onDragStart = () => {
       setIsDragging(true);
@@ -90,6 +101,11 @@ export default function CollectionList({
     setEditName('');
   };
 
+  const handleTogglePublic = (e: React.MouseEvent, collectionId: string, currentStatus: boolean) => {
+    e.stopPropagation();
+    onTogglePublicCollection(collectionId, !currentStatus);
+  };
+
   const getNotebooksInCol = (colId: string): Notebook[] => {
     const ids = collectionNotebooks[colId] || [];
     return ids.map(id => notebooks.find(n => n.id === id)).filter(Boolean) as Notebook[];
@@ -145,11 +161,33 @@ export default function CollectionList({
                 <span className="text-xs text-muted-foreground">({getNotebooksInCol(col.id).length})</span>
               </div>
               {editingId !== col.id && (
-                <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
-                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onShareCollection(col.id)}>
+                <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onShareCollection(col.id);
+                    }}
+                  >
                     <Share2 className="h-3 w-3" />
                   </Button>
-                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setEditingId(col.id); setEditName(col.name); }}>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className={`h-7 w-7 transition-colors ${col.is_published ? 'text-emerald-500' : 'text-muted-foreground'}`}
+                    onClick={(e) => handleTogglePublic(e, col.id, col.is_published || false)}
+                    title={col.is_published ? 'Make Private' : 'Make Public'}
+                  >
+                    <Globe className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7"
+                    onClick={() => { setEditingId(col.id); setEditName(col.name); }}
+                  >
                     <Pencil className="h-3 w-3" />
                   </Button>
                 </div>

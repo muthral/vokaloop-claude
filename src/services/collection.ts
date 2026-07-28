@@ -1,4 +1,4 @@
-// src/services/collection.ts (tambah fungsi toggle public collection)
+// src/services/collection.ts (tambah togglePublicCollection)
 import { supabase } from '@/lib/supabase';
 import type { Collection } from '@/types';
 
