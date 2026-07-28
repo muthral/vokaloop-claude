@@ -112,7 +112,7 @@ export default function LibraryPage({
         if (notebookIds.length > 0) {
           await supabase
             .from('notebooks')
-            .update({ is_public: true })
+            .update({ is_public: true, public_source: 'collection' })
             .in('id', notebookIds)
             .eq('user_id', userId);
         }
@@ -148,7 +148,7 @@ export default function LibraryPage({
             if (!isStillPublic) {
               await supabase
                 .from('notebooks')
-                .update({ is_public: false })
+                .update({ is_public: false, public_source: 'individual' })
                 .eq('id', notebookId)
                 .eq('user_id', userId);
             }

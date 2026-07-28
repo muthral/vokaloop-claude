@@ -120,9 +120,10 @@ export const notebookRepository = {
 
   async togglePublic(id: string, isPublic: boolean, userId?: string): Promise<Notebook> {
     if (isLoggedIn(userId) && !id.startsWith('local-')) {
+      const publicSource = isPublic ? 'individual' : 'individual';
       const { data, error } = await supabase
         .from('notebooks')
-        .update({ is_public: isPublic })
+        .update({ is_public: isPublic, public_source: publicSource })
         .eq('id', id)
         .select()
         .single();
@@ -132,8 +133,8 @@ export const notebookRepository = {
     return localNotebookHelper.update(id, { is_public: isPublic } as Partial<Notebook>);
   },
 
- async removeFromPublicView(notebookId: string, userId: string): Promise<void> {
-   const { data: collections, error: colError } = await supabase
+  async removeFromPublicView(notebookId: string, userId: string): Promise<void> {
+    const { data: collections, error: colError } = await supabase
       .from('collection_notebooks')
       .select('collection_id')
       .eq('notebook_id', notebookId);
@@ -146,7 +147,7 @@ export const notebookRepository = {
     if (collections && collections.length > 0) {
       const collectionIds = collections.map(c => c.collection_id);
       
-     const { data: publicCollections, error: pubError } = await supabase
+      const { data: publicCollections, error: pubError } = await supabase
         .from('collections')
         .select('id')
         .in('id', collectionIds)
@@ -157,15 +158,15 @@ export const notebookRepository = {
         return;
       }
 
-     if (publicCollections && publicCollections.length > 0) {
+      if (publicCollections && publicCollections.length > 0) {
         console.log('Notebook still in public collection, keeping public');
         return;
       }
     }
 
-   await supabase
+    await supabase
       .from('notebooks')
-      .update({ is_public: false })
+      .update({ is_public: false, public_source: 'individual' })
       .eq('id', notebookId)
       .eq('user_id', userId);
   },

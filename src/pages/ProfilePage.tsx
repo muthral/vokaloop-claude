@@ -248,11 +248,12 @@ export default function ProfilePage() {
         .maybeSingle();
 
       const { data: notebooks, error: notebooksError } = await supabase
-        .from('notebooks')
-        .select('*')
-        .eq('user_id', targetId)
-        .eq('is_public', true)
-        .order('updated_at', { ascending: false });
+  .from('notebooks')
+  .select('*')
+  .eq('user_id', targetId)
+  .eq('is_public', true)
+  .eq('public_source', 'individual')
+  .order('updated_at', { ascending: false });
 
       if (notebooksError) {
         console.error('Failed to fetch public notebooks:', notebooksError);

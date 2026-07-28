@@ -73,7 +73,6 @@ export async function removeNotebookFromCollectionPublicView(collectionId: strin
     .delete()
     .eq('collection_id', collectionId)
     .eq('notebook_id', notebookId);
-  
   if (error) throw error;
 }
 
