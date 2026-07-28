@@ -51,6 +51,7 @@ export default function App() {
   const { user, loading, signOut } = useAuth();
   const { darkMode, toggleDarkMode } = useDarkMode();
   const { isPremium } = usePremium(user?.id);
+  console.log('isPremium in useQuest:', isPremium);
   const { startQuest } = useQuest(user?.id, isPremium);
   const [vocabText, setVocabText] = useState('');
   const [vocabWords, setVocabWords] = useState<AudioWord[]>([]);
