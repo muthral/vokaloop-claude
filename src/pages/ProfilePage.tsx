@@ -557,12 +557,12 @@ export default function ProfilePage() {
         <p className="text-lg font-semibold text-foreground mb-3">Statistics</p>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="bg-card border rounded-xl p-4 text-center shadow-sm">
-            <Star className="h-5 w-5 text-amber-500 mx-auto mb-1" />
+            <Star className="h-5 w-5 text-rose-500 mx-auto mb-1" />
             <p className="text-xl font-bold">{stats?.total_points || 0}</p>
             <p className="text-[10px] text-muted-foreground uppercase">Points</p>
           </div>
           <div className="bg-card border rounded-xl p-4 text-center shadow-sm">
-            <BookOpen className="h-5 w-5 text-blue-500 mx-auto mb-1" />
+            <BookOpen className="h-5 w-5 text-rose-500 mx-auto mb-1" />
             <p className="text-xl font-bold">{totalNotebooks}</p>
             <p className="text-[10px] text-muted-foreground uppercase">Notebooks</p>
           </div>
