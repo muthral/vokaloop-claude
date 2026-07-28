@@ -1,7 +1,7 @@
 // src/pages/LeaderboardPage.tsx
 import { useAuth } from '@/hooks/useAuth';
 import { useLeaderboard } from '@/hooks/useLeaderboard';
-import { Trophy, User, ChevronUp, ChevronDown, Minus, Medal, Diamond } from 'lucide-react';
+import { Trophy, User, ChevronUp, ChevronDown, Minus, Medal, Gem } from 'lucide-react';
 
 const LEAGUE_NAMES: Record<number, string> = {
   1: 'Diamond',
@@ -11,7 +11,7 @@ const LEAGUE_NAMES: Record<number, string> = {
 };
 
 const LEAGUE_ICONS: Record<number, React.ReactNode> = {
-  1: <Diamond className="h-6 w-6 text-purple-500" />,
+  1: <Gem className="h-6 w-6 text-purple-500" />,
   2: <Medal className="h-6 w-6 text-amber-400" />,
   3: <Medal className="h-6 w-6 text-gray-400" />,
   4: <Medal className="h-6 w-6 text-amber-700" />,
