@@ -35,6 +35,7 @@ export function usePremium(userId: string | undefined) {
       setLoading(false);
       return;
     }
+    
     getSubscription(userId).then((sub) => {
       setIsPremium(sub?.status === 'active');
     }).catch(() => {
