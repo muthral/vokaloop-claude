@@ -93,7 +93,7 @@ export function useQuest(userId: string | undefined, isPremium: boolean = false)
       const totalQuestsToday = todayQuests.count;
 
       if (!isPremium && totalQuestsToday >= MAX_QUEST_PER_DAY) {
-        return { notebook: null, message: 'You have reached the daily quest limit of 10.' };
+        return { notebook: null, message: 'Daily limit reached (10/10). Try another quest tomorrow' };
       }
 
       const { data: notebookIds, error: linkError } = await supabase
@@ -147,7 +147,7 @@ export function useQuest(userId: string | undefined, isPremium: boolean = false)
       }
 
       if (availableNotebooks.length === 0) {
-        return { notebook: null, message: 'All notebooks in selected collections have been played 3 times today. Try another collection.' };
+        return { notebook: null, message: 'Quest unavailable. Try another collection.' };
       }
 
       const randomIndex = Math.floor(Math.random() * availableNotebooks.length);
