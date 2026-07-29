@@ -144,26 +144,23 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
 const today = new Date();
 const todayStr = formatDate(today);
 
-const yesterday = new Date(today);
-yesterday.setDate(yesterday.getDate() - 1);
-const yesterdayStr = formatDate(yesterday);
-
 const daily = current.daily_quiz_counts || {};
 daily[todayStr] = (daily[todayStr] || 0) + 1;
 
-let newStreakDays = current.streak_days || 0;
-let lastQuestDate = current.last_quest_date || null;
-
 if (isQuest) {
-          if (lastQuestDate === todayStr) {
-            newStreakDays = current.streak_days || 0;
-          } else if (lastQuestDate === yesterdayStr) {
-            newStreakDays = (current.streak_days || 0) + 1;
-          } else {
-            newStreakDays = 1;
-          }
-          lastQuestDate = todayStr;
-        }
+  const { error: streakError } = await supabase.rpc(
+    'update_user_streak',
+    {
+      p_user_id: userId,
+      p_today: todayStr,
+    }
+  );
+
+  if (streakError) {
+    console.error('Failed to update streak:', streakError);
+    return;
+  }
+}
 
         const newTotalQuizzes = (current.total_quizzes || 0) + 1;
 
@@ -181,12 +178,10 @@ if (pointError) {
 const { error: updateError } = await supabase
   .from('user_stats')
   .update({
-    total_quizzes: newTotalQuizzes,
-    daily_quiz_counts: daily,
-    streak_days: newStreakDays,
-    last_quest_date: lastQuestDate,
-    updated_at: new Date().toISOString(),
-  })
+  total_quizzes: newTotalQuizzes,
+  daily_quiz_counts: daily,
+  updated_at: new Date().toISOString(),
+})
   .eq('user_id', userId);
 
         if (updateError) {
@@ -195,9 +190,6 @@ const { error: updateError } = await supabase
         }
 
         console.log(`✅ Added ${points} points (${isQuest ? 'quest' : 'normal'} quiz)`);
-        if (isQuest) {
-          console.log(`🔥 Streak: ${newStreakDays} days`);
-        }
 
 
       } catch (err) {
