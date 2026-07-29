@@ -70,6 +70,11 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
   const scorePercent = total > 0 ? Math.round((correctCount / total) * 100) : 0;
 
   const handleSubmit = async () => {
+    // Di handleSubmit, sebelum update database:
+console.log('🔍 isQuest:', isQuest);
+console.log('🔍 userId:', userId);
+console.log('🔍 total:', total);
+console.log('🔍 scorePercent:', scorePercent);
     setSubmitted(true);
     localStorage.setItem(`quiz-score-${notebook.id}`, String(scorePercent));
 
@@ -264,6 +269,7 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
         <div className="flex justify-end gap-2">
           {!submitted ? (
             <Button onClick={handleSubmit} disabled={saving}><Send className="h-4 w-4 mr-1" /> Submit</Button>
+            
           ) : (
             <>
               <Button variant="outline" onClick={onBack}>Back to Library</Button>
