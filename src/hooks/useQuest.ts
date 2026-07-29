@@ -34,33 +34,38 @@ export function useQuest(userId: string | undefined, isPremium: boolean = false)
     }
   }, [userId]);
 
-  const getTodayQuests = useCallback(async () => {
-    if (!userId) return { count: 0, notebookCounts: {} as Record<string, number> };
-    try {
-      const today = new Date().toISOString().split('T')[0];
-      const { data, error } = await supabase
-        .from('quest_history')
-        .select('notebook_id')
-        .eq('user_id', userId)
-        .gte('played_at', today)
-        .lt('played_at', today + 'T23:59:59.999Z');
 
-      if (error) {
-        console.error('Failed to fetch quest history:', error);
-        return { count: 0, notebookCounts: {} };
-      }
+const getTodayQuests = useCallback(async () => {
+  if (!userId) return { count: 0, notebookCounts: {} as Record<string, number> };
+  try {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
 
-      const notebookCounts: Record<string, number> = {};
-      (data || []).forEach((item: any) => {
-        notebookCounts[item.notebook_id] = (notebookCounts[item.notebook_id] || 0) + 1;
-      });
+    const { data, error } = await supabase
+      .from('quest_history')
+      .select('notebook_id')
+      .eq('user_id', userId)
+      .gte('played_at', today.toISOString())
+      .lt('played_at', tomorrow.toISOString());
 
-      return { count: data?.length || 0, notebookCounts };
-    } catch (err) {
-      console.error('Failed to get today quests:', err);
+    if (error) {
+      console.error('Failed to fetch quest history:', error);
       return { count: 0, notebookCounts: {} };
     }
-  }, [userId]);
+
+    const notebookCounts: Record<string, number> = {};
+    (data || []).forEach((item: any) => {
+      notebookCounts[item.notebook_id] = (notebookCounts[item.notebook_id] || 0) + 1;
+    });
+
+    return { count: data?.length || 0, notebookCounts };
+  } catch (err) {
+    console.error('Failed to get today quests:', err);
+    return { count: 0, notebookCounts: {} };
+  }
+}, [userId]);
 
   const recordQuestPlay = useCallback(async (notebookId: string) => {
     if (!userId) return;
@@ -135,7 +140,7 @@ export function useQuest(userId: string | undefined, isPremium: boolean = false)
       });
 
       if (validNotebooks.length === 0) {
-  return { notebook: null, message: 'No notebooks with min. 5 questions' };
+  return { notebook: null, message: 'No notebooks with min. questions' };
 }
 
       let availableNotebooks = validNotebooks;
