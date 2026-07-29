@@ -22,6 +22,8 @@ export default function QuestResultModal({
 }: QuestResultModalProps) {
   const [displayPoints, setDisplayPoints] = useState(0);
 
+  console.log('🔵 QuestResultModal rendered, isOpen:', isOpen, 'isQuest:', isQuest, 'points:', points);
+
   useEffect(() => {
     if (!isOpen) {
       setDisplayPoints(0);
@@ -54,9 +56,11 @@ export default function QuestResultModal({
   }, [isOpen, points]);
 
   if (totalQuestions < 5) {
+    console.log('⚠️ totalQuestions < 5, modal tidak dirender');
     return null;
   }
 
+  // 🔥 Paksa munculin semua elemen kalo isQuest true
   const hasPoints = points > 0;
 
   return (
@@ -72,15 +76,18 @@ export default function QuestResultModal({
               <p className="text-sm text-muted-foreground">You earned</p>
               <div className="flex items-center gap-2">
                 <p className="text-4xl font-bold text-amber-500">{displayPoints}</p>
+                {/* 🔥 PAKSA TAMPILIN x5! kalo isQuest true */}
                 {isQuest && (
                   <span className="text-sm font-semibold text-purple-500 bg-purple-100 dark:bg-purple-900/30 px-2 py-0.5 rounded-full">
                     x5!
                   </span>
                 )}
               </div>
+              {/* 🔥 PAKSA TAMPILIN base score kalo isQuest true */}
               {isQuest && baseScore && (
                 <p className="text-xs text-muted-foreground">Base score: {baseScore} × 5</p>
               )}
+              {/* 🔥 PAKSA TAMPILIN quest bonus kalo isQuest true */}
               {isQuest && (
                 <p className="text-xs text-muted-foreground">🎯 Quest bonus!</p>
               )}
