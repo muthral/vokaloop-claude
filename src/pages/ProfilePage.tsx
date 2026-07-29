@@ -54,6 +54,7 @@ export default function ProfilePage() {
   const [totalNotebooks, setTotalNotebooks] = useState(0);
   const [loading, setLoading] = useState(true);
   const [savedNotebooks, setSavedNotebooks] = useState<Set<string>>(new Set());
+  const [hasCachedData, setHasCachedData] = useState(false);
 
   const getUsernameFromUrl = () => {
     const path = window.location.pathname;
@@ -65,6 +66,29 @@ export default function ProfilePage() {
   };
 
   const username = getUsernameFromUrl();
+
+  useEffect(() => {
+    const cached = localStorage.getItem('profile_cache');
+    if (cached) {
+      try {
+        const data = JSON.parse(cached);
+        if (data.userId === user?.id) {
+          setProfileUser(data.profileUser);
+          setDisplayName(data.displayName);
+          setUsernameField(data.usernameField);
+          setPublicNotebooks(data.publicNotebooks || []);
+          setPublicCollections(data.publicCollections || []);
+          setTotalNotebooks(data.totalNotebooks || 0);
+          setFollowerCount(data.followerCount || 0);
+          setFollowingCount(data.followingCount || 0);
+          setIsFollowing(data.isFollowing || false);
+          setHasCachedData(true);
+        }
+      } catch (e) {
+        console.error('Failed to parse profile cache:', e);
+      }
+    }
+  }, [user]);
 
   useEffect(() => {
     if (user) {
@@ -265,11 +289,18 @@ export default function ProfilePage() {
         await fetchStats();
       }
 
-      setPublicNotebooks(notebooksResult.data || []);
-      setPublicCollections(collectionsResult.data || []);
-      setTotalNotebooks(notebookCountResult.count || 0);
-      setFollowerCount(followersResult.count || 0);
-      setFollowingCount(followingResult.count || 0);
+      const newPublicNotebooks = notebooksResult.data || [];
+      const newPublicCollections = collectionsResult.data || [];
+      const newTotalNotebooks = notebookCountResult.count || 0;
+      const newFollowerCount = followersResult.count || 0;
+      const newFollowingCount = followingResult.count || 0;
+      const newIsFollowing = !isOwnProfile && followCheckResult.data;
+
+      setPublicNotebooks(newPublicNotebooks);
+      setPublicCollections(newPublicCollections);
+      setTotalNotebooks(newTotalNotebooks);
+      setFollowerCount(newFollowerCount);
+      setFollowingCount(newFollowingCount);
 
       if (!isOwnProfile && followCheckResult.data) {
         setIsFollowing(true);
@@ -305,6 +336,26 @@ export default function ProfilePage() {
         });
         setCollectionNotebooks(newCollectionNotebooks);
       }
+
+      localStorage.setItem('profile_cache', JSON.stringify({
+        userId: user.id,
+        profileUser: {
+          ...profileUser,
+          display_name: displayName,
+          username: usernameField
+        },
+        displayName,
+        usernameField,
+        publicNotebooks: newPublicNotebooks,
+        publicCollections: newPublicCollections,
+        totalNotebooks: newTotalNotebooks,
+        followerCount: newFollowerCount,
+        followingCount: newFollowingCount,
+        isFollowing: newIsFollowing,
+        timestamp: Date.now()
+      }));
+
+      setHasCachedData(true);
 
     } catch (err) {
       console.error('Failed to fetch profile:', err);
@@ -405,8 +456,32 @@ export default function ProfilePage() {
     window.history.back();
   };
 
-  if (loading || !profileUser) {
-    return null;
+  const isLoading = loading || !profileUser;
+
+  if (isLoading && !hasCachedData) {
+    return (
+      <div className="max-w-3xl mx-auto p-4 sm:p-6 animate-pulse">
+        <div className="flex items-center gap-4 pb-4 border-b border-muted/50">
+          <div className="h-16 w-16 rounded-full bg-muted" />
+          <div className="flex-1 space-y-2">
+            <div className="h-6 w-48 bg-muted rounded" />
+            <div className="h-4 w-32 bg-muted rounded" />
+          </div>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6">
+          {[1,2,3,4].map(i => (
+            <div key={i} className="h-24 bg-muted rounded-xl" />
+          ))}
+        </div>
+        <div className="h-16 bg-muted rounded-xl mt-4" />
+        <div className="h-32 bg-muted rounded-xl mt-4" />
+        <div className="h-24 bg-muted rounded-xl mt-4" />
+      </div>
+    );
+  }
+
+  if (isLoading && hasCachedData) {
+    // Data dari cache sudah tampil, fetch berjalan di background
   }
 
   const leagueName = LEAGUE_NAMES[stats?.current_league || 3] || 'Silver';
@@ -427,7 +502,7 @@ export default function ProfilePage() {
   
   const maxCount = Math.max(...chartData.map(d => d.count), 10);
 
-  const displayUsername = isOwnProfile ? usernameField : profileUser.username || `user_${profileUser.id.slice(0, 8)}`;
+  const displayUsername = isOwnProfile ? usernameField : profileUser?.username || `user_${profileUser?.id?.slice(0, 8) || ''}`;
 
   const hasPublicContent = publicCollections.length > 0 || publicNotebooks.length > 0;
 
