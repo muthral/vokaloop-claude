@@ -68,126 +68,127 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
   const correctCount = blankList.filter((b, i) => (answers[i] || '').trim().toLowerCase() === b.word.trim().toLowerCase()).length;
   const scorePercent = total > 0 ? Math.round((correctCount / total) * 100) : 0;
 
+  const handleSubmit = async () => {
+    setSubmitted(true);
+    localStorage.setItem(`quiz-score-${notebook.id}`, String(scorePercent));
 
-const handleSubmit = async () => {
-  console.log('🔍 isQuest:', isQuest);
-  console.log('🔍 userId:', userId);
-  console.log('🔍 total:', total);
-  console.log('🔍 scorePercent:', scorePercent);
+    let points = 0;
+    if (total >= 5 && userId) {
+      points = scorePercent;
+      if (isQuest) {
+        points = scorePercent * 5;
+      }
+      setEarnedPoints(points);
+      setBaseScore(scorePercent);
 
-  setSubmitted(true);
-  localStorage.setItem(`quiz-score-${notebook.id}`, String(scorePercent));
+      try {
+        setSaving(true);
+        
+        let current: any = null;
+        
+        const { data, error } = await supabase
+          .from('user_stats')
+          .select('total_points, total_quizzes, daily_quiz_counts, streak_days, last_quest_date')
+          .eq('user_id', userId)
+          .single();
 
-  let points = 0;
-  if (total >= 5 && userId) {
-    points = scorePercent;
-    if (isQuest) {
-      points = scorePercent * 5;
-    }
-    setEarnedPoints(points);
-    setBaseScore(scorePercent);
-
-    try {
-      setSaving(true);
-      
-      let current: any = null;
-      
-      const { data, error } = await supabase
-        .from('user_stats')
-        .select('total_points, total_quizzes, daily_quiz_counts, streak_days, last_quest_date')
-        .eq('user_id', userId)
-        .single();
-
-      if (error) {
-        if (error.code === 'PGRST116') {
-          await supabase
-            .from('user_stats')
-            .insert({ user_id: userId });
-          
-          const { data: newData, error: newError } = await supabase
-            .from('user_stats')
-            .select('total_points, total_quizzes, daily_quiz_counts, streak_days, last_quest_date')
-            .eq('user_id', userId)
-            .single();
-          
-          if (newError) {
-            console.error('Failed to fetch user stats after insert:', newError);
+        if (error) {
+          if (error.code === 'PGRST116') {
+            await supabase
+              .from('user_stats')
+              .insert({ user_id: userId, last_quest_date: null });
+            
+            const { data: newData, error: newError } = await supabase
+              .from('user_stats')
+              .select('total_points, total_quizzes, daily_quiz_counts, streak_days, last_quest_date')
+              .eq('user_id', userId)
+              .single();
+            
+            if (newError) {
+              console.error('Failed to fetch user stats after insert:', newError);
+              return;
+            }
+            current = newData;
+          } else {
+            console.error('Failed to fetch user stats:', error);
             return;
           }
-          current = newData;
         } else {
-          console.error('Failed to fetch user stats:', error);
+          current = data;
+        }
+
+        if (!current) {
+          console.error('User stats not found');
           return;
         }
-      } else {
-        current = data;
-      }
 
-      if (!current) {
-        console.error('User stats not found');
-        return;
-      }
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const todayStr = today.toISOString().split('T')[0];
+        
+        const daily = current.daily_quiz_counts || {};
+        daily[todayStr] = (daily[todayStr] || 0) + 1;
 
-      const today = new Date().toISOString().split('T')[0];
-      const daily = current.daily_quiz_counts || {};
-      daily[today] = (daily[today] || 0) + 1;
+        let newStreakDays = current.streak_days || 0;
+        let lastQuestDate = current.last_quest_date || null;
 
-      let newStreakDays = current.streak_days || 0;
-      let lastQuestDate = current.last_quest_date || null;
+        if (isQuest) {
+          const yesterday = new Date(today);
+          yesterday.setDate(yesterday.getDate() - 1);
+          const yesterdayStr = yesterday.toISOString().split('T')[0];
 
-      if (isQuest) {
-        const todayStr = new Date().toISOString().split('T')[0];
-        const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
-
-        if (lastQuestDate === todayStr) {
-          // Sudah quest hari ini, streak tetap
-        } else if (lastQuestDate === yesterday) {
-          newStreakDays = (current.streak_days || 0) + 1;
-        } else {
-          newStreakDays = 1;
+          if (lastQuestDate === todayStr) {
+            // Sudah quest hari ini, streak tetap
+            newStreakDays = current.streak_days || 0;
+          } else if (lastQuestDate === yesterdayStr) {
+            // Quest kemarin, streak +1
+            newStreakDays = (current.streak_days || 0) + 1;
+          } else {
+            // Quest hari ini pertama kali (atau setelah jeda), streak = 1
+            newStreakDays = 1;
+          }
+          lastQuestDate = todayStr;
         }
-        lastQuestDate = todayStr;
+
+        const newTotalPoints = (current.total_points || 0) + points;
+        const newTotalQuizzes = (current.total_quizzes || 0) + 1;
+
+        const { error: updateError } = await supabase
+          .from('user_stats')
+          .update({
+            total_points: newTotalPoints,
+            total_quizzes: newTotalQuizzes,
+            daily_quiz_counts: daily,
+            streak_days: newStreakDays,
+            last_quest_date: lastQuestDate,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('user_id', userId);
+
+        if (updateError) {
+          console.error('Failed to update user stats:', updateError);
+          return;
+        }
+
+        console.log(`✅ Added ${points} points (${isQuest ? 'quest' : 'normal'} quiz)`);
+        if (isQuest) {
+          console.log(`🔥 Streak: ${newStreakDays} days`);
+        }
+
+        if (isQuest && onQuestComplete) {
+          onQuestComplete(points);
+        }
+      } catch (err) {
+        console.error('Error in handleSubmit:', err);
+      } finally {
+        setSaving(false);
       }
-
-      const newTotalPoints = (current.total_points || 0) + points;
-      const newTotalQuizzes = (current.total_quizzes || 0) + 1;
-
-      const { error: updateError } = await supabase
-        .from('user_stats')
-        .update({
-          total_points: newTotalPoints,
-          total_quizzes: newTotalQuizzes,
-          daily_quiz_counts: daily,
-          streak_days: newStreakDays,
-          last_quest_date: lastQuestDate,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('user_id', userId);
-
-      if (updateError) {
-        console.error('Failed to update user stats:', updateError);
-        return;
-      }
-
-      console.log(`✅ Added ${points} points (${isQuest ? 'quest' : 'normal'} quiz)`);
-      if (isQuest) {
-        console.log(`🔥 Streak: ${newStreakDays} days`);
-      }
-
-      if (isQuest && onQuestComplete) {
-        onQuestComplete(points);
-      }
-    } catch (err) {
-      console.error('Error in handleSubmit:', err);
-    } finally {
-      setSaving(false);
     }
-  }
 
-  if (total >= 5) {
-    setShowResult(true);
-  }
-};
+    if (total >= 5) {
+      setShowResult(true);
+    }
+  };
 
   const handleCloseResult = () => {
     setShowResult(false);

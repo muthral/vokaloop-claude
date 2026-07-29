@@ -34,39 +34,37 @@ export function useQuest(userId: string | undefined, isPremium: boolean = false)
     }
   }, [userId]);
 
+  const getTodayQuests = useCallback(async () => {
+    if (!userId) return { count: 0, notebookCounts: {} as Record<string, number> };
+    try {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const tomorrow = new Date(today);
+      tomorrow.setDate(tomorrow.getDate() + 1);
 
+      const { data, error } = await supabase
+        .from('quest_history')
+        .select('notebook_id')
+        .eq('user_id', userId)
+        .gte('played_at', today.toISOString())
+        .lt('played_at', tomorrow.toISOString());
 
-const getTodayQuests = useCallback(async () => {
-  if (!userId) return { count: 0, notebookCounts: {} as Record<string, number> };
-  try {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
+      if (error) {
+        console.error('Failed to fetch quest history:', error);
+        return { count: 0, notebookCounts: {} };
+      }
 
-    const { data, error } = await supabase
-      .from('quest_history')
-      .select('notebook_id')
-      .eq('user_id', userId)
-      .gte('played_at', today.toISOString())
-      .lt('played_at', tomorrow.toISOString());
+      const notebookCounts: Record<string, number> = {};
+      (data || []).forEach((item: any) => {
+        notebookCounts[item.notebook_id] = (notebookCounts[item.notebook_id] || 0) + 1;
+      });
 
-    if (error) {
-      console.error('Failed to fetch quest history:', error);
+      return { count: data?.length || 0, notebookCounts };
+    } catch (err) {
+      console.error('Failed to get today quests:', err);
       return { count: 0, notebookCounts: {} };
     }
-
-    const notebookCounts: Record<string, number> = {};
-    (data || []).forEach((item: any) => {
-      notebookCounts[item.notebook_id] = (notebookCounts[item.notebook_id] || 0) + 1;
-    });
-
-    return { count: data?.length || 0, notebookCounts };
-  } catch (err) {
-    console.error('Failed to get today quests:', err);
-    return { count: 0, notebookCounts: {} };
-  }
-}, [userId]);
+  }, [userId]);
 
   const recordQuestPlay = useCallback(async (notebookId: string) => {
     if (!userId) return;
@@ -99,7 +97,7 @@ const getTodayQuests = useCallback(async () => {
       const totalQuestsToday = todayQuests.count;
 
       if (!isPremium && totalQuestsToday >= MAX_QUEST_PER_DAY) {
-        return { notebook: null, message: 'Daily limit reached (10/10). Try another quest tomorrow' };
+        return { notebook: null, message: 'Limit 10x reached. Do another quest tomorrow.' };
       }
 
       const { data: notebookIds, error: linkError } = await supabase
@@ -141,8 +139,8 @@ const getTodayQuests = useCallback(async () => {
       });
 
       if (validNotebooks.length === 0) {
-  return { notebook: null, message: 'No notebooks with min. questions' };
-}
+        return { notebook: null, message: 'Selected collections have no notebooks with 5+ questions.' };
+      }
 
       let availableNotebooks = validNotebooks;
       if (!isPremium) {
