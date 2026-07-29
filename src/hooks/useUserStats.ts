@@ -92,12 +92,19 @@ export function useUserStats(userId: string | undefined) {
     if (!userId) return;
 
     try {
-      const today = new Date().toISOString().split('T')[0];
-      const { data: current, error } = await supabase
-        .from('user_stats')
-        .select('total_quizzes, daily_quiz_counts')
-        .eq('user_id', userId)
-        .maybeSingle();
+  const formatDate = (date: Date) =>
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    }).format(date);
+
+  const today = formatDate(new Date());
+
+  const { data: current, error } = await supabase
+    .from('user_stats')
+    .select('total_quizzes, daily_quiz_counts')
+    .eq('user_id', userId)
+    .maybeSingle();
+
 
       if (error || !current) return;
 

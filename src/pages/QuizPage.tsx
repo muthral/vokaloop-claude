@@ -140,7 +140,7 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
   new Intl.DateTimeFormat('en-CA', {
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   }).format(date);
-  
+
 const today = new Date();
 const todayStr = formatDate(today);
 
@@ -165,20 +165,29 @@ if (isQuest) {
           lastQuestDate = todayStr;
         }
 
-        const newTotalPoints = (current.total_points || 0) + points;
         const newTotalQuizzes = (current.total_quizzes || 0) + 1;
 
-        const { error: updateError } = await supabase
-          .from('user_stats')
-          .update({
-            total_points: newTotalPoints,
-            total_quizzes: newTotalQuizzes,
-            daily_quiz_counts: daily,
-            streak_days: newStreakDays,
-            last_quest_date: lastQuestDate,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('user_id', userId);
+// tambah poin lewat database
+const { error: pointError } = await supabase.rpc('add_user_points', {
+  p_user_id: userId,
+  p_points: points,
+});
+
+if (pointError) {
+  console.error('Failed to add points:', pointError);
+  return;
+}
+
+const { error: updateError } = await supabase
+  .from('user_stats')
+  .update({
+    total_quizzes: newTotalQuizzes,
+    daily_quiz_counts: daily,
+    streak_days: newStreakDays,
+    last_quest_date: lastQuestDate,
+    updated_at: new Date().toISOString(),
+  })
+  .eq('user_id', userId);
 
         if (updateError) {
           console.error('Failed to update user stats:', updateError);
