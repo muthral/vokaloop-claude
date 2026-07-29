@@ -51,7 +51,6 @@ export default function App() {
   const { user, loading, signOut } = useAuth();
   const { darkMode, toggleDarkMode } = useDarkMode();
   const { isPremium } = usePremium(user?.id);
-  console.log('isPremium in useQuest:', isPremium);
   const { startQuest } = useQuest(user?.id, isPremium);
   const [vocabText, setVocabText] = useState('');
   const [vocabWords, setVocabWords] = useState<AudioWord[]>([]);
@@ -328,6 +327,9 @@ export default function App() {
   };
 
   const handleStartQuest = async () => {
+    console.log('🟢 handleStartQuest called');
+    console.log('🟢 isQuestMode before:', isQuestMode);
+    
     setQuestMessage(null);
     
     if (selectedCollections.length === 0) {
@@ -338,12 +340,15 @@ export default function App() {
     await saveQuestCollections(selectedCollections);
     const result = await startQuest();
     
+    console.log('🟢 startQuest result:', result);
+    
     if (result.message) {
       setQuestMessage(result.message);
       return;
     }
     
     if (result.notebook) {
+      console.log('🟢 Setting isQuestMode to true, notebook:', result.notebook.title);
       setQuestNotebook(result.notebook);
       setIsQuestMode(true);
       setQuizNotebook(result.notebook);
@@ -364,6 +369,7 @@ export default function App() {
   };
 
   const handleQuestSettingsSave = async () => {
+    console.log('🟢 handleQuestSettingsSave called');
     setQuestMessage(null);
     setShowQuestSettings(false);
     
@@ -394,7 +400,7 @@ export default function App() {
   };
 
   const handleQuestComplete = (points: number) => {
-    console.log('Quest complete! Points:', points);
+    console.log('🏁 Quest complete! Points:', points);
     setIsQuestMode(false);
     setQuestNotebook(null);
   };
@@ -510,12 +516,11 @@ export default function App() {
               </Button>
             </div>
 
-            
-{questMessage && (
-  <p className="text-xs text-amber-600 dark:text-amber-400">
-    {questMessage}
-  </p>
-)}
+            {questMessage && (
+              <div className="text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 rounded-md border border-amber-200 dark:border-amber-800">
+                {questMessage}
+              </div>
+            )}
 
             {questActive ? (
               <div className="space-y-2">
@@ -665,6 +670,7 @@ export default function App() {
           <QuizPage
             notebook={quizNotebook}
             onBack={() => {
+              console.log('🔙 QuizPage onBack called, isQuestMode:', isQuestMode);
               setQuizNotebook(null);
               setPage('library');
               setIsQuestMode(false);

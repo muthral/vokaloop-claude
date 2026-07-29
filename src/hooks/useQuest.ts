@@ -37,12 +37,17 @@ export function useQuest(userId: string | undefined, isPremium: boolean = false)
   const getTodayQuests = useCallback(async () => {
     if (!userId) return { count: 0, notebookCounts: {} as Record<string, number> };
     try {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const tomorrow = new Date(today);
+      tomorrow.setDate(tomorrow.getDate() + 1);
+
       const { data, error } = await supabase
         .from('quest_history')
         .select('notebook_id')
         .eq('user_id', userId)
-        .gte('played_at', 'NOW() AT TIME ZONE \'UTC\' AT TIME ZONE \'Asia/Jakarta\'::DATE')
-        .lt('played_at', 'NOW() AT TIME ZONE \'UTC\' AT TIME ZONE \'Asia/Jakarta\'::DATE + INTERVAL \'1 day\'');
+        .gte('played_at', today.toISOString())
+        .lt('played_at', tomorrow.toISOString());
 
       if (error) {
         console.error('Failed to fetch quest history:', error);

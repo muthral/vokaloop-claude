@@ -69,6 +69,11 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
   const scorePercent = total > 0 ? Math.round((correctCount / total) * 100) : 0;
 
   const handleSubmit = async () => {
+    console.log('🔍 isQuest:', isQuest);
+    console.log('🔍 userId:', userId);
+    console.log('🔍 total:', total);
+    console.log('🔍 scorePercent:', scorePercent);
+
     setSubmitted(true);
     localStorage.setItem(`quiz-score-${notebook.id}`, String(scorePercent));
 
@@ -138,13 +143,10 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
           const yesterdayStr = yesterday.toISOString().split('T')[0];
 
           if (lastQuestDate === todayStr) {
-            // Sudah quest hari ini, streak tetap
             newStreakDays = current.streak_days || 0;
           } else if (lastQuestDate === yesterdayStr) {
-            // Quest kemarin, streak +1
             newStreakDays = (current.streak_days || 0) + 1;
           } else {
-            // Quest hari ini pertama kali (atau setelah jeda), streak = 1
             newStreakDays = 1;
           }
           lastQuestDate = todayStr;
