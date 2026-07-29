@@ -185,10 +185,8 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
         if (isQuest) {
           console.log(`🔥 Streak: ${newStreakDays} days`);
         }
+        
 
-        if (isQuest && onQuestComplete) {
-          onQuestComplete(points);
-        }
       } catch (err) {
         console.error('Error in handleSubmit:', err);
       } finally {
@@ -204,7 +202,11 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
 
   const handleCloseResult = () => {
     setShowResult(false);
-  };
+
+    if (isQuest && onQuestComplete) {
+        onQuestComplete(earnedPoints);
+    }
+};
 
   const handleRetake = () => {
     setSubmitted(false);
