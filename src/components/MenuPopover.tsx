@@ -19,27 +19,23 @@ export default function MenuPopover({ isOpen, onClose, onNavigateToPage }: MenuP
   const [displayName, setDisplayName] = useState('');
   const [username, setUsername] = useState('');
   const [loadingProfile, setLoadingProfile] = useState(false);
-  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
-
-  // Load from localStorage on mount
+  
   useEffect(() => {
-    if (user) {
-      const cachedName = localStorage.getItem('profile_display_name');
-      const cachedUsername = localStorage.getItem('profile_username');
-      if (cachedName) setDisplayName(cachedName);
-      if (cachedUsername) setUsername(cachedUsername);
-      if (cachedName && cachedUsername) {
-        setHasLoadedOnce(true);
-      }
-    }
-  }, [user]);
+  if (user) {
+    const cachedName = localStorage.getItem('profile_display_name');
+    const cachedUsername = localStorage.getItem('profile_username');
 
-  useEffect(() => {
-    if (isOpen && user && !hasLoadedOnce) {
-      setLoadingProfile(true);
-      fetchProfile();
-    }
-  }, [isOpen, user, hasLoadedOnce]);
+    if (cachedName) setDisplayName(cachedName);
+    if (cachedUsername) setUsername(cachedUsername);
+  }
+}, [user]);
+
+useEffect(() => {
+  if (isOpen && user) {
+    setLoadingProfile(true);
+    fetchProfile();
+  }
+}, [isOpen, user]);
 
   const fetchProfile = async () => {
     if (!user) return;
@@ -59,11 +55,11 @@ export default function MenuPopover({ isOpen, onClose, onNavigateToPage }: MenuP
       const uname = data?.username || `user_${user.id.slice(0, 8)}`;
       
       setDisplayName(name);
-      setUsername(uname);
-      setHasLoadedOnce(true);
-      
-      localStorage.setItem('profile_display_name', name);
-      localStorage.setItem('profile_username', uname);
+setUsername(uname);
+
+localStorage.setItem('profile_display_name', name);
+localStorage.setItem('profile_username', uname);
+
     } catch (err) {
       console.error('Failed to fetch profile:', err);
     } finally {
