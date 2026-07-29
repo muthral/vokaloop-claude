@@ -190,6 +190,11 @@ export default function ProfilePage() {
     setLoading(true);
 
     try {
+      // Di fetchProfile awal:
+console.time('fetchProfile');
+
+// Di akhir fetchProfile:
+console.timeEnd('fetchProfile');
       let targetId: string;
       let targetUsername: string;
 
