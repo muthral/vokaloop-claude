@@ -668,6 +668,7 @@ export default function App() {
       <main className="min-h-screen bg-background">
         <div className="max-w-3xl mx-auto p-4 sm:p-6">
           <QuizPage
+            key={quizNotebook.id + (isQuestMode ? '-quest' : '-quiz')}
             notebook={quizNotebook}
             onBack={() => {
               console.log('🔙 QuizPage onBack called, isQuestMode:', isQuestMode);
