@@ -102,7 +102,7 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
         
         const { data, error } = await supabase
           .from('user_stats')
-          .select('total_points, total_quizzes, daily_quiz_counts, streak_days, last_quest_date')
+          .select('total_points, total_quizzes, daily_quiz_counts, streak_days, last_quest_date, updated_at')
           .eq('user_id', userId)
           .single();
 
@@ -137,8 +137,10 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
         }
 
         const formatDate = (date: Date) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-
+  new Intl.DateTimeFormat('en-CA', {
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  }).format(date);
+  
 const today = new Date();
 const todayStr = formatDate(today);
 
