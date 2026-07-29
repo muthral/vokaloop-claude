@@ -1,10 +1,11 @@
 // src/pages/QuizPage.tsx
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { ArrowLeft, Send, Repeat } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { Notebook } from '@/types';
 import QuestResultModal from './QuestResultModal';
 import { supabase } from '@/lib/supabase';
+
 
 interface QuizPageProps {
   notebook: Notebook;
@@ -21,6 +22,14 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
   const [earnedPoints, setEarnedPoints] = useState(0);
   const [baseScore, setBaseScore] = useState(0);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    console.log("QuizPage MOUNT");
+
+    return () => {
+        console.log("QuizPage UNMOUNT");
+    };
+}, []);
 
   function replaceBlocks(node: any): any {
     if (!node) return node;
