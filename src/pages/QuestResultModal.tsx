@@ -22,7 +22,6 @@ export default function QuestResultModal({
 }: QuestResultModalProps) {
   const [displayPoints, setDisplayPoints] = useState(0);
 
-  // 🔥 Log untuk debug
   console.log('🔵 QuestResultModal props:', { isOpen, isQuest, points, baseScore, totalQuestions });
 
   useEffect(() => {

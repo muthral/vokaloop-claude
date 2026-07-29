@@ -189,7 +189,7 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
 
     if (total >= 5) {
       console.log('🎉 Setting showResult to true');
-  setShowResult(true);
+      setShowResult(true);
     }
   };
 
@@ -307,6 +307,7 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
       </div>
 
       <QuestResultModal
+        key={isQuest ? 'quest' : 'quiz'}
         isOpen={showResult}
         onClose={handleCloseResult}
         points={earnedPoints}
