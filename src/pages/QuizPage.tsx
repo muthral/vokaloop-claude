@@ -68,6 +68,7 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
   const correctCount = blankList.filter((b, i) => (answers[i] || '').trim().toLowerCase() === b.word.trim().toLowerCase()).length;
   const scorePercent = total > 0 ? Math.round((correctCount / total) * 100) : 0;
 
+
 const handleSubmit = async () => {
   console.log('🔍 isQuest:', isQuest);
   console.log('🔍 userId:', userId);
@@ -90,7 +91,6 @@ const handleSubmit = async () => {
       setSaving(true);
       
       let current: any = null;
-      let fetchError: any = null;
       
       const { data, error } = await supabase
         .from('user_stats')
@@ -188,6 +188,7 @@ const handleSubmit = async () => {
     setShowResult(true);
   }
 };
+
   const handleCloseResult = () => {
     setShowResult(false);
   };

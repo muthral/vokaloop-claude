@@ -35,6 +35,7 @@ export function useQuest(userId: string | undefined, isPremium: boolean = false)
   }, [userId]);
 
 
+
 const getTodayQuests = useCallback(async () => {
   if (!userId) return { count: 0, notebookCounts: {} as Record<string, number> };
   try {
