@@ -185,7 +185,7 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
         if (isQuest) {
           console.log(`🔥 Streak: ${newStreakDays} days`);
         }
-        
+
 
       } catch (err) {
         console.error('Error in handleSubmit:', err);
@@ -202,10 +202,6 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
 
   const handleCloseResult = () => {
     setShowResult(false);
-
-    if (isQuest && onQuestComplete) {
-        onQuestComplete(earnedPoints);
-    }
 };
 
   const handleRetake = () => {
@@ -310,7 +306,18 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
             <Button onClick={handleSubmit} disabled={saving}><Send className="h-4 w-4 mr-1" /> Submit</Button>
           ) : (
             <>
-              <Button variant="outline" onClick={onBack}>Back to Library</Button>
+              <Button
+  variant="outline"
+  onClick={() => {
+    if (isQuest && onQuestComplete) {
+      onQuestComplete(earnedPoints);
+    }
+
+    onBack();
+  }}
+>
+                Back to Library
+                </Button>
               <Button variant="outline" onClick={handleRetake}><Repeat className="h-4 w-4 mr-1" /> Retake</Button>
             </>
           )}
