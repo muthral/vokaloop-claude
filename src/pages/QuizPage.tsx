@@ -1,5 +1,4 @@
-// src/pages/QuizPage.tsx (FULL - streak berfungsi)
-
+// src/pages/QuizPage.tsx
 import { useState } from 'react';
 import { ArrowLeft, Send, Repeat } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -70,11 +69,11 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
   const scorePercent = total > 0 ? Math.round((correctCount / total) * 100) : 0;
 
   const handleSubmit = async () => {
-    // Di handleSubmit, sebelum update database:
-console.log('🔍 isQuest:', isQuest);
-console.log('🔍 userId:', userId);
-console.log('🔍 total:', total);
-console.log('🔍 scorePercent:', scorePercent);
+    console.log('🔍 isQuest:', isQuest);
+    console.log('🔍 userId:', userId);
+    console.log('🔍 total:', total);
+    console.log('🔍 scorePercent:', scorePercent);
+
     setSubmitted(true);
     localStorage.setItem(`quiz-score-${notebook.id}`, String(scorePercent));
 
@@ -90,19 +89,42 @@ console.log('🔍 scorePercent:', scorePercent);
       try {
         setSaving(true);
         
-        const { data: current, error: fetchError } = await supabase
+        let current: any = null;
+        let fetchError: any = null;
+        
+        const { data, error } = await supabase
           .from('user_stats')
           .select('total_points, total_quizzes, daily_quiz_counts, streak_days, updated_at')
           .eq('user_id', userId)
           .single();
 
-        if (fetchError) {
-          console.error('❌ Failed to fetch user stats:', fetchError);
-          return;
+        if (error) {
+          if (error.code === 'PGRST116') {
+            await supabase
+              .from('user_stats')
+              .insert({ user_id: userId });
+            
+            const { data: newData, error: newError } = await supabase
+              .from('user_stats')
+              .select('total_points, total_quizzes, daily_quiz_counts, streak_days, updated_at')
+              .eq('user_id', userId)
+              .single();
+            
+            if (newError) {
+              console.error('Failed to fetch user stats after insert:', newError);
+              return;
+            }
+            current = newData;
+          } else {
+            console.error('Failed to fetch user stats:', error);
+            return;
+          }
+        } else {
+          current = data;
         }
 
         if (!current) {
-          console.error('❌ User stats not found');
+          console.error('User stats not found');
           return;
         }
 
@@ -110,7 +132,6 @@ console.log('🔍 scorePercent:', scorePercent);
         const daily = current.daily_quiz_counts || {};
         daily[today] = (daily[today] || 0) + 1;
 
-        // 🎯 Streak: hanya untuk quest
         let newStreakDays = current.streak_days || 0;
         if (isQuest) {
           const lastDate = current.updated_at ? new Date(current.updated_at).toDateString() : null;
@@ -118,7 +139,6 @@ console.log('🔍 scorePercent:', scorePercent);
           const yesterday = new Date(Date.now() - 86400000).toDateString();
 
           if (lastDate === todayStr) {
-            // Sudah quest hari ini, streak tetap
           } else if (lastDate === yesterday) {
             newStreakDays = (current.streak_days || 0) + 1;
           } else {
@@ -141,7 +161,7 @@ console.log('🔍 scorePercent:', scorePercent);
           .eq('user_id', userId);
 
         if (updateError) {
-          console.error('❌ Failed to update user stats:', updateError);
+          console.error('Failed to update user stats:', updateError);
           return;
         }
 
@@ -150,8 +170,11 @@ console.log('🔍 scorePercent:', scorePercent);
           console.log(`🔥 Streak: ${newStreakDays} days`);
         }
 
+        if (isQuest && onQuestComplete) {
+          onQuestComplete(points);
+        }
       } catch (err) {
-        console.error('❌ Error in handleSubmit:', err);
+        console.error('Error in handleSubmit:', err);
       } finally {
         setSaving(false);
       }
@@ -164,9 +187,6 @@ console.log('🔍 scorePercent:', scorePercent);
 
   const handleCloseResult = () => {
     setShowResult(false);
-    if (isQuest && onQuestComplete && earnedPoints > 0) {
-      onQuestComplete(earnedPoints);
-    }
   };
 
   const handleRetake = () => {
@@ -269,7 +289,6 @@ console.log('🔍 scorePercent:', scorePercent);
         <div className="flex justify-end gap-2">
           {!submitted ? (
             <Button onClick={handleSubmit} disabled={saving}><Send className="h-4 w-4 mr-1" /> Submit</Button>
-            
           ) : (
             <>
               <Button variant="outline" onClick={onBack}>Back to Library</Button>
