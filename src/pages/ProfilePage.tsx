@@ -30,9 +30,6 @@ const LEAGUE_COLORS: Record<number, string> = {
 };
 
 export default function ProfilePage() {
-  console.time('🟢 ProfilePage mount');
-  console.log('🟢 ProfilePage render start');
-
   const { user } = useAuth();
   const { stats, loading: statsLoading, fetchStats } = useUserStats(user?.id);
   const [profileUser, setProfileUser] = useState<any>(null);
@@ -70,7 +67,6 @@ export default function ProfilePage() {
   const username = getUsernameFromUrl();
 
   useEffect(() => {
-    console.log('🟢 useEffect - user or username changed');
     if (user) {
       fetchProfile();
     }
@@ -92,7 +88,6 @@ export default function ProfilePage() {
   };
 
   const fetchCollectionNotebooks = async (collectionId: string) => {
-    console.time('🟢 fetchCollectionNotebooks');
     try {
       const { data: notebookIds, error: linkError } = await supabase
         .from('collection_notebooks')
@@ -101,7 +96,6 @@ export default function ProfilePage() {
 
       if (linkError || !notebookIds || notebookIds.length === 0) {
         setCollectionNotebooks(prev => ({ ...prev, [collectionId]: [] }));
-        console.timeEnd('🟢 fetchCollectionNotebooks');
         return;
       }
 
@@ -117,7 +111,6 @@ export default function ProfilePage() {
       if (nbError) {
         console.error('Failed to fetch collection notebooks:', nbError);
         setCollectionNotebooks(prev => ({ ...prev, [collectionId]: [] }));
-        console.timeEnd('🟢 fetchCollectionNotebooks');
         return;
       }
 
@@ -126,7 +119,6 @@ export default function ProfilePage() {
       console.error('Failed to fetch collection notebooks:', err);
       setCollectionNotebooks(prev => ({ ...prev, [collectionId]: [] }));
     }
-    console.timeEnd('🟢 fetchCollectionNotebooks');
   };
 
   const handleRemoveFromPublicView = async (notebookId: string) => {
@@ -190,19 +182,14 @@ export default function ProfilePage() {
   };
 
   const fetchProfile = async () => {
-    console.time('🟢 fetchProfile');
-    console.log('🟢 fetchProfile started');
-    
     if (!user) {
       setLoading(false);
-      console.timeEnd('🟢 fetchProfile');
       return;
     }
 
     setLoading(true);
 
     try {
-      console.time('🟢 query-profiles');
       let targetId: string;
       let targetUsername: string;
 
@@ -216,8 +203,6 @@ export default function ProfilePage() {
         if (profileError || !profileData) {
           console.error('User not found');
           setLoading(false);
-          console.timeEnd('🟢 query-profiles');
-          console.timeEnd('🟢 fetchProfile');
           return;
         }
 
@@ -240,8 +225,6 @@ export default function ProfilePage() {
         if (profileError) {
           console.error('Failed to fetch profile:', profileError);
           setLoading(false);
-          console.timeEnd('🟢 query-profiles');
-          console.timeEnd('🟢 fetchProfile');
           return;
         }
 
@@ -252,64 +235,55 @@ export default function ProfilePage() {
       }
 
       setTargetUserId(targetId);
-      console.timeEnd('🟢 query-profiles');
 
       if (isOwnProfile) {
         setTempName(displayName);
         setTempUsername(usernameField);
       }
 
-      console.time('🟢 query-user_stats');
-      const { data: statsData } = await supabase
-        .from('user_stats')
-        .select('*')
-        .eq('user_id', targetId)
-        .single();
-      console.timeEnd('🟢 query-user_stats');
+      const [
+        statsResult,
+        notebooksResult,
+        collectionsResult,
+        notebookCountResult,
+        followersResult,
+        followingResult,
+        followCheckResult
+      ] = await Promise.all([
+        supabase.from('user_stats').select('*').eq('user_id', targetId).single(),
+        supabase.from('notebooks').select('*').eq('user_id', targetId).eq('is_public', true).eq('public_source', 'individual').order('updated_at', { ascending: false }),
+        supabase.from('collections').select('*').eq('user_id', targetId).eq('is_published', true).order('created_at', { ascending: false }),
+        supabase.from('notebooks').select('*', { count: 'exact', head: true }).eq('user_id', targetId),
+        supabase.from('follows').select('*', { count: 'exact', head: true }).eq('following_id', targetId),
+        supabase.from('follows').select('*', { count: 'exact', head: true }).eq('follower_id', targetId),
+        !isOwnProfile 
+          ? supabase.from('follows').select('id').eq('follower_id', user.id).eq('following_id', targetId).maybeSingle()
+          : Promise.resolve({ data: null, error: null })
+      ]);
 
-      console.time('🟢 query-notebooks-public');
-      const { data: notebooks, error: notebooksError } = await supabase
-        .from('notebooks')
-        .select('*')
-        .eq('user_id', targetId)
-        .eq('is_public', true)
-        .eq('public_source', 'individual')
-        .order('updated_at', { ascending: false });
-      console.timeEnd('🟢 query-notebooks-public');
-
-      if (notebooksError) {
-        console.error('Failed to fetch public notebooks:', notebooksError);
+      if (statsResult.data) {
+        await fetchStats();
       }
 
-      setPublicNotebooks(notebooks || []);
+      setPublicNotebooks(notebooksResult.data || []);
+      setPublicCollections(collectionsResult.data || []);
+      setTotalNotebooks(notebookCountResult.count || 0);
+      setFollowerCount(followersResult.count || 0);
+      setFollowingCount(followingResult.count || 0);
 
-      console.time('🟢 query-collections-public');
-      const { data: collections, error: collectionsError } = await supabase
-        .from('collections')
-        .select('*')
-        .eq('user_id', targetId)
-        .eq('is_published', true)
-        .order('created_at', { ascending: false });
-      console.timeEnd('🟢 query-collections-public');
-
-      if (collectionsError) {
-        console.error('Failed to fetch public collections:', collectionsError);
+      if (!isOwnProfile && followCheckResult.data) {
+        setIsFollowing(true);
       }
 
-      setPublicCollections(collections || []);
-
-      // Pre-fetch collection notebooks
-      if (collections && collections.length > 0) {
-        console.time('🟢 query-collection-notebooks');
-        for (const col of collections) {
+      if (collectionsResult.data && collectionsResult.data.length > 0) {
+        const collectionNotebooksPromises = collectionsResult.data.map(async (col: any) => {
           const { data: notebookIds, error: linkError } = await supabase
             .from('collection_notebooks')
             .select('notebook_id')
             .eq('collection_id', col.id);
 
           if (linkError || !notebookIds || notebookIds.length === 0) {
-            setCollectionNotebooks(prev => ({ ...prev, [col.id]: [] }));
-            continue;
+            return { id: col.id, notebooks: [] };
           }
 
           const ids = notebookIds.map((item: any) => item.notebook_id);
@@ -321,63 +295,21 @@ export default function ProfilePage() {
             .eq('is_public', true)
             .order('updated_at', { ascending: false });
 
-          setCollectionNotebooks(prev => ({ ...prev, [col.id]: nbData || [] }));
-        }
-        console.timeEnd('🟢 query-collection-notebooks');
-      }
+          return { id: col.id, notebooks: nbData || [] };
+        });
 
-      console.time('🟢 query-notebook-count');
-      const { count: notebookCount, error: countError } = await supabase
-        .from('notebooks')
-        .select('*', { count: 'exact', head: true })
-        .eq('user_id', targetId);
-      console.timeEnd('🟢 query-notebook-count');
-
-      if (countError) {
-        console.error('Failed to count notebooks:', countError);
-      }
-
-      setTotalNotebooks(notebookCount || 0);
-
-      console.time('🟢 query-followers');
-      const { count: fCount } = await supabase
-        .from('follows')
-        .select('*', { count: 'exact', head: true })
-        .eq('following_id', targetId);
-      console.timeEnd('🟢 query-followers');
-
-      console.time('🟢 query-following');
-      const { count: fgCount } = await supabase
-        .from('follows')
-        .select('*', { count: 'exact', head: true })
-        .eq('follower_id', targetId);
-      console.timeEnd('🟢 query-following');
-
-      setFollowerCount(fCount || 0);
-      setFollowingCount(fgCount || 0);
-
-      if (!isOwnProfile) {
-        console.time('🟢 query-follow-check');
-        const { data: followData } = await supabase
-          .from('follows')
-          .select('id')
-          .eq('follower_id', user.id)
-          .eq('following_id', targetId)
-          .maybeSingle();
-        console.timeEnd('🟢 query-follow-check');
-
-        setIsFollowing(!!followData);
-      }
-
-      if (statsData) {
-        await fetchStats();
+        const results = await Promise.all(collectionNotebooksPromises);
+        const newCollectionNotebooks: Record<string, Notebook[]> = {};
+        results.forEach((result) => {
+          newCollectionNotebooks[result.id] = result.notebooks;
+        });
+        setCollectionNotebooks(newCollectionNotebooks);
       }
 
     } catch (err) {
       console.error('Failed to fetch profile:', err);
     } finally {
       setLoading(false);
-      console.timeEnd('🟢 fetchProfile');
     }
   };
 
@@ -473,10 +405,7 @@ export default function ProfilePage() {
     window.history.back();
   };
 
-  console.log('🟢 Before loading check, loading:', loading, 'profileUser:', profileUser);
-
   if (loading || !profileUser) {
-    console.log('🟢 Loading or no profileUser, returning null');
     return null;
   }
 
@@ -503,9 +432,6 @@ export default function ProfilePage() {
   const hasPublicContent = publicCollections.length > 0 || publicNotebooks.length > 0;
 
   const showXButtons = isOwnProfile;
-
-  console.log('🟢 Rendering profile content');
-  console.timeEnd('🟢 ProfilePage mount');
 
   return (
     <div className="max-w-3xl mx-auto p-4 sm:p-6">
