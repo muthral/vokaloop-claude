@@ -9,7 +9,7 @@ import FollowButton from '@/components/FollowButton';
 import ReportModal from '@/pages/ReportModal';
 import { 
   Star, BookOpen, Medal, Flame, Gem, 
-  Edit2, Check, X, Globe, User, Folder, ChevronDown, ChevronRight, Play,
+  Edit2, Check, X, Globe, User, Flag, Folder, ChevronDown, ChevronRight, Play, Trash2
 } from 'lucide-react';
 import type { Notebook } from '@/types';
 import { notebookRepository } from '@/services/notebookRepository';
@@ -30,6 +30,9 @@ const LEAGUE_COLORS: Record<number, string> = {
 };
 
 export default function ProfilePage() {
+  console.time('🟢 ProfilePage mount');
+  console.log('🟢 ProfilePage render start');
+
   const { user } = useAuth();
   const { stats, loading: statsLoading, fetchStats } = useUserStats(user?.id);
   const [profileUser, setProfileUser] = useState<any>(null);
@@ -67,6 +70,7 @@ export default function ProfilePage() {
   const username = getUsernameFromUrl();
 
   useEffect(() => {
+    console.log('🟢 useEffect - user or username changed');
     if (user) {
       fetchProfile();
     }
@@ -88,6 +92,7 @@ export default function ProfilePage() {
   };
 
   const fetchCollectionNotebooks = async (collectionId: string) => {
+    console.time('🟢 fetchCollectionNotebooks');
     try {
       const { data: notebookIds, error: linkError } = await supabase
         .from('collection_notebooks')
@@ -96,6 +101,7 @@ export default function ProfilePage() {
 
       if (linkError || !notebookIds || notebookIds.length === 0) {
         setCollectionNotebooks(prev => ({ ...prev, [collectionId]: [] }));
+        console.timeEnd('🟢 fetchCollectionNotebooks');
         return;
       }
 
@@ -111,6 +117,7 @@ export default function ProfilePage() {
       if (nbError) {
         console.error('Failed to fetch collection notebooks:', nbError);
         setCollectionNotebooks(prev => ({ ...prev, [collectionId]: [] }));
+        console.timeEnd('🟢 fetchCollectionNotebooks');
         return;
       }
 
@@ -119,6 +126,7 @@ export default function ProfilePage() {
       console.error('Failed to fetch collection notebooks:', err);
       setCollectionNotebooks(prev => ({ ...prev, [collectionId]: [] }));
     }
+    console.timeEnd('🟢 fetchCollectionNotebooks');
   };
 
   const handleRemoveFromPublicView = async (notebookId: string) => {
@@ -182,19 +190,19 @@ export default function ProfilePage() {
   };
 
   const fetchProfile = async () => {
+    console.time('🟢 fetchProfile');
+    console.log('🟢 fetchProfile started');
+    
     if (!user) {
       setLoading(false);
+      console.timeEnd('🟢 fetchProfile');
       return;
     }
 
     setLoading(true);
 
     try {
-      // Di fetchProfile awal:
-console.time('fetchProfile');
-
-// Di akhir fetchProfile:
-console.timeEnd('fetchProfile');
+      console.time('🟢 query-profiles');
       let targetId: string;
       let targetUsername: string;
 
@@ -208,6 +216,8 @@ console.timeEnd('fetchProfile');
         if (profileError || !profileData) {
           console.error('User not found');
           setLoading(false);
+          console.timeEnd('🟢 query-profiles');
+          console.timeEnd('🟢 fetchProfile');
           return;
         }
 
@@ -230,6 +240,8 @@ console.timeEnd('fetchProfile');
         if (profileError) {
           console.error('Failed to fetch profile:', profileError);
           setLoading(false);
+          console.timeEnd('🟢 query-profiles');
+          console.timeEnd('🟢 fetchProfile');
           return;
         }
 
@@ -240,57 +252,86 @@ console.timeEnd('fetchProfile');
       }
 
       setTargetUserId(targetId);
+      console.timeEnd('🟢 query-profiles');
 
       if (isOwnProfile) {
         setTempName(displayName);
         setTempUsername(usernameField);
       }
 
+      console.time('🟢 query-user_stats');
       const { data: statsData } = await supabase
         .from('user_stats')
         .select('*')
         .eq('user_id', targetId)
-        .maybeSingle();
+        .single();
+      console.timeEnd('🟢 query-user_stats');
 
+      console.time('🟢 query-notebooks-public');
       const { data: notebooks, error: notebooksError } = await supabase
-  .from('notebooks')
-  .select('*')
-  .eq('user_id', targetId)
-  .eq('is_public', true)
-  .eq('public_source', 'individual')
-  .order('updated_at', { ascending: false });
+        .from('notebooks')
+        .select('*')
+        .eq('user_id', targetId)
+        .eq('is_public', true)
+        .eq('public_source', 'individual')
+        .order('updated_at', { ascending: false });
+      console.timeEnd('🟢 query-notebooks-public');
 
       if (notebooksError) {
         console.error('Failed to fetch public notebooks:', notebooksError);
       }
 
+      setPublicNotebooks(notebooks || []);
+
+      console.time('🟢 query-collections-public');
       const { data: collections, error: collectionsError } = await supabase
         .from('collections')
         .select('*')
         .eq('user_id', targetId)
         .eq('is_published', true)
         .order('created_at', { ascending: false });
+      console.timeEnd('🟢 query-collections-public');
 
       if (collectionsError) {
         console.error('Failed to fetch public collections:', collectionsError);
       }
 
-      const publicCollectionIds = (collections || []).map(c => c.id);
-
-      const filteredNotebooks = (notebooks || []).filter(nb => {
-        const isInPublicCollection = publicCollectionIds.some(colId => 
-          (collectionNotebooks[colId] || []).some(cnb => cnb.id === nb.id)
-        );
-        return !isInPublicCollection;
-      });
-
-      setPublicNotebooks(filteredNotebooks);
       setPublicCollections(collections || []);
 
+      // Pre-fetch collection notebooks
+      if (collections && collections.length > 0) {
+        console.time('🟢 query-collection-notebooks');
+        for (const col of collections) {
+          const { data: notebookIds, error: linkError } = await supabase
+            .from('collection_notebooks')
+            .select('notebook_id')
+            .eq('collection_id', col.id);
+
+          if (linkError || !notebookIds || notebookIds.length === 0) {
+            setCollectionNotebooks(prev => ({ ...prev, [col.id]: [] }));
+            continue;
+          }
+
+          const ids = notebookIds.map((item: any) => item.notebook_id);
+
+          const { data: nbData } = await supabase
+            .from('notebooks')
+            .select('*')
+            .in('id', ids)
+            .eq('is_public', true)
+            .order('updated_at', { ascending: false });
+
+          setCollectionNotebooks(prev => ({ ...prev, [col.id]: nbData || [] }));
+        }
+        console.timeEnd('🟢 query-collection-notebooks');
+      }
+
+      console.time('🟢 query-notebook-count');
       const { count: notebookCount, error: countError } = await supabase
         .from('notebooks')
         .select('*', { count: 'exact', head: true })
         .eq('user_id', targetId);
+      console.timeEnd('🟢 query-notebook-count');
 
       if (countError) {
         console.error('Failed to count notebooks:', countError);
@@ -298,27 +339,32 @@ console.timeEnd('fetchProfile');
 
       setTotalNotebooks(notebookCount || 0);
 
+      console.time('🟢 query-followers');
       const { count: fCount } = await supabase
         .from('follows')
         .select('*', { count: 'exact', head: true })
         .eq('following_id', targetId);
+      console.timeEnd('🟢 query-followers');
 
-      setFollowerCount(fCount || 0);
-
+      console.time('🟢 query-following');
       const { count: fgCount } = await supabase
         .from('follows')
         .select('*', { count: 'exact', head: true })
         .eq('follower_id', targetId);
+      console.timeEnd('🟢 query-following');
 
+      setFollowerCount(fCount || 0);
       setFollowingCount(fgCount || 0);
 
       if (!isOwnProfile) {
+        console.time('🟢 query-follow-check');
         const { data: followData } = await supabase
           .from('follows')
           .select('id')
           .eq('follower_id', user.id)
           .eq('following_id', targetId)
           .maybeSingle();
+        console.timeEnd('🟢 query-follow-check');
 
         setIsFollowing(!!followData);
       }
@@ -331,6 +377,7 @@ console.timeEnd('fetchProfile');
       console.error('Failed to fetch profile:', err);
     } finally {
       setLoading(false);
+      console.timeEnd('🟢 fetchProfile');
     }
   };
 
@@ -426,7 +473,10 @@ console.timeEnd('fetchProfile');
     window.history.back();
   };
 
+  console.log('🟢 Before loading check, loading:', loading, 'profileUser:', profileUser);
+
   if (loading || !profileUser) {
+    console.log('🟢 Loading or no profileUser, returning null');
     return null;
   }
 
@@ -453,6 +503,9 @@ console.timeEnd('fetchProfile');
   const hasPublicContent = publicCollections.length > 0 || publicNotebooks.length > 0;
 
   const showXButtons = isOwnProfile;
+
+  console.log('🟢 Rendering profile content');
+  console.timeEnd('🟢 ProfilePage mount');
 
   return (
     <div className="max-w-3xl mx-auto p-4 sm:p-6">
