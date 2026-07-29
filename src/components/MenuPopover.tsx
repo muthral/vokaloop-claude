@@ -16,23 +16,16 @@ interface MenuPopoverProps {
 export default function MenuPopover({ isOpen, onClose, onNavigateToPage }: MenuPopoverProps) {
   const { user, signOut } = useAuth();
   const { darkMode, toggleDarkMode } = useDarkMode();
-  const [displayName, setDisplayName] = useState('');
-  const [username, setUsername] = useState('');
-  const [loadingProfile, setLoadingProfile] = useState(false);
-  
-  useEffect(() => {
-  if (user) {
-    const cachedName = localStorage.getItem('profile_display_name');
-    const cachedUsername = localStorage.getItem('profile_username');
+  const [displayName, setDisplayName] = useState(
+  () => localStorage.getItem('profile_display_name') || ''
+);
 
-    if (cachedName) setDisplayName(cachedName);
-    if (cachedUsername) setUsername(cachedUsername);
-  }
-}, [user]);
+  const [username, setUsername] = useState(
+  () => localStorage.getItem('profile_username') || ''
+);
 
 useEffect(() => {
   if (isOpen && user) {
-    setLoadingProfile(true);
     fetchProfile();
   }
 }, [isOpen, user]);
@@ -54,16 +47,25 @@ useEffect(() => {
       const name = data?.display_name || user.email?.split('@')[0] || 'User';
       const uname = data?.username || `user_${user.id.slice(0, 8)}`;
       
-      setDisplayName(name);
-setUsername(uname);
+      setDisplayName(prev => {
+  if (prev !== name) {
+    return name;
+  }
+  return prev;
+});
+
+setUsername(prev => {
+  if (prev !== uname) {
+    return uname;
+  }
+  return prev;
+});
 
 localStorage.setItem('profile_display_name', name);
 localStorage.setItem('profile_username', uname);
 
     } catch (err) {
       console.error('Failed to fetch profile:', err);
-    } finally {
-      setLoadingProfile(false);
     }
   };
 
@@ -111,17 +113,12 @@ localStorage.setItem('profile_username', uname);
             <div className="min-w-0">
               {user ? (
                 <>
-                  {loadingProfile ? (
-                    <>
-                      <div className="h-5 w-24 bg-muted rounded animate-pulse mb-1" />
-                      <div className="h-4 w-20 bg-muted rounded animate-pulse" />
-                    </>
-                  ) : (
-                    <>
-                      <p className="font-semibold truncate">{displayName || 'User'}</p>
-                      <p className="text-sm text-muted-foreground truncate">@{username || `user_${user.id.slice(0, 8)}`}</p>
-                    </>
-                  )}
+                  <>
+  <p className="font-semibold truncate">{displayName || 'User'}</p>
+  <p className="text-sm text-muted-foreground truncate">
+    @{username || `user_${user.id.slice(0, 8)}`}
+  </p>
+</>
                 </>
               ) : (
                 <>
