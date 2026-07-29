@@ -98,18 +98,25 @@ export function useQuest(userId: string | undefined, isPremium: boolean = false)
         return { notebook: null, message: 'Limit 10x reached. Do another quest tomorrow.' };
       }
 
+      const { data: notebookIds, error: linkError } = await supabase
+        .from('collection_notebooks')
+        .select('notebook_id')
+        .in('collection_id', collectionIds);
+
+      if (linkError || !notebookIds || notebookIds.length === 0) {
+        return { notebook: null, message: 'No notebooks in selected collections.' };
+      }
+
+      const ids = notebookIds.map((item: any) => item.notebook_id);
+
       const { data: notebooks, error: nbError } = await supabase
         .from('notebooks')
-        .select(`
-          *,
-          collection_notebooks!inner (collection_id)
-        `)
-        .in('collection_notebooks.collection_id', collectionIds)
-        .eq('user_id', userId)
-        .eq('is_public', true);
+        .select('*')
+        .in('id', ids)
+        .eq('user_id', userId);
 
       if (nbError || !notebooks || notebooks.length === 0) {
-        return { notebook: null, message: 'No notebooks in selected collections.' };
+        return { notebook: null, message: 'No notebooks found.' };
       }
 
       const validNotebooks = notebooks.filter((nb: any) => {
