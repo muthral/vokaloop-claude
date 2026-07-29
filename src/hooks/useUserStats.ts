@@ -77,22 +77,6 @@ export function useUserStats(userId: string | undefined) {
         total_points: (current.total_points || 0) + points,
       };
 
-      // Streak hanya bertambah jika isQuest = true
-      if (isQuest) {
-        const today = new Date().toDateString();
-        const lastDate = current.updated_at ? new Date(current.updated_at).toDateString() : null;
-        const yesterday = new Date(Date.now() - 86400000).toDateString();
-
-        if (lastDate === today) {
-          // Sudah quest hari ini, streak tetap
-        } else if (lastDate === yesterday) {
-          updates.streak_days = (current.streak_days || 0) + 1;
-        } else {
-          updates.streak_days = 1;
-        }
-        updates.updated_at = new Date().toISOString();
-      }
-
       await supabase
         .from('user_stats')
         .update(updates)

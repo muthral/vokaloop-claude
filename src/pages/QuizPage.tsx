@@ -136,21 +136,23 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
           return;
         }
 
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const todayStr = today.toISOString().split('T')[0];
-        
-        const daily = current.daily_quiz_counts || {};
-        daily[todayStr] = (daily[todayStr] || 0) + 1;
+        const formatDate = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
-        let newStreakDays = current.streak_days || 0;
-        let lastQuestDate = current.last_quest_date || null;
+const today = new Date();
+const todayStr = formatDate(today);
 
-        if (isQuest) {
-          const yesterday = new Date(today);
-          yesterday.setDate(yesterday.getDate() - 1);
-          const yesterdayStr = yesterday.toISOString().split('T')[0];
+const yesterday = new Date(today);
+yesterday.setDate(yesterday.getDate() - 1);
+const yesterdayStr = formatDate(yesterday);
 
+const daily = current.daily_quiz_counts || {};
+daily[todayStr] = (daily[todayStr] || 0) + 1;
+
+let newStreakDays = current.streak_days || 0;
+let lastQuestDate = current.last_quest_date || null;
+
+if (isQuest) {
           if (lastQuestDate === todayStr) {
             newStreakDays = current.streak_days || 0;
           } else if (lastQuestDate === yesterdayStr) {
