@@ -188,7 +188,8 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
     }
 
     if (total >= 5) {
-      setShowResult(true);
+      console.log('🎉 Setting showResult to true');
+  setShowResult(true);
     }
   };
 
