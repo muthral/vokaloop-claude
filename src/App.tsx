@@ -401,8 +401,8 @@ export default function App() {
 
   const handleQuestComplete = (points: number) => {
     console.log('🏁 Quest complete! Points:', points);
-    setIsQuestMode(false);
-    setQuestNotebook(null);
+    //setIsQuestMode(false);
+    //setQuestNotebook(null);
   };
 
   const handleTogglePublic = async (id: string, isPublic: boolean) => {
