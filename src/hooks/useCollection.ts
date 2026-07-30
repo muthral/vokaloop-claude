@@ -2,6 +2,7 @@
 import { useState, useCallback } from 'react';
 import * as collectionService from '../services/collection';
 import type { Collection } from '../types';
+import { supabase } from '@/lib/supabase';
 
 export function useCollection(userId: string | undefined) {
   const [collections, setCollections] = useState<Collection[]>([]);
@@ -67,14 +68,33 @@ export function useCollection(userId: string | undefined) {
   }, []);
 
   const removeCollection = useCallback(async (id: string) => {
-    await collectionService.deleteCollection(id);
-    setCollections(prev => prev.filter(c => c.id !== id));
-    setCollectionNotebooks(prev => {
-      const copy = { ...prev };
-      delete copy[id];
-      return copy;
-    });
-  }, []);
+  await collectionService.deleteCollection(id);
+
+  if (userId) {
+    const { data } = await supabase
+      .from('profiles')
+      .select('quest_collections')
+      .eq('id', userId)
+      .single();
+
+    const current = data?.quest_collections ?? [];
+
+    await supabase
+      .from('profiles')
+      .update({
+        quest_collections: current.filter((c: string) => c !== id),
+      })
+      .eq('id', userId);
+  }
+
+  setCollections(prev => prev.filter(c => c.id !== id));
+
+  setCollectionNotebooks(prev => {
+    const copy = { ...prev };
+    delete copy[id];
+    return copy;
+  });
+}, [userId]);
 
   return {
     collections,

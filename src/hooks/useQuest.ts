@@ -6,22 +6,45 @@ export function useQuest(userId: string | undefined, isPremium: boolean = false)
   const [loading, setLoading] = useState(false);
 
   const getQuestCollections = useCallback(async () => {
-    if (!userId) return [];
-    try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('quest_collections')
-        .eq('id', userId)
-        .single();
-      if (error) throw error;
-      console.log("DB quest_collections:", data?.quest_collections);
+  if (!userId) return [];
 
-return data?.quest_collections || [];
-    } catch (err) {
-      console.error('Failed to get quest collections:', err);
-      return [];
+  try {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('quest_collections')
+      .eq('id', userId)
+      .single();
+
+    if (error) throw error;
+
+    const saved: string[] = data?.quest_collections ?? [];
+
+    const { data: collections, error: collectionsError } = await supabase
+      .from('collections')
+      .select('id')
+      .eq('user_id', userId);
+
+    if (collectionsError) throw collectionsError;
+
+    const validIds = new Set((collections ?? []).map(c => c.id));
+    const filtered = saved.filter(id => validIds.has(id));
+
+    if (filtered.length !== saved.length) {
+       await supabase
+  .from('profiles')
+  .update({ quest_collections: filtered })
+  .eq('id', userId);
     }
-  }, [userId]);
+
+    console.log('DB quest_collections:', saved);
+    console.log('Filtered:', filtered);
+
+    return filtered;
+  } catch (err) {
+    console.error('Failed to get quest collections:', err);
+    return [];
+  }
+}, [userId]);
 
   const saveQuestCollections = useCallback(async (collectionIds: string[]) => {
     if (!userId) return;
