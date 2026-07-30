@@ -92,8 +92,12 @@ export default function QuizPage({ notebook, onBack, isQuest = false, userId, on
       if (isQuest) {
         points = scorePercent * 5;
       }
+
       setEarnedPoints(points);
       setBaseScore(scorePercent);
+
+      console.log('🎉 Setting showResult to true');
+      setShowResult(true);
 
       try {
         setSaving(true);
@@ -164,7 +168,6 @@ if (isQuest) {
 
         const newTotalQuizzes = (current.total_quizzes || 0) + 1;
 
-// tambah poin lewat database
 const { error: pointError } = await supabase.rpc('add_user_points', {
   p_user_id: userId,
   p_points: points,
@@ -191,25 +194,23 @@ const { error: updateError } = await supabase
 
         console.log(`✅ Added ${points} points (${isQuest ? 'quest' : 'normal'} quiz)`);
 
-
       } catch (err) {
         console.error('Error in handleSubmit:', err);
       } finally {
         setSaving(false);
       }
-    }
+    } else if (total >= 5) {
+  console.log('🎉 Setting showResult to true');
+  setShowResult(true);
+}
 
-    if (total >= 5) {
-      console.log('🎉 Setting showResult to true');
-      setShowResult(true);
-    }
-  };
-
-  const handleCloseResult = () => {
-    setShowResult(false);
 };
 
-  const handleRetake = () => {
+const handleCloseResult = () => {
+  setShowResult(false);
+};
+
+const handleRetake = () => {
     setSubmitted(false);
     setAnswers({});
     setShowResult(false);
