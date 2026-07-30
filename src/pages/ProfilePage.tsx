@@ -489,6 +489,7 @@ export default function ProfilePage() {
 
   const chartData: { day: string; count: number }[] = [];
   const daily = stats?.daily_quiz_counts || {};
+console.log("daily_quiz_counts", daily);
   for (let i = 6; i >= 0; i--) {
     const d = new Date();
     d.setDate(d.getDate() - i);
@@ -503,6 +504,7 @@ const key = `${year}-${month}-${day}`;
       count: daily[key] || 0,
     });
   }
+  console.log("chartData", chartData);
   
   const maxCount = Math.max(...chartData.map(d => d.count), 10);
 
