@@ -51,7 +51,11 @@ export default function App() {
   const { user, loading, signOut } = useAuth();
   const { darkMode, toggleDarkMode } = useDarkMode();
   const { isPremium } = usePremium(user?.id);
-  const { startQuest } = useQuest(user?.id, isPremium);
+  const {
+  startQuest,
+  getQuestCollections,
+  saveQuestCollections
+} = useQuest(user?.id, isPremium);
   const [vocabText, setVocabText] = useState('');
   const [vocabWords, setVocabWords] = useState<AudioWord[]>([]);
   const [showAuth, setShowAuth] = useState(false);
@@ -89,8 +93,6 @@ export default function App() {
   const [questNotebook, setQuestNotebook] = useState<Notebook | null>(null);
   const [questMessage, setQuestMessage] = useState<string | null>(null);
 
-  const { getQuestCollections, saveQuestCollections } = useQuest(user?.id, isPremium);
-
   useEffect(() => {
     localStorage.setItem('vokaloop-current-page', currentPage);
   }, [currentPage]);
@@ -102,7 +104,7 @@ export default function App() {
     setSelectedCollections([]);
     setActiveNotebookId(null);
     setQuizNotebook(null);
-    setQuestNotebook(null);
+    setQuestNotebook(null)
     setIsQuestMode(false);
     setQuestMessage(null);
 
@@ -128,19 +130,26 @@ export default function App() {
   };
 
   const loadQuestCollections = async () => {
-    if (!user) return;
-    try {
-      const saved = await getQuestCollections();
-      setSelectedCollections(saved);
-    } catch (err) {
-      console.error('Failed to load quest collections:', err);
-    }
-  };
+  if (!user) return;
+  try {
+    const saved = await getQuestCollections();
+    setSelectedCollections(saved);
+  } catch (err) {
+    console.error('Failed to load quest collections:', err);
+  }
+};
 
-  const handleNavigate = (page: 'player' | 'library') => {
-    setCurrentPage(page);
-    navigate(page === 'library' ? 'library' : 'player');
-  };
+useEffect(() => {
+  if (!user) return;
+
+  fetchCollections();
+  loadQuestCollections();
+}, [user]);
+
+const handleNavigate = (page: 'player' | 'library') => {
+  setCurrentPage(page);
+  navigate(page === 'library' ? 'library' : 'player');
+};
 
   const navigateToPage = (targetPage: 'leaderboard' | 'profile') => {
     if (targetPage === 'leaderboard' && !user) {
@@ -584,27 +593,27 @@ export default function App() {
               <p className="text-sm text-muted-foreground mb-4">Select collections for quest</p>
 
               <div className="space-y-2 max-h-48 overflow-y-auto">
-                {collections.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No collections yet. Create one first!</p>
-                ) : (
-                  collections.map((col) => (
-                    <button
-                      key={col.id}
-                      onClick={() => toggleCollection(col.id)}
-                      className={`w-full flex items-center justify-between p-3 rounded-lg border transition-colors ${
-                        selectedCollections.includes(col.id)
-                          ? 'border-purple-500 bg-purple-50 dark:bg-purple-950/30'
-                          : 'border-muted hover:bg-muted/50'
-                      }`}
-                    >
-                      <span className="text-sm">{col.name}</span>
-                      {selectedCollections.includes(col.id) && (
-                        <Check className="h-4 w-4 text-purple-500" />
-                      )}
-                    </button>
-                  ))
-                )}
-              </div>
+  {collections.length === 0 ? (
+    <p className="text-sm text-muted-foreground">No collections yet. Create one first!</p>
+  ) : (
+    collections.map((col) => (
+      <button
+        key={col.id}
+        onClick={() => toggleCollection(col.id)}
+        className={`w-full flex items-center justify-between p-3 rounded-lg border transition-colors ${
+          selectedCollections.includes(col.id)
+            ? 'border-purple-500 bg-purple-50 dark:bg-purple-950/30'
+            : 'border-muted hover:bg-muted/50'
+        }`}
+      >
+        <span className="text-sm">{col.name}</span>
+        {selectedCollections.includes(col.id) && (
+          <Check className="h-4 w-4 text-purple-500" />
+        )}
+      </button>
+    ))
+  )}
+</div>
 
               <div className="flex gap-2 mt-4">
                 <Button
