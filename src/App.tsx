@@ -142,15 +142,9 @@ export default function App() {
 useEffect(() => {
   if (!user) return;
 
-  const filtered = selectedCollections.filter(id =>
-    collections.some(col => col.id === id)
-  );
-
-  if (filtered.length !== selectedCollections.length) {
-    setSelectedCollections(filtered);
-    saveQuestCollections(filtered);
-  }
-}, [collections]);
+  fetchCollections();
+  loadQuestCollections();
+}, [user]);
 
 const handleNavigate = (page: 'player' | 'library') => {
   setCurrentPage(page);

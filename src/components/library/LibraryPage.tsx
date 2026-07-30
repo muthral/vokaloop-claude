@@ -75,9 +75,29 @@ export default function LibraryPage({
       await notebookRepository.remove(deleteTarget.id, userId);
       onNotebookDeleted?.(deleteTarget.id);
     } else {
-      await removeCollection(deleteTarget.id);
-      loadCollections();
-    }
+  await removeCollection(deleteTarget.id);
+
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('quest_collections')
+    .eq('id', userId)
+    .single();
+
+  if (!error) {
+    const current = data?.quest_collections || [];
+
+    await supabase
+      .from('profiles')
+      .update({
+        quest_collections: current.filter(
+          (id: string) => id !== deleteTarget.id
+        ),
+      })
+      .eq('id', userId);
+  }
+
+  loadCollections();
+}
     setDeleteTarget(null);
   };
 
