@@ -79,7 +79,9 @@ const renderContent = () => {
   );
 
   return notebook.content.content.map((node: any, i: number) => {
+    console.log("NODE TYPE:", node.type);
     if (node.type === 'paragraph') {
+      console.log("NODE TYPE:", node.type);
       return (
         <p key={i} className="min-h-[32px] leading-[32px] my-0">
           {node.content?.map((child: any, j: number) => {
