@@ -7,7 +7,7 @@ import Toolbar from './Toolbar';
 
 interface NotebookEditorProps {
   content: any;
-  onChange: (json: any) => void;
+  onChange?: (json: any) => void;
   editable?: boolean;
   mode?: 'focus' | 'translate' | 'custom';
   sourceLang?: string;
@@ -34,7 +34,9 @@ export default function NotebookEditor({
     extensions: [StarterKit, Placeholder.configure({ placeholder: 'Start writing...' }), AudioBlock],
     content,
     editable,
-    onUpdate: ({ editor }) => onChange(editor.getJSON()),
+    onUpdate: ({ editor }) => {
+  onChange?.(editor.getJSON());
+},
     editorProps: {
       attributes: {
         class: 'prose prose-sm max-w-none p-1 min-h-[300px] focus:outline-none leading-[32px] pt-[0px]',
