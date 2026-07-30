@@ -80,15 +80,15 @@ export default function SharedCollectionPage({ shareId, onClose, onBack }: Share
     onBack();
   };
 
-  const renderNotebookPreview = (notebook: Notebook) => {
+  const renderNotebookContent = (notebook: Notebook) => {
     if (!notebook.content?.content) return <p className="text-muted-foreground text-sm">Empty notebook</p>;
-    return notebook.content.content.slice(0, 3).map((node: any, i: number) => {
+    return notebook.content.content.map((node: any, i: number) => {
       if (node.type === 'paragraph') {
         return (
-          <p key={i} className="min-h-[28px] leading-[28px] my-0 text-sm truncate">
+          <p key={i} className="min-h-[32px] leading-[32px] my-0">
             {node.content?.map((child: any, j: number) => {
               if (child.type === 'audioBlock') {
-                return <span key={j} className="bg-rose-100 dark:bg-rose-900 px-1 rounded text-xs">{child.attrs?.word || '...'}</span>;
+                return <span key={j} className="bg-rose-100 dark:bg-rose-900 px-1 rounded text-sm">{child.attrs?.word || '...'}</span>;
               }
               if (child.type === 'text') {
                 let el: React.ReactNode = child.text;
@@ -136,7 +136,7 @@ export default function SharedCollectionPage({ shareId, onClose, onBack }: Share
           </div>
         </div>
         <div className="border rounded-lg p-6 paper-lines bg-[#fdf6e3] dark:bg-[#1e1b18] min-h-[200px] text-sm">
-          {renderNotebookPreview(selectedNotebook)}
+          {renderNotebookContent(selectedNotebook)}
         </div>
         <div className="flex justify-end">
           <Button variant="outline" onClick={() => setSelectedNotebook(null)}>Back to Collection</Button>
@@ -170,23 +170,18 @@ export default function SharedCollectionPage({ shareId, onClose, onBack }: Share
           notebooks.map((nb) => (
             <div
               key={nb.id}
-              className="border rounded-lg p-4 hover:bg-muted/30 transition-colors cursor-pointer"
+              className="p-3 border rounded-lg hover:bg-muted/30 transition-colors cursor-pointer flex items-center justify-between"
               onClick={() => setSelectedNotebook(nb)}
             >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="font-medium">{nb.title}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {nb.mode === 'focus' ? 'Focus' : nb.mode === 'translate' ? 'Translate' : 'Custom'} • {parseAudioBlocks(nb.content).length} words
-                  </p>
-                </div>
-                <Button variant="ghost" size="sm">
-                  <Eye className="h-4 w-4" />
-                </Button>
+              <div>
+                <p className="font-medium">{nb.title}</p>
+                <p className="text-xs text-muted-foreground">
+                  {nb.mode === 'focus' ? 'Focus' : nb.mode === 'translate' ? 'Translate' : 'Custom'} • {parseAudioBlocks(nb.content).length} words
+                </p>
               </div>
-              <div className="mt-2 text-xs text-muted-foreground line-clamp-2">
-                {renderNotebookPreview(nb)}
-              </div>
+              <Button variant="ghost" size="sm" className="flex-shrink-0">
+                <Eye className="h-4 w-4" />
+              </Button>
             </div>
           ))
         )}
