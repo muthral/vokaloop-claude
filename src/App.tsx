@@ -95,12 +95,22 @@ export default function App() {
     localStorage.setItem('vokaloop-current-page', currentPage);
   }, [currentPage]);
 
-  useEffect(() => {
-    if (user) {
-      fetchCollections();
-      loadQuestCollections();
+ useEffect(() => {
+  if (!user) {
+    setCollections([]);
+    setNotebooks([]);
+    setSelectedCollections([]);
+    setActiveNotebookId(null);
+    setQuizNotebook(null);
+    setQuestNotebook(null);
+    setIsQuestMode(false);
+    setQuestMessage(null);
+
+    if (page === 'profile' || page === 'leaderboard') {
+      navigate('player');
     }
-  }, [user]);
+  }
+}, [user]);
 
   const fetchCollections = async () => {
     if (!user) return;

@@ -9,7 +9,11 @@ export function useCollection(userId: string | undefined) {
   const [collectionNotebooks, setCollectionNotebooks] = useState<Record<string, string[]>>({});
 
   const loadCollections = useCallback(async () => {
-    if (!userId) return;
+  if (!userId) {
+    setCollections([]);
+    setCollectionNotebooks({});
+    return;
+  }
     setLoading(true);
     try {
       const data = await collectionService.fetchCollections(userId);
