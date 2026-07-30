@@ -21,12 +21,13 @@ export default function PublicNotebookPage({ notebookId, onClose }: PublicNotebo
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    notebookRepository.getPublicNotebook(notebookId)
-      .then(setNotebook)
-      .catch((err) => {
-        console.error('Failed to fetch public notebook:', err);
-        setNotebook(null);
-      })
+  notebookRepository.getPublicNotebook(notebookId)
+    .then((nb) => {
+      console.log("FULL NOTEBOOK", nb);
+      console.log("CONTENT", nb?.content);
+      console.log("PARAGRAPHS", nb?.content?.content);
+      setNotebook(nb);
+    })
       .finally(() => setLoading(false));
   }, [notebookId]);
 
@@ -61,37 +62,57 @@ export default function PublicNotebookPage({ notebookId, onClose }: PublicNotebo
       setSaving(false);
     }
   };
+const renderContent = () => {
+  if (!notebook?.content?.content)
+    return <p className="text-muted-foreground text-sm">Empty notebook</p>;
 
-  const renderContent = () => {
-    if (!notebook?.content?.content) return <p className="text-muted-foreground text-sm">Empty notebook</p>;
-    return notebook.content.content.map((node: any, i: number) => {
-      if (node.type === 'paragraph') {
-        return (
-          <p key={i} className="min-h-[32px] leading-[32px] my-0">
-            {node.content?.map((child: any, j: number) => {
-              if (child.type === 'audioBlock') {
-                return <span key={j} className="bg-rose-100 dark:bg-rose-900 px-1 rounded text-sm">{child.attrs?.word || '...'}</span>;
-              }
-              if (child.type === 'text') {
-                let el: React.ReactNode = child.text;
-                if (child.marks) {
-                  child.marks.forEach((mark: any) => {
-                    if (mark.type === 'bold') el = <strong key={`b-${j}`}>{el}</strong>;
-                    if (mark.type === 'italic') el = <em key={`i-${j}`}>{el}</em>;
-                  });
-                }
-                return <span key={j}>{el}</span>;
-              }
-              if (child.type === 'hardBreak') return <br key={j} />;
-              return null;
-            })}
-          </p>
-        );
-      }
-      return null;
-    });
-  };
+  console.log("Notebook JSON:", notebook.content);
 
+  console.log(
+    "Paragraphs:",
+    notebook.content.content.map((node: any, i: number) => ({
+      index: i,
+      type: node.type,
+      children: node.content?.length,
+      preview: JSON.stringify(node).slice(0, 150),
+    }))
+  );
+
+  return notebook.content.content.map((node: any, i: number) => {
+    if (node.type === 'paragraph') {
+      return (
+        <p key={i} className="min-h-[32px] leading-[32px] my-0">
+          {node.content?.map((child: any, j: number) => {
+            if (child.type === 'audioBlock') {
+              return (
+                <span key={j} className="bg-rose-100 dark:bg-rose-900 px-1 rounded text-sm">
+                  {child.attrs?.word || '...'}
+                </span>
+              );
+            }
+
+            if (child.type === 'text') {
+              let el: React.ReactNode = child.text;
+              if (child.marks) {
+                child.marks.forEach((mark: any) => {
+                  if (mark.type === 'bold') el = <strong key={`b-${j}`}>{el}</strong>;
+                  if (mark.type === 'italic') el = <em key={`i-${j}`}>{el}</em>;
+                });
+              }
+              return <span key={j}>{el}</span>;
+            }
+
+            if (child.type === 'hardBreak') return <br key={j} />;
+
+            return null;
+          })}
+        </p>
+      );
+    }
+
+    return null;
+  });
+};
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
