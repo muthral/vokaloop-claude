@@ -133,6 +133,7 @@ export default function App() {
   if (!user) return;
   try {
     const saved = await getQuestCollections();
+    console.log("Loaded:", saved);
     setSelectedCollections(saved);
   } catch (err) {
     console.error('Failed to load quest collections:', err);
@@ -413,10 +414,16 @@ const handleNavigate = (page: 'player' | 'library') => {
   };
 
   const toggleCollection = (id: string) => {
-    setSelectedCollections(prev =>
-      prev.includes(id) ? prev.filter(c => c !== id) : [...prev, id]
-    );
-  };
+  setSelectedCollections(prev => {
+    const next = prev.includes(id)
+      ? prev.filter(c => c !== id)
+      : [...prev, id];
+
+    console.log("Selected:", next);
+
+    return next;
+  });
+};
 
   const handleQuestComplete = (points: number) => {
     console.log('🏁 Quest complete! Points:', points);

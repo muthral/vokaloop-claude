@@ -14,7 +14,9 @@ export function useQuest(userId: string | undefined, isPremium: boolean = false)
         .eq('id', userId)
         .single();
       if (error) throw error;
-      return data?.quest_collections || [];
+      console.log("DB quest_collections:", data?.quest_collections);
+
+return data?.quest_collections || [];
     } catch (err) {
       console.error('Failed to get quest collections:', err);
       return [];
