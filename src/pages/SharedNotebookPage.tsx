@@ -20,10 +20,17 @@ export default function SharedNotebookPage({ shareId, onSave, onClose }: SharedN
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
-    notebookRepository.getByShareId(shareId)
-      .then(setNotebook)
-      .finally(() => setLoading(false));
-  }, [shareId]);
+  notebookRepository
+    .getByShareId(shareId)
+    .then((data) => {
+      console.log("NOTEBOOK:", data);
+      console.log("CONTENT:", data?.content);
+      console.log("CONTENT JSON:", JSON.stringify(data?.content, null, 2));
+
+      setNotebook(data);
+    })
+    .finally(() => setLoading(false));
+}, [shareId]);
 
   const handleSave = async () => {
     if (!notebook || !user) return;
