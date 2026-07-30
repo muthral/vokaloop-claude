@@ -4,6 +4,7 @@ import { ArrowLeft, BookmarkPlus, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/useAuth';
 import { notebookRepository } from '@/services/notebookRepository';
+import NotebookEditor from '@/components/editor/NotebookEditor';
 import { getCollectionByShareId } from '@/services/collection';
 import { supabase } from '@/lib/supabase';
 import { parseAudioBlocks } from '@/utils/parseAudioBlocks';
@@ -80,36 +81,6 @@ export default function SharedCollectionPage({ shareId, onClose, onBack }: Share
     onBack();
   };
 
-  const renderNotebookContent = (notebook: Notebook) => {
-    if (!notebook.content?.content) return <p className="text-muted-foreground text-sm">Empty notebook</p>;
-    return notebook.content.content.map((node: any, i: number) => {
-      if (node.type === 'paragraph') {
-        return (
-          <p key={i} className="min-h-[32px] leading-[32px] my-0">
-            {node.content?.map((child: any, j: number) => {
-              if (child.type === 'audioBlock') {
-                return <span key={j} className="bg-rose-100 dark:bg-rose-900 px-1 rounded text-sm">{child.attrs?.word || '...'}</span>;
-              }
-              if (child.type === 'text') {
-                let el: React.ReactNode = child.text;
-                if (child.marks) {
-                  child.marks.forEach((mark: any) => {
-                    if (mark.type === 'bold') el = <strong key={`b-${j}`}>{el}</strong>;
-                    if (mark.type === 'italic') el = <em key={`i-${j}`}>{el}</em>;
-                  });
-                }
-                return <span key={j}>{el}</span>;
-              }
-              if (child.type === 'hardBreak') return <br key={j} />;
-              return null;
-            })}
-          </p>
-        );
-      }
-      return null;
-    });
-  };
-
   if (loading) return <div className="text-center py-8 text-muted-foreground">Loading...</div>;
 
   if (!collection) {
@@ -135,9 +106,11 @@ export default function SharedCollectionPage({ shareId, onClose, onBack }: Share
             </p>
           </div>
         </div>
-        <div className="border rounded-lg p-6 paper-lines bg-[#fdf6e3] dark:bg-[#1e1b18] min-h-[200px] text-sm">
-          {renderNotebookContent(selectedNotebook)}
-        </div>
+        <NotebookEditor
+  content={selectedNotebook.content}
+  editable={false}
+  onChange={() => {}}
+/>
         <div className="flex justify-end">
           <Button variant="outline" onClick={() => setSelectedNotebook(null)}>Back to Collection</Button>
         </div>
