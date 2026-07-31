@@ -122,7 +122,7 @@ export default function ProfilePage({ username }: ProfilePageProps) {
     setFollowListType(type);
     try {
       const users = type === "followers"
-        ? await getFollowers(targetUserId)
+        ? await getFollowers(targetUserId, user?.id)
         : await getFollowing(targetUserId);
       setFollowListUsers(users);
     } catch (err) {
@@ -131,7 +131,7 @@ export default function ProfilePage({ username }: ProfilePageProps) {
     } finally {
       setFollowListLoading(false);
     }
-  }, [targetUserId]);
+  }, [targetUserId, user?.id]);
 
   const handleCloseFollowList = () => {
     setFollowListType(null);
