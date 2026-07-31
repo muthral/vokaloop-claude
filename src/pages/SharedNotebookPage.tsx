@@ -6,6 +6,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { notebookRepository } from '@/services/notebookRepository';
 import { parseAudioBlocks } from '@/utils/parseAudioBlocks';
 import NotebookEditor from '@/components/editor/NotebookEditor';
+import { getProfileByUserId } from '@/services/profile';
 import type { Notebook } from '@/types';
 
 interface SharedNotebookPageProps {
@@ -19,16 +20,22 @@ export default function SharedNotebookPage({ shareId, onSave, onClose }: SharedN
   const [notebook, setNotebook] = useState<Notebook | null>(null);
   const [loading, setLoading] = useState(true);
   const [saved, setSaved] = useState(false);
+  const [originUsername, setOriginUsername] = useState<string | null>(null);
 
   useEffect(() => {
   notebookRepository
     .getByShareId(shareId)
-    .then((data) => {
+    .then(async (data) => {
       console.log("NOTEBOOK:", data);
       console.log("CONTENT:", data?.content);
       console.log("CONTENT JSON:", JSON.stringify(data?.content, null, 2));
 
       setNotebook(data);
+
+      if (data?.origin_user_id) {
+        const profile = await getProfileByUserId(data.origin_user_id);
+        setOriginUsername(profile?.username || null);
+      }
     })
     .finally(() => setLoading(false));
 }, [shareId]);
@@ -93,6 +100,11 @@ origin_notebook_id:
   editable={false}
   onChange={() => {}}
 />
+{originUsername && notebook.origin_notebook_id && (
+  <div className="mt-3 text-xs text-muted-foreground">
+    Copied from @{originUsername}
+  </div>
+)}
     </div>
   );
 }

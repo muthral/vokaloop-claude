@@ -5,9 +5,11 @@ import { Button } from '@/components/ui/button';
 import { ArrowLeft, Play, BookmarkPlus } from 'lucide-react';
 import { notebookRepository } from '@/services/notebookRepository';
 import { supabase } from '@/lib/supabase';
+import { getProfileByUserId } from '@/services/profile';
 import { parseAudioBlocks } from '@/utils/parseAudioBlocks';
 import NotebookEditor from '@/components/editor/NotebookEditor';
 import type { Notebook } from '@/types';
+
 
 
 interface PublicNotebookPageProps {
@@ -25,11 +27,18 @@ export default function PublicNotebookPage({
   const [loading, setLoading] = useState(true);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [originUsername, setOriginUsername] = useState<string | null>(null);
 
   useEffect(() => {
-    notebookRepository
-      .getPublicNotebook(notebookId)
-      .then(setNotebook)
+    notebookRepository.getPublicNotebook(notebookId)
+  .then(async (data) => {
+    setNotebook(data);
+
+    if (data?.origin_user_id) {
+      const profile = await getProfileByUserId(data.origin_user_id);
+      setOriginUsername(profile?.username || null);
+    }
+  })
       .catch((err) => {
         console.error('Failed to fetch public notebook:', err);
         setNotebook(null);
@@ -152,10 +161,15 @@ export default function PublicNotebookPage({
       </div>
 
       <NotebookEditor
-        content={notebook.content}
-        editable={false}
-        onChange={() => {}}
-      />
+  content={notebook.content}
+  editable={false}
+/>
+
+{originUsername && notebook.origin_notebook_id && (
+  <div className="mt-3 text-xs text-muted-foreground">
+    Copied from @{originUsername}
+  </div>
+)}
     </div>
   );
 }

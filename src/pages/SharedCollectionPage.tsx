@@ -7,6 +7,7 @@ import { notebookRepository } from '@/services/notebookRepository';
 import NotebookEditor from '@/components/editor/NotebookEditor';
 import { getCollectionByShareId } from '@/services/collection';
 import { supabase } from '@/lib/supabase';
+import { getProfileByUserId } from '@/services/profile';
 import { parseAudioBlocks } from '@/utils/parseAudioBlocks';
 import type { Collection, Notebook } from '@/types';
 
@@ -24,6 +25,7 @@ export default function SharedCollectionPage({ shareId, onClose, onBack }: Share
   const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(true);
   const [selectedNotebook, setSelectedNotebook] = useState<Notebook | null>(null);
+  const [originUsername, setOriginUsername] = useState<string | null>(null);
 
   useEffect(() => {
     getCollectionByShareId(shareId).then(data => {
@@ -113,11 +115,19 @@ export default function SharedCollectionPage({ shareId, onClose, onBack }: Share
             </p>
           </div>
         </div>
-        <NotebookEditor
-  content={selectedNotebook.content}
-  editable={false}
-  onChange={() => {}}
-/>
+        <>
+  <NotebookEditor
+    content={selectedNotebook.content}
+    editable={false}
+    onChange={() => {}}
+  />
+
+  {originUsername && selectedNotebook.origin_notebook_id && (
+    <div className="mt-3 text-xs text-muted-foreground">
+      Copied from @{originUsername}
+    </div>
+  )}
+</>
         <div className="flex justify-end">
           <Button variant="outline" onClick={() => setSelectedNotebook(null)}>Back to Collection</Button>
         </div>
@@ -151,7 +161,16 @@ export default function SharedCollectionPage({ shareId, onClose, onBack }: Share
             <div
               key={nb.id}
               className="p-3 border rounded-lg hover:bg-muted/30 transition-colors cursor-pointer flex items-center justify-between"
-              onClick={() => setSelectedNotebook(nb)}
+              onClick={async () => {
+  setSelectedNotebook(nb);
+
+  if (nb.origin_user_id) {
+    const profile = await getProfileByUserId(nb.origin_user_id);
+    setOriginUsername(profile?.username || null);
+  } else {
+    setOriginUsername(null);
+  }
+}}
             >
               <div>
                 <p className="font-medium">{nb.title}</p>
