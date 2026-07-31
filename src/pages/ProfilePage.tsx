@@ -90,9 +90,7 @@ export default function ProfilePage({ username }: ProfilePageProps) {
   }, [user]);
 
   useEffect(() => {
-    if (user) {
-      fetchProfile();
-    }
+    fetchProfile();
   }, [user, username]);
 
   const fetchFollowList = useCallback(async (type: "followers" | "following") => {
@@ -213,18 +211,13 @@ export default function ProfilePage({ username }: ProfilePageProps) {
   };
 
   const fetchProfile = async () => {
-    if (!user) {
-      setLoading(false);
-      return;
-    }
-
     setLoading(true);
 
     try {
       let targetId: string;
-      let targetUsername: string;
 
       if (username) {
+        // PROFIL ORANG LAIN — cari berdasarkan username, tidak perlu user login
         const { data: profileData, error: profileError } = await supabase
           .from('profiles')
           .select('id, display_name, username')
@@ -237,12 +230,13 @@ export default function ProfilePage({ username }: ProfilePageProps) {
         }
 
         targetId = profileData.id;
-        targetUsername = profileData.username || `user_${targetId.slice(0, 8)}`;
         setProfileUser(profileData);
         setDisplayName(profileData.display_name || 'User');
-        setUsernameField(targetUsername);
-        setIsOwnProfile(targetId === user.id);
-      } else {
+        setUsernameField(profileData.username || `user_${targetId.slice(0, 8)}`);
+        setTargetUserId(targetId);
+        setIsOwnProfile(user?.id === targetId);
+      } else if (user) {
+        // PROFIL SENDIRI — perlu login
         targetId = user.id;
         setIsOwnProfile(true);
 
@@ -261,15 +255,19 @@ export default function ProfilePage({ username }: ProfilePageProps) {
         setProfileUser(profileData || {});
         setDisplayName(profileData?.display_name || fallbackName);
         setUsernameField(profileData?.username || `user_${user.id.slice(0, 8)}`);
+        setTargetUserId(targetId);
+      } else {
+        // Tidak ada username dan tidak login → tidak bisa tampil apa-apa
+        setLoading(false);
+        return;
       }
 
-      setTargetUserId(targetId);
-
-      if (isOwnProfile) {
+      if (isOwnProfile && user) {
         setTempName(displayName);
         setTempUsername(usernameField);
       }
 
+      // Ambil semua data profil (bisa tanpa login untuk profil orang lain)
       const [
         statsResult,
         notebooksResult,
@@ -285,12 +283,12 @@ export default function ProfilePage({ username }: ProfilePageProps) {
         supabase.from('notebooks').select('*', { count: 'exact', head: true }).eq('user_id', targetId),
         supabase.from('followers').select('*', { count: 'exact', head: true }).eq('following_id', targetId),
         supabase.from('followers').select('*', { count: 'exact', head: true }).eq('follower_id', targetId),
-        !isOwnProfile
+        user && !isOwnProfile
           ? supabase.from('followers').select('id').eq('follower_id', user.id).eq('following_id', targetId).maybeSingle()
           : Promise.resolve({ data: null, error: null })
       ]);
 
-      if (statsResult.data) {
+      if (statsResult.data && user?.id === targetId) {
         await fetchStats();
       }
 
@@ -302,6 +300,8 @@ export default function ProfilePage({ username }: ProfilePageProps) {
 
       if (!isOwnProfile && followCheckResult.data) {
         setIsFollowing(true);
+      } else {
+        setIsFollowing(false);
       }
 
       if (collectionsResult.data && collectionsResult.data.length > 0) {
@@ -336,19 +336,22 @@ export default function ProfilePage({ username }: ProfilePageProps) {
         setCollectionNotebooks(newCollectionNotebooks);
       }
 
-      localStorage.setItem('profile_cache', JSON.stringify({
-        userId: user.id,
-        profileUser: { ...profileUser, display_name: displayName, username: usernameField },
-        displayName,
-        usernameField,
-        publicNotebooks: notebooksResult.data || [],
-        publicCollections: collectionsResult.data || [],
-        totalNotebooks: notebookCountResult.count || 0,
-        followerCount: followersResult.count || 0,
-        followingCount: followingResult.count || 0,
-        isFollowing: !isOwnProfile && !!followCheckResult.data,
-        timestamp: Date.now()
-      }));
+      // Simpan cache hanya untuk profil sendiri
+      if (isOwnProfile && user) {
+        localStorage.setItem('profile_cache', JSON.stringify({
+          userId: user.id,
+          profileUser: { ...profileUser, display_name: displayName, username: usernameField },
+          displayName,
+          usernameField,
+          publicNotebooks: notebooksResult.data || [],
+          publicCollections: collectionsResult.data || [],
+          totalNotebooks: notebookCountResult.count || 0,
+          followerCount: followersResult.count || 0,
+          followingCount: followingResult.count || 0,
+          isFollowing: false,
+          timestamp: Date.now()
+        }));
+      }
 
       setHasCachedData(true);
     } catch (err) {
@@ -559,10 +562,10 @@ export default function ProfilePage({ username }: ProfilePageProps) {
           </div>
 
           {/* Tombol Follow (hanya di profil orang lain) */}
-          {!isOwnProfile && (
+          {!isOwnProfile && user && (
             <FollowButton
               targetUserId={targetUserId}
-              currentUserId={user?.id}
+              currentUserId={user.id}
               initialIsFollowing={isFollowing}
               onFollowChange={handleFollowChange}
             />
@@ -763,7 +766,7 @@ export default function ProfilePage({ username }: ProfilePageProps) {
                   <Button size="sm" variant="ghost" className="h-8 w-8" onClick={(e) => { e.stopPropagation(); }}>
                     <Play className="h-4 w-4" />
                   </Button>
-                  {!isOwnProfile && (
+                  {!isOwnProfile && user && (
                     <Button
                       size="sm" variant="outline" className="h-8 text-xs"
                       onClick={(e) => { e.stopPropagation(); handleSaveNotebook(nb.id); }}
