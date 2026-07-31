@@ -1,4 +1,3 @@
-// src/App.tsx
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useDarkMode } from '@/hooks/useDarkMode';
@@ -52,10 +51,10 @@ export default function App() {
   const { darkMode, toggleDarkMode } = useDarkMode();
   const { isPremium } = usePremium(user?.id);
   const {
-  startQuest,
-  getQuestCollections,
-  saveQuestCollections
-} = useQuest(user?.id, isPremium);
+    startQuest,
+    getQuestCollections,
+    saveQuestCollections
+  } = useQuest(user?.id, isPremium);
   const [vocabText, setVocabText] = useState('');
   const [vocabWords, setVocabWords] = useState<AudioWord[]>([]);
   const [showAuth, setShowAuth] = useState(false);
@@ -97,22 +96,24 @@ export default function App() {
     localStorage.setItem('vokaloop-current-page', currentPage);
   }, [currentPage]);
 
- useEffect(() => {
-  if (!user) {
-    setCollections([]);
-    setNotebooks([]);
-    setSelectedCollections([]);
-    setActiveNotebookId(null);
-    setQuizNotebook(null);
-    setQuestNotebook(null)
-    setIsQuestMode(false);
-    setQuestMessage(null);
+  useEffect(() => {
+    if (!user) {
+      setCollections([]);
+      setNotebooks([]);
+      setSelectedCollections([]);
+      setActiveNotebookId(null);
+      setQuizNotebook(null);
+      setQuestNotebook(null);
+      setIsQuestMode(false);
+      setQuestMessage(null);
 
-    if (page === 'profile' || page === 'leaderboard') {
-      navigate('player');
+      // HANYA redirect kalau di halaman leaderboard (perlu login)
+      // Profile tidak di-redirect karena /u/ bisa dibuka guest
+      if (page === 'leaderboard') {
+        navigate('player');
+      }
     }
-  }
-}, [user]);
+  }, [user]);
 
   const fetchCollections = async () => {
     if (!user) return;
@@ -130,27 +131,25 @@ export default function App() {
   };
 
   const loadQuestCollections = async () => {
-  if (!user) return;
-  try {
-    const saved = await getQuestCollections();
-    console.log("Loaded:", saved);
-    setSelectedCollections(saved);
-  } catch (err) {
-    console.error('Failed to load quest collections:', err);
-  }
-};
+    if (!user) return;
+    try {
+      const saved = await getQuestCollections();
+      setSelectedCollections(saved);
+    } catch (err) {
+      console.error('Failed to load quest collections:', err);
+    }
+  };
 
-useEffect(() => {
-  if (!user) return;
+  useEffect(() => {
+    if (!user) return;
+    fetchCollections();
+    loadQuestCollections();
+  }, [user]);
 
-  fetchCollections();
-  loadQuestCollections();
-}, [user]);
-
-const handleNavigate = (page: 'player' | 'library') => {
-  setCurrentPage(page);
-  navigate(page === 'library' ? 'library' : 'player');
-};
+  const handleNavigate = (page: 'player' | 'library') => {
+    setCurrentPage(page);
+    navigate(page === 'library' ? 'library' : 'player');
+  };
 
   const navigateToPage = (targetPage: 'leaderboard' | 'profile') => {
     if (targetPage === 'leaderboard' && !user) {
@@ -347,28 +346,22 @@ const handleNavigate = (page: 'player' | 'library') => {
   };
 
   const handleStartQuest = async () => {
-    console.log('🟢 handleStartQuest called');
-    console.log('🟢 isQuestMode before:', isQuestMode);
-    
     setQuestMessage(null);
-    
+
     if (selectedCollections.length === 0) {
       setShowQuestSettings(true);
       return;
     }
-    
+
     await saveQuestCollections(selectedCollections);
     const result = await startQuest();
-    
-    console.log('🟢 startQuest result:', result);
-    
+
     if (result.message) {
       setQuestMessage(result.message);
       return;
     }
-    
+
     if (result.notebook) {
-      console.log('🟢 Setting isQuestMode to true, notebook:', result.notebook.title);
       setQuestNotebook(result.notebook);
       setIsQuestMode(true);
       setQuizNotebook(result.notebook);
@@ -389,19 +382,18 @@ const handleNavigate = (page: 'player' | 'library') => {
   };
 
   const handleQuestSettingsSave = async () => {
-    console.log('🟢 handleQuestSettingsSave called');
     setQuestMessage(null);
     setShowQuestSettings(false);
-    
+
     if (selectedCollections.length > 0) {
       await saveQuestCollections(selectedCollections);
       const result = await startQuest();
-      
+
       if (result.message) {
         setQuestMessage(result.message);
         return;
       }
-      
+
       if (result.notebook) {
         setQuestNotebook(result.notebook);
         setIsQuestMode(true);
@@ -414,19 +406,15 @@ const handleNavigate = (page: 'player' | 'library') => {
   };
 
   const toggleCollection = (id: string) => {
-  setSelectedCollections(prev => {
-    const next = prev.includes(id)
-      ? prev.filter(c => c !== id)
-      : [...prev, id];
-
-    console.log("Selected:", next);
-
-    return next;
-  });
-};
+    setSelectedCollections(prev => {
+      const next = prev.includes(id)
+        ? prev.filter(c => c !== id)
+        : [...prev, id];
+      return next;
+    });
+  };
 
   const handleQuestComplete = (points: number) => {
-    console.log('🏁 Quest complete! Points:', points);
     setIsQuestMode(false);
     setQuestNotebook(null);
   };
@@ -600,27 +588,27 @@ const handleNavigate = (page: 'player' | 'library') => {
               <p className="text-sm text-muted-foreground mb-4">Select collections for quest</p>
 
               <div className="space-y-2 max-h-48 overflow-y-auto">
-  {collections.length === 0 ? (
-    <p className="text-sm text-muted-foreground">No collections yet. Create one first!</p>
-  ) : (
-    collections.map((col) => (
-      <button
-        key={col.id}
-        onClick={() => toggleCollection(col.id)}
-        className={`w-full flex items-center justify-between p-3 rounded-lg border transition-colors ${
-          selectedCollections.includes(col.id)
-            ? 'border-purple-500 bg-purple-50 dark:bg-purple-950/30'
-            : 'border-muted hover:bg-muted/50'
-        }`}
-      >
-        <span className="text-sm">{col.name}</span>
-        {selectedCollections.includes(col.id) && (
-          <Check className="h-4 w-4 text-purple-500" />
-        )}
-      </button>
-    ))
-  )}
-</div>
+                {collections.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No collections yet. Create one first!</p>
+                ) : (
+                  collections.map((col) => (
+                    <button
+                      key={col.id}
+                      onClick={() => toggleCollection(col.id)}
+                      className={`w-full flex items-center justify-between p-3 rounded-lg border transition-colors ${
+                        selectedCollections.includes(col.id)
+                          ? 'border-purple-500 bg-purple-50 dark:bg-purple-950/30'
+                          : 'border-muted hover:bg-muted/50'
+                      }`}
+                    >
+                      <span className="text-sm">{col.name}</span>
+                      {selectedCollections.includes(col.id) && (
+                        <Check className="h-4 w-4 text-purple-500" />
+                      )}
+                    </button>
+                  ))
+                )}
+              </div>
 
               <div className="flex gap-2 mt-4">
                 <Button
@@ -682,28 +670,27 @@ const handleNavigate = (page: 'player' | 'library') => {
     );
   }
 
-  // Route: Public Profile
-if (window.location.pathname.startsWith('/u/')) {
-  const username = decodeURIComponent(
-    window.location.pathname.replace('/u/', '')
-  );
+  // Route: Public Profile (/u/username) — bisa dibuka tanpa login
+  if (window.location.pathname.startsWith('/u/')) {
+    const username = decodeURIComponent(
+      window.location.pathname.replace('/u/', '')
+    );
 
-  return (
-    <main className="min-h-screen bg-background">
-      <Navbar
-        darkMode={darkMode}
-        onToggleDarkMode={toggleDarkMode}
-        currentPage={currentPage}
-        onNavigate={handleNavigate}
-        onNavigateToPage={navigateToPage}
-      />
-
-      <div className="max-w-full px-4 sm:px-12 lg:px-20 xl:px-28 py-4 sm:py-6">
-        <ProfilePage username={username} />
-      </div>
-    </main>
-  );
-}
+    return (
+      <main className="min-h-screen bg-background">
+        <Navbar
+          darkMode={darkMode}
+          onToggleDarkMode={toggleDarkMode}
+          currentPage={currentPage}
+          onNavigate={handleNavigate}
+          onNavigateToPage={navigateToPage}
+        />
+        <div className="max-w-full px-4 sm:px-12 lg:px-20 xl:px-28 py-4 sm:py-6">
+          <ProfilePage username={username} />
+        </div>
+      </main>
+    );
+  }
 
   if (loading) return (
     <main className="min-h-screen flex items-center justify-center bg-background">
@@ -720,7 +707,6 @@ if (window.location.pathname.startsWith('/u/')) {
             key={quizNotebook.id + (isQuestMode ? '-quest' : '-quiz')}
             notebook={quizNotebook}
             onBack={() => {
-              console.log('🔙 QuizPage onBack called, isQuestMode:', isQuestMode);
               setQuizNotebook(null);
               setPage('library');
               setIsQuestMode(false);
@@ -753,7 +739,7 @@ if (window.location.pathname.startsWith('/u/')) {
     );
   }
 
-  // ============= PROFILE PAGE =============
+  // ============= PROFILE PAGE (profil sendiri) =============
   if (page === 'profile') {
     return (
       <main className="min-h-screen bg-background">
@@ -765,7 +751,7 @@ if (window.location.pathname.startsWith('/u/')) {
           onNavigateToPage={navigateToPage}
         />
         <div className="max-w-full px-4 sm:px-12 lg:px-20 xl:px-28 py-4 sm:py-6">
-          <ProfilePage/>
+          <ProfilePage />
         </div>
       </main>
     );
