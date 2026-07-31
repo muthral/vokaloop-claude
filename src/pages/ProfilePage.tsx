@@ -67,9 +67,8 @@ export default function ProfilePage({ username }: ProfilePageProps) {
   const [totalNotebooks, setTotalNotebooks] = useState(0);
   const [loading, setLoading] = useState(true);
   const [savedNotebooks, setSavedNotebooks] = useState<Set<string>>(new Set());
-  const [hasCachedData, setHasCachedData] = useState(false);
 
-  // Stats untuk profil yang sedang dilihat (bukan user login)
+  // Stats untuk profil yang sedang dilihat
   const [profileStats, setProfileStats] = useState<ProfileStats | null>(null);
 
   // State untuk Followers/Following modal
@@ -77,32 +76,24 @@ export default function ProfilePage({ username }: ProfilePageProps) {
   const [followListUsers, setFollowListUsers] = useState<FollowUser[]>([]);
   const [followListLoading, setFollowListLoading] = useState(false);
 
-  useEffect(() => {
-    const cached = localStorage.getItem('profile_cache');
-    if (cached) {
-      try {
-        const data = JSON.parse(cached);
-        if (data.userId === user?.id) {
-          setProfileUser(data.profileUser);
-          setDisplayName(data.displayName);
-          setUsernameField(data.usernameField);
-          setPublicNotebooks(data.publicNotebooks || []);
-          setPublicCollections(data.publicCollections || []);
-          setTotalNotebooks(data.totalNotebooks || 0);
-          setFollowerCount(data.followerCount || 0);
-          setFollowingCount(data.followingCount || 0);
-          setIsFollowing(data.isFollowing || false);
-          setHasCachedData(true);
-        }
-      } catch (e) {
-        console.error('Failed to parse profile cache:', e);
-      }
-    }
-  }, [user]);
+  // Tentukan apakah ini profil sendiri atau orang lain SEKALI SAJA
+  const isViewingOwnProfile = !username || (user && username === user.email?.split('@')[0]);
 
   useEffect(() => {
+    // Reset semua data saat ganti halaman profil
+    setProfileUser(null);
+    setDisplayName('');
+    setProfileStats(null);
+    setPublicNotebooks([]);
+    setPublicCollections([]);
+    setFollowerCount(0);
+    setFollowingCount(0);
+    setIsFollowing(false);
+    setTotalNotebooks(0);
+    setLoading(true);
+
     fetchProfile();
-  }, [user, username]);
+  }, [username, user?.id]);
 
   const fetchProfileStats = async (userId: string) => {
     try {
@@ -114,12 +105,14 @@ export default function ProfilePage({ username }: ProfilePageProps) {
 
       if (error) {
         console.error('Failed to fetch profile stats:', error);
+        setProfileStats(null);
         return;
       }
 
       setProfileStats(data || null);
     } catch (err) {
       console.error('Failed to fetch profile stats:', err);
+      setProfileStats(null);
     }
   };
 
@@ -247,6 +240,7 @@ export default function ProfilePage({ username }: ProfilePageProps) {
       let targetId: string;
 
       if (username) {
+        // PROFIL ORANG LAIN
         const { data: profileData, error: profileError } = await supabase
           .from('profiles')
           .select('id, display_name, username')
@@ -264,10 +258,8 @@ export default function ProfilePage({ username }: ProfilePageProps) {
         setUsernameField(profileData.username || `user_${targetId.slice(0, 8)}`);
         setTargetUserId(targetId);
         setIsOwnProfile(user?.id === targetId);
-
-        // Fetch stats untuk profil yang dilihat
-        fetchProfileStats(targetId);
       } else if (user) {
+        // PROFIL SENDIRI
         targetId = user.id;
         setIsOwnProfile(true);
 
@@ -287,9 +279,6 @@ export default function ProfilePage({ username }: ProfilePageProps) {
         setDisplayName(profileData?.display_name || fallbackName);
         setUsernameField(profileData?.username || `user_${user.id.slice(0, 8)}`);
         setTargetUserId(targetId);
-
-        // Fetch stats untuk profil sendiri
-        fetchProfileStats(targetId);
       } else {
         setLoading(false);
         return;
@@ -300,6 +289,10 @@ export default function ProfilePage({ username }: ProfilePageProps) {
         setTempUsername(usernameField);
       }
 
+      // Fetch stats untuk user yang profilnya dilihat
+      await fetchProfileStats(targetId);
+
+      // Fetch data lainnya
       const [
         notebooksResult,
         collectionsResult,
@@ -361,24 +354,6 @@ export default function ProfilePage({ username }: ProfilePageProps) {
         });
         setCollectionNotebooks(newCollectionNotebooks);
       }
-
-      if (isOwnProfile && user) {
-        localStorage.setItem('profile_cache', JSON.stringify({
-          userId: user.id,
-          profileUser: { ...profileUser, display_name: displayName, username: usernameField },
-          displayName,
-          usernameField,
-          publicNotebooks: notebooksResult.data || [],
-          publicCollections: collectionsResult.data || [],
-          totalNotebooks: notebookCountResult.count || 0,
-          followerCount: followersResult.count || 0,
-          followingCount: followingResult.count || 0,
-          isFollowing: false,
-          timestamp: Date.now()
-        }));
-      }
-
-      setHasCachedData(true);
     } catch (err) {
       console.error('Failed to fetch profile:', err);
     } finally {
@@ -458,26 +433,26 @@ export default function ProfilePage({ username }: ProfilePageProps) {
     setFollowerCount(prev => following ? prev + 1 : prev - 1);
   };
 
-  const isLoading = loading || !profileUser;
-
-  if (isLoading && !hasCachedData) {
+  // LOADING SPLASH
+  if (loading) {
     return (
-      <div className="max-w-3xl mx-auto p-4 sm:p-6 animate-pulse">
-        <div className="flex items-center gap-4 pb-4 border-b border-muted/50">
-          <div className="h-16 w-16 rounded-full bg-muted" />
-          <div className="flex-1 space-y-2">
-            <div className="h-6 w-48 bg-muted rounded" />
-            <div className="h-4 w-32 bg-muted rounded" />
-          </div>
+      <div className="flex items-center justify-center min-h-[60vh]">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto" />
+          <p className="text-muted-foreground mt-2">Loading profile...</p>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6">
-          {[1, 2, 3, 4].map(i => (
-            <div key={i} className="h-24 bg-muted rounded-xl" />
-          ))}
-        </div>
-        <div className="h-16 bg-muted rounded-xl mt-4" />
-        <div className="h-32 bg-muted rounded-xl mt-4" />
-        <div className="h-24 bg-muted rounded-xl mt-4" />
+      </div>
+    );
+  }
+
+  // USER NOT FOUND
+  if (!profileUser) {
+    return (
+      <div className="text-center py-12 space-y-4">
+        <p className="text-muted-foreground">User not found.</p>
+        <Button variant="outline" onClick={() => window.history.back()}>
+          Go back
+        </Button>
       </div>
     );
   }
@@ -506,7 +481,7 @@ export default function ProfilePage({ username }: ProfilePageProps) {
 
   return (
     <div className="max-w-3xl mx-auto p-4 sm:p-6">
-      {/* HEADER: Avatar, Nama, Username */}
+      {/* HEADER */}
       <div className="pb-4 border-b border-muted/50">
         <div className="flex items-center gap-4">
           <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
@@ -515,31 +490,15 @@ export default function ProfilePage({ username }: ProfilePageProps) {
           <div className="flex-1 min-w-0">
             {isOwnProfile && editingName ? (
               <div className="flex items-center gap-2">
-                <Input
-                  value={tempName}
-                  onChange={(e) => setTempName(e.target.value)}
-                  className="max-w-xs"
-                  placeholder="Display name"
-                  autoFocus
-                />
-                <Button size="sm" variant="ghost" onClick={handleSaveName} disabled={saving}>
-                  <Check className="h-4 w-4 text-emerald-500" />
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => {
-                  setTempName(displayName);
-                  setEditingName(false);
-                }}>
-                  <X className="h-4 w-4 text-muted-foreground" />
-                </Button>
+                <Input value={tempName} onChange={(e) => setTempName(e.target.value)} className="max-w-xs" placeholder="Display name" autoFocus />
+                <Button size="sm" variant="ghost" onClick={handleSaveName} disabled={saving}><Check className="h-4 w-4 text-emerald-500" /></Button>
+                <Button size="sm" variant="ghost" onClick={() => { setTempName(displayName); setEditingName(false); }}><X className="h-4 w-4 text-muted-foreground" /></Button>
               </div>
             ) : (
               <div className="flex items-center gap-2">
                 <p className="text-xl font-bold truncate">{displayName}</p>
                 {isOwnProfile && (
-                  <Button size="sm" variant="ghost" className="h-6 w-6 p-0" onClick={() => {
-                    setTempName(displayName);
-                    setEditingName(true);
-                  }}>
+                  <Button size="sm" variant="ghost" className="h-6 w-6 p-0" onClick={() => { setTempName(displayName); setEditingName(true); }}>
                     <Edit2 className="h-3 w-3 text-muted-foreground" />
                   </Button>
                 )}
@@ -548,65 +507,34 @@ export default function ProfilePage({ username }: ProfilePageProps) {
 
             {isOwnProfile && editingUsername ? (
               <div className="flex items-center gap-2 mt-1">
-                <Input
-                  value={tempUsername}
-                  onChange={(e) => setTempUsername(e.target.value)}
-                  className="max-w-xs text-sm"
-                  placeholder="Username"
-                  autoFocus
-                />
-                <Button size="sm" variant="ghost" onClick={handleSaveUsername} disabled={saving}>
-                  <Check className="h-4 w-4 text-emerald-500" />
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => {
-                  setTempUsername(usernameField);
-                  setEditingUsername(false);
-                  setUsernameError('');
-                }}>
-                  <X className="h-4 w-4 text-muted-foreground" />
-                </Button>
+                <Input value={tempUsername} onChange={(e) => setTempUsername(e.target.value)} className="max-w-xs text-sm" placeholder="Username" autoFocus />
+                <Button size="sm" variant="ghost" onClick={handleSaveUsername} disabled={saving}><Check className="h-4 w-4 text-emerald-500" /></Button>
+                <Button size="sm" variant="ghost" onClick={() => { setTempUsername(usernameField); setEditingUsername(false); setUsernameError(''); }}><X className="h-4 w-4 text-muted-foreground" /></Button>
               </div>
             ) : (
               <div className="flex items-center gap-2">
                 <p className="text-sm text-muted-foreground">@{displayUsername}</p>
                 {isOwnProfile && (
-                  <Button size="sm" variant="ghost" className="h-5 w-5 p-0" onClick={() => {
-                    setTempUsername(usernameField);
-                    setEditingUsername(true);
-                    setUsernameError('');
-                  }}>
+                  <Button size="sm" variant="ghost" className="h-5 w-5 p-0" onClick={() => { setTempUsername(usernameField); setEditingUsername(true); setUsernameError(''); }}>
                     <Edit2 className="h-3 w-3 text-muted-foreground" />
                   </Button>
                 )}
               </div>
             )}
-            {usernameError && (
-              <p className="text-xs text-red-500 mt-1">{usernameError}</p>
-            )}
+            {usernameError && <p className="text-xs text-red-500 mt-1">{usernameError}</p>}
           </div>
 
           {!isOwnProfile && user && (
-            <FollowButton
-              targetUserId={targetUserId}
-              currentUserId={user.id}
-              initialIsFollowing={isFollowing}
-              onFollowChange={handleFollowChange}
-            />
+            <FollowButton targetUserId={targetUserId} currentUserId={user.id} initialIsFollowing={isFollowing} onFollowChange={handleFollowChange} />
           )}
         </div>
 
         <div className="flex gap-6 text-sm mt-3">
-          <button
-            onClick={() => fetchFollowList("followers")}
-            className="hover:underline text-left"
-          >
+          <button onClick={() => fetchFollowList("followers")} className="hover:underline text-left">
             <span className="font-semibold">{followerCount}</span>
             <span className="text-muted-foreground ml-1">Followers</span>
           </button>
-          <button
-            onClick={() => fetchFollowList("following")}
-            className="hover:underline text-left"
-          >
+          <button onClick={() => fetchFollowList("following")} className="hover:underline text-left">
             <span className="font-semibold">{followingCount}</span>
             <span className="text-muted-foreground ml-1">Following</span>
           </button>
@@ -658,10 +586,7 @@ export default function ProfilePage({ username }: ProfilePageProps) {
             const height = Math.max(heightPercent, 6);
             return (
               <div key={index} className="flex-1 flex flex-col items-center gap-1 h-full justify-end">
-                <div
-                  className="w-full bg-rose-500 rounded-t transition-all duration-300"
-                  style={{ height: `${height}%`, minHeight: '4px' }}
-                />
+                <div className="w-full bg-rose-500 rounded-t transition-all duration-300" style={{ height: `${height}%`, minHeight: '4px' }} />
                 <span className="text-[10px] text-muted-foreground">{data.day}</span>
                 <span className="text-[9px] font-medium">{data.count}</span>
               </div>
@@ -678,13 +603,7 @@ export default function ProfilePage({ username }: ProfilePageProps) {
             Public
           </h2>
           {isOwnProfile && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => window.location.href = '/library'}
-            >
-              Manage
-            </Button>
+            <Button variant="outline" size="sm" onClick={() => window.location.href = '/library'}>Manage</Button>
           )}
         </div>
 
@@ -692,9 +611,7 @@ export default function ProfilePage({ username }: ProfilePageProps) {
           <div className="bg-card border rounded-xl p-8 text-center text-muted-foreground">
             <Globe className="h-8 w-8 mx-auto mb-2 text-muted-foreground/50" />
             <p>{isOwnProfile ? 'No public content yet' : 'No public content'}</p>
-            <p className="text-sm">
-              {isOwnProfile ? 'Make a collection or notebook public to share it with others' : 'This user hasn\'t shared anything yet'}
-            </p>
+            <p className="text-sm">{isOwnProfile ? 'Make a collection or notebook public to share it with others' : 'This user hasn\'t shared anything yet'}</p>
           </div>
         ) : (
           <div className="space-y-3">
@@ -705,58 +622,34 @@ export default function ProfilePage({ username }: ProfilePageProps) {
 
               return (
                 <div key={collection.id} className="bg-card border rounded-xl overflow-hidden shadow-sm">
-                  <button
-                    onClick={() => toggleCollection(collection.id)}
-                    className="w-full flex items-center justify-between p-4 hover:bg-muted/30 transition-colors"
-                  >
+                  <button onClick={() => toggleCollection(collection.id)} className="w-full flex items-center justify-between p-4 hover:bg-muted/30 transition-colors">
                     <div className="flex items-center gap-3 min-w-0">
-                      {isExpanded ? (
-                        <ChevronDown className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-                      ) : (
-                        <ChevronRight className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-                      )}
+                      {isExpanded ? <ChevronDown className="h-4 w-4 text-muted-foreground flex-shrink-0" /> : <ChevronRight className="h-4 w-4 text-muted-foreground flex-shrink-0" />}
                       <Folder className="h-5 w-5 text-amber-500 flex-shrink-0" />
-                      <div className="min-w-0">
-                        <p className="font-medium truncate text-left">{collection.name}</p>
-                      </div>
+                      <div className="min-w-0"><p className="font-medium truncate text-left">{collection.name}</p></div>
                     </div>
                   </button>
 
                   {isExpanded && (
                     <div className="border-t px-4 py-3 space-y-2">
                       {isLoadingColl ? (
-                        <div className="flex items-center justify-center py-4">
-                          <div className="animate-pulse text-sm text-muted-foreground">Loading notebooks...</div>
-                        </div>
+                        <div className="flex items-center justify-center py-4"><div className="animate-pulse text-sm text-muted-foreground">Loading notebooks...</div></div>
                       ) : notebooksInCollection.length === 0 ? (
                         <p className="text-sm text-muted-foreground text-center py-4">No public notebooks in this collection</p>
                       ) : (
                         notebooksInCollection.map((nb) => (
-                          <div
-                            key={nb.id}
-                            className="flex items-center justify-between p-2 rounded-lg hover:bg-muted/30 transition-colors cursor-pointer"
-                            onClick={() => { window.location.href = `/notebook/${nb.id}`; }}
-                          >
+                          <div key={nb.id} className="flex items-center justify-between p-2 rounded-lg hover:bg-muted/30 transition-colors cursor-pointer" onClick={() => { window.location.href = `/notebook/${nb.id}`; }}>
                             <div className="min-w-0 flex-1">
                               <p className="text-sm font-medium truncate">{nb.title}</p>
                               <p className="text-xs text-muted-foreground">{nb.mode}</p>
                             </div>
                             <div className="flex items-center gap-2 flex-shrink-0 ml-2">
-                              <Button size="sm" variant="ghost" className="h-8 w-8" onClick={(e) => { e.stopPropagation(); }}>
-                                <Play className="h-4 w-4" />
-                              </Button>
-                              <Button
-                                size="sm" variant="outline" className="h-8 text-xs"
-                                onClick={(e) => { e.stopPropagation(); handleSaveNotebook(nb.id); }}
-                                disabled={savedNotebooks.has(nb.id)}
-                              >
+                              <Button size="sm" variant="ghost" className="h-8 w-8" onClick={(e) => { e.stopPropagation(); }}><Play className="h-4 w-4" /></Button>
+                              <Button size="sm" variant="outline" className="h-8 text-xs" onClick={(e) => { e.stopPropagation(); handleSaveNotebook(nb.id); }} disabled={savedNotebooks.has(nb.id)}>
                                 {savedNotebooks.has(nb.id) ? 'Saved' : 'Save'}
                               </Button>
                               {showXButtons && (
-                                <Button
-                                  size="sm" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                                  onClick={(e) => { e.stopPropagation(); handleRemoveFromCollectionPublicView(collection.id, nb.id); }}
-                                >
+                                <Button size="sm" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={(e) => { e.stopPropagation(); handleRemoveFromCollectionPublicView(collection.id, nb.id); }}>
                                   <X className="h-4 w-4" />
                                 </Button>
                               )}
@@ -770,38 +663,23 @@ export default function ProfilePage({ username }: ProfilePageProps) {
               );
             })}
 
-            {publicCollections.length > 0 && publicNotebooks.length > 0 && (
-              <div className="border-t border-muted/50 my-2" />
-            )}
+            {publicCollections.length > 0 && publicNotebooks.length > 0 && <div className="border-t border-muted/50 my-2" />}
 
             {publicNotebooks.map((nb) => (
-              <div
-                key={nb.id}
-                className="bg-card border rounded-xl p-4 flex items-center justify-between shadow-sm cursor-pointer hover:bg-muted/30 transition-colors"
-                onClick={() => { window.location.href = `/notebook/${nb.id}`; }}
-              >
+              <div key={nb.id} className="bg-card border rounded-xl p-4 flex items-center justify-between shadow-sm cursor-pointer hover:bg-muted/30 transition-colors" onClick={() => { window.location.href = `/notebook/${nb.id}`; }}>
                 <div className="min-w-0">
                   <p className="font-medium truncate">{nb.title}</p>
                   <p className="text-xs text-muted-foreground">{nb.mode} • {new Date(nb.updated_at).toLocaleDateString()}</p>
                 </div>
                 <div className="flex items-center gap-2 flex-shrink-0 ml-2">
-                  <Button size="sm" variant="ghost" className="h-8 w-8" onClick={(e) => { e.stopPropagation(); }}>
-                    <Play className="h-4 w-4" />
-                  </Button>
+                  <Button size="sm" variant="ghost" className="h-8 w-8" onClick={(e) => { e.stopPropagation(); }}><Play className="h-4 w-4" /></Button>
                   {!isOwnProfile && user && (
-                    <Button
-                      size="sm" variant="outline" className="h-8 text-xs"
-                      onClick={(e) => { e.stopPropagation(); handleSaveNotebook(nb.id); }}
-                      disabled={savedNotebooks.has(nb.id)}
-                    >
+                    <Button size="sm" variant="outline" className="h-8 text-xs" onClick={(e) => { e.stopPropagation(); handleSaveNotebook(nb.id); }} disabled={savedNotebooks.has(nb.id)}>
                       {savedNotebooks.has(nb.id) ? 'Saved' : 'Save'}
                     </Button>
                   )}
                   {showXButtons && (
-                    <Button
-                      size="sm" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                      onClick={(e) => { e.stopPropagation(); handleRemoveFromPublicView(nb.id); }}
-                    >
+                    <Button size="sm" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={(e) => { e.stopPropagation(); handleRemoveFromPublicView(nb.id); }}>
                       <X className="h-4 w-4" />
                     </Button>
                   )}
@@ -812,7 +690,6 @@ export default function ProfilePage({ username }: ProfilePageProps) {
         )}
       </div>
 
-      {/* FOLLOW LIST MODAL */}
       <FollowListModal
         isOpen={followListType !== null}
         onClose={handleCloseFollowList}
@@ -823,7 +700,6 @@ export default function ProfilePage({ username }: ProfilePageProps) {
         onFollowChange={fetchProfile}
       />
 
-      {/* REPORT MODAL */}
       <ReportModal
         isOpen={showReport}
         onClose={() => setShowReport(false)}
