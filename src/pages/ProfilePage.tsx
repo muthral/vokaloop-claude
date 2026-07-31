@@ -29,7 +29,14 @@ const LEAGUE_COLORS: Record<number, string> = {
   4: 'text-amber-800 border-amber-600 bg-amber-100 dark:bg-amber-900/50 dark:text-amber-300',
 };
 
-export default function ProfilePage() {
+interface ProfilePageProps {
+  username?: string;
+}
+
+export default function ProfilePage({
+  username,
+}: ProfilePageProps) {
+
   const { user } = useAuth();
   const { stats, loading: statsLoading, fetchStats } = useUserStats(user?.id);
   const [profileUser, setProfileUser] = useState<any>(null);
@@ -56,16 +63,6 @@ export default function ProfilePage() {
   const [savedNotebooks, setSavedNotebooks] = useState<Set<string>>(new Set());
   const [hasCachedData, setHasCachedData] = useState(false);
 
-  const getUsernameFromUrl = () => {
-    const path = window.location.pathname;
-    if (path === '/profile') return null;
-    if (path.startsWith('/profile/')) {
-      return path.replace('/profile/', '');
-    }
-    return null;
-  };
-
-  const username = getUsernameFromUrl();
 
   useEffect(() => {
     const cached = localStorage.getItem('profile_cache');

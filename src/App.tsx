@@ -63,7 +63,7 @@ export default function App() {
     const path = window.location.pathname;
     if (path === '/library') return 'library';
     if (path === '/leaderboard') return 'leaderboard';
-    if (path === '/profile' || path.startsWith('/profile/')) return 'profile';
+    if (path === '/profile' || path.startsWith('/u/')) return 'profile';
     return 'player';
   });
   const [activeNotebookId, setActiveNotebookId] = useState<string | null>(null);
@@ -189,7 +189,7 @@ const handleNavigate = (page: 'player' | 'library') => {
       if (path === '/library') setPage('library');
       else if (path === '/share') setPage('shared');
       else if (path === '/leaderboard') setPage('leaderboard');
-      else if (path === '/profile' || path.startsWith('/profile/')) setPage('profile');
+      else if (path === '/profile' || path.startsWith('/u/')) setPage('profile');
       else setPage('player');
     };
     window.addEventListener('popstate', handlePopState);
@@ -682,6 +682,29 @@ const handleNavigate = (page: 'player' | 'library') => {
     );
   }
 
+  // Route: Public Profile
+if (window.location.pathname.startsWith('/u/')) {
+  const username = decodeURIComponent(
+    window.location.pathname.replace('/u/', '')
+  );
+
+  return (
+    <main className="min-h-screen bg-background">
+      <Navbar
+        darkMode={darkMode}
+        onToggleDarkMode={toggleDarkMode}
+        currentPage={currentPage}
+        onNavigate={handleNavigate}
+        onNavigateToPage={navigateToPage}
+      />
+
+      <div className="max-w-full px-4 sm:px-12 lg:px-20 xl:px-28 py-4 sm:py-6">
+        <ProfilePage username={username} />
+      </div>
+    </main>
+  );
+}
+
   if (loading) return (
     <main className="min-h-screen flex items-center justify-center bg-background">
       <img src="/logo.svg" alt="vokaloop" className="h-16 w-16 animate-pulse dark:hidden" />
@@ -742,7 +765,7 @@ const handleNavigate = (page: 'player' | 'library') => {
           onNavigateToPage={navigateToPage}
         />
         <div className="max-w-full px-4 sm:px-12 lg:px-20 xl:px-28 py-4 sm:py-6">
-          <ProfilePage />
+          <ProfilePage/>
         </div>
       </main>
     );

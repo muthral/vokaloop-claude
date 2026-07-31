@@ -21,6 +21,7 @@ export default function SharedNotebookPage({ shareId, onSave, onClose }: SharedN
   const [loading, setLoading] = useState(true);
   const [saved, setSaved] = useState(false);
   const [originUsername, setOriginUsername] = useState<string | null>(null);
+  
 
   useEffect(() => {
   notebookRepository
@@ -100,9 +101,26 @@ origin_notebook_id:
   editable={false}
   onChange={() => {}}
 />
-{originUsername && notebook.origin_notebook_id && (
-  <div className="mt-3 text-xs text-muted-foreground">
-    Copied from @{originUsername}
+{originUsername && (
+  <div className="mt-3 text-xs text-muted-foreground flex items-center gap-3">
+    <span>Copied from @{originUsername}</span>
+
+    {notebook.origin_notebook_id ? (
+      <button
+        onClick={() =>
+          window.history.pushState(
+            {},
+            '',
+            `/notebook/${notebook.origin_notebook_id}`
+          )
+        }
+        className="text-rose-500 hover:underline"
+      >
+        View original
+      </button>
+    ) : (
+      <span>Original unavailable</span>
+    )}
   </div>
 )}
     </div>

@@ -132,7 +132,7 @@ export default function LeaderboardPage() {
                   }`}
                   onClick={() => {
                     if (!isCurrentUser && userData.username) {
-                      window.location.href = `/profile/${userData.username}`;
+                      window.location.href = `/u/${userData.username}`;
                     }
                   }}
                 >

@@ -40,7 +40,7 @@ export async function fetchNotebookByShareId(shareId: string): Promise<Notebook>
 export async function createNotebook(
   userId: string,
   title: string,
-  mode: NotebookMode = 'vocabulary'
+  mode: NotebookMode = 'focus'
 ): Promise<Notebook> {
   const { data, error } = await supabase
     .from('notebooks')

@@ -122,11 +122,32 @@ export default function SharedCollectionPage({ shareId, onClose, onBack }: Share
     onChange={() => {}}
   />
 
-  {originUsername && selectedNotebook.origin_notebook_id && (
+  {originUsername && (
+  <div className="mt-3 text-xs text-muted-foreground flex items-center gap-3">
+    <span>Copied from @{originUsername}</span>
+
+    {selectedNotebook.origin_notebook_id ? (
+      <button
+        onClick={() =>
+          window.history.pushState(
+            {},
+            '',
+            `/notebook/${selectedNotebook.origin_notebook_id}`
+          )
+        }
+        className="text-rose-500 hover:underline"
+      >
+        View original
+      </button>
+    ) : (
+      <span>Original unavailable</span>
+    )}
+  </div>
+)}
     <div className="mt-3 text-xs text-muted-foreground">
       Copied from @{originUsername}
     </div>
-  )}
+  ){}
 </>
         <div className="flex justify-end">
           <Button variant="outline" onClick={() => setSelectedNotebook(null)}>Back to Collection</Button>
