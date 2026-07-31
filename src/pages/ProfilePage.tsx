@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/hooks/useAuth';
-import { useUserStats } from '@/hooks/useUserStats';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -34,9 +33,18 @@ interface ProfilePageProps {
   username?: string;
 }
 
+interface ProfileStats {
+  total_points: number;
+  total_notebooks: number;
+  current_league: number;
+  streak_days: number;
+  total_diamonds: number;
+  total_quizzes: number;
+  daily_quiz_counts: Record<string, number>;
+}
+
 export default function ProfilePage({ username }: ProfilePageProps) {
   const { user } = useAuth();
-  const { stats, loading: statsLoading, fetchStats } = useUserStats(user?.id);
   const [profileUser, setProfileUser] = useState<any>(null);
   const [displayName, setDisplayName] = useState('');
   const [tempName, setTempName] = useState('');
@@ -60,6 +68,9 @@ export default function ProfilePage({ username }: ProfilePageProps) {
   const [loading, setLoading] = useState(true);
   const [savedNotebooks, setSavedNotebooks] = useState<Set<string>>(new Set());
   const [hasCachedData, setHasCachedData] = useState(false);
+
+  // Stats untuk profil yang sedang dilihat (bukan user login)
+  const [profileStats, setProfileStats] = useState<ProfileStats | null>(null);
 
   // State untuk Followers/Following modal
   const [followListType, setFollowListType] = useState<"followers" | "following" | null>(null);
@@ -92,6 +103,25 @@ export default function ProfilePage({ username }: ProfilePageProps) {
   useEffect(() => {
     fetchProfile();
   }, [user, username]);
+
+  const fetchProfileStats = async (userId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from('user_stats')
+        .select('*')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      if (error) {
+        console.error('Failed to fetch profile stats:', error);
+        return;
+      }
+
+      setProfileStats(data || null);
+    } catch (err) {
+      console.error('Failed to fetch profile stats:', err);
+    }
+  };
 
   const fetchFollowList = useCallback(async (type: "followers" | "following") => {
     if (!targetUserId) return;
@@ -217,7 +247,6 @@ export default function ProfilePage({ username }: ProfilePageProps) {
       let targetId: string;
 
       if (username) {
-        // PROFIL ORANG LAIN — cari berdasarkan username, tidak perlu user login
         const { data: profileData, error: profileError } = await supabase
           .from('profiles')
           .select('id, display_name, username')
@@ -235,8 +264,10 @@ export default function ProfilePage({ username }: ProfilePageProps) {
         setUsernameField(profileData.username || `user_${targetId.slice(0, 8)}`);
         setTargetUserId(targetId);
         setIsOwnProfile(user?.id === targetId);
+
+        // Fetch stats untuk profil yang dilihat
+        fetchProfileStats(targetId);
       } else if (user) {
-        // PROFIL SENDIRI — perlu login
         targetId = user.id;
         setIsOwnProfile(true);
 
@@ -256,8 +287,10 @@ export default function ProfilePage({ username }: ProfilePageProps) {
         setDisplayName(profileData?.display_name || fallbackName);
         setUsernameField(profileData?.username || `user_${user.id.slice(0, 8)}`);
         setTargetUserId(targetId);
+
+        // Fetch stats untuk profil sendiri
+        fetchProfileStats(targetId);
       } else {
-        // Tidak ada username dan tidak login → tidak bisa tampil apa-apa
         setLoading(false);
         return;
       }
@@ -267,9 +300,7 @@ export default function ProfilePage({ username }: ProfilePageProps) {
         setTempUsername(usernameField);
       }
 
-      // Ambil semua data profil (bisa tanpa login untuk profil orang lain)
       const [
-        statsResult,
         notebooksResult,
         collectionsResult,
         notebookCountResult,
@@ -277,7 +308,6 @@ export default function ProfilePage({ username }: ProfilePageProps) {
         followingResult,
         followCheckResult
       ] = await Promise.all([
-        supabase.from('user_stats').select('*').eq('user_id', targetId).single(),
         supabase.from('notebooks').select('*').eq('user_id', targetId).eq('is_public', true).eq('public_source', 'individual').order('updated_at', { ascending: false }),
         supabase.from('collections').select('*').eq('user_id', targetId).eq('is_published', true).order('created_at', { ascending: false }),
         supabase.from('notebooks').select('*', { count: 'exact', head: true }).eq('user_id', targetId),
@@ -287,10 +317,6 @@ export default function ProfilePage({ username }: ProfilePageProps) {
           ? supabase.from('followers').select('id').eq('follower_id', user.id).eq('following_id', targetId).maybeSingle()
           : Promise.resolve({ data: null, error: null })
       ]);
-
-      if (statsResult.data && user?.id === targetId) {
-        await fetchStats();
-      }
 
       setPublicNotebooks(notebooksResult.data || []);
       setPublicCollections(collectionsResult.data || []);
@@ -336,7 +362,6 @@ export default function ProfilePage({ username }: ProfilePageProps) {
         setCollectionNotebooks(newCollectionNotebooks);
       }
 
-      // Simpan cache hanya untuk profil sendiri
       if (isOwnProfile && user) {
         localStorage.setItem('profile_cache', JSON.stringify({
           userId: user.id,
@@ -457,6 +482,7 @@ export default function ProfilePage({ username }: ProfilePageProps) {
     );
   }
 
+  const stats = profileStats;
   const leagueName = LEAGUE_NAMES[stats?.current_league || 3] || 'Silver';
   const leagueColor = LEAGUE_COLORS[stats?.current_league || 3] || LEAGUE_COLORS[3];
 
@@ -487,7 +513,6 @@ export default function ProfilePage({ username }: ProfilePageProps) {
             <User className="h-8 w-8 text-primary" />
           </div>
           <div className="flex-1 min-w-0">
-            {/* Nama */}
             {isOwnProfile && editingName ? (
               <div className="flex items-center gap-2">
                 <Input
@@ -521,7 +546,6 @@ export default function ProfilePage({ username }: ProfilePageProps) {
               </div>
             )}
 
-            {/* Username */}
             {isOwnProfile && editingUsername ? (
               <div className="flex items-center gap-2 mt-1">
                 <Input
@@ -561,7 +585,6 @@ export default function ProfilePage({ username }: ProfilePageProps) {
             )}
           </div>
 
-          {/* Tombol Follow (hanya di profil orang lain) */}
           {!isOwnProfile && user && (
             <FollowButton
               targetUserId={targetUserId}
@@ -572,7 +595,6 @@ export default function ProfilePage({ username }: ProfilePageProps) {
           )}
         </div>
 
-        {/* Followers & Following — MUNCUL DI PROFIL SENDIRI & ORANG LAIN */}
         <div className="flex gap-6 text-sm mt-3">
           <button
             onClick={() => fetchFollowList("followers")}

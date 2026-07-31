@@ -68,8 +68,8 @@ export default function FollowButton({
       disabled={loading}
       className={
         isFollowing
-          ? 'border-rose-300 text-rose-600 bg-white hover:bg-rose-50 dark:border-rose-700 dark:text-rose-400 dark:bg-transparent dark:hover:bg-rose-950/30 rounded-lg px-4 py-2 h-9 text-sm font-medium inline-flex items-center justify-center gap-1.5'
-          : 'bg-rose-500 hover:bg-rose-600 text-white rounded-lg px-4 py-2 h-9 text-sm font-medium inline-flex items-center justify-center gap-1.5 shadow-sm'
+          ? 'border-primary/30 text-primary bg-white hover:bg-primary/5 dark:border-primary/30 dark:text-primary dark:bg-transparent dark:hover:bg-primary/10 rounded-lg px-4 py-2 h-9 text-sm font-medium inline-flex items-center justify-center gap-1.5'
+          : 'bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg px-4 py-2 h-9 text-sm font-medium inline-flex items-center justify-center gap-1.5 shadow-sm'
       }
     >
       {isFollowing ? (
