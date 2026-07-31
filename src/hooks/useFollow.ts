@@ -18,7 +18,7 @@ export function useFollow(currentUserId: string | undefined) {
 
     try {
       const { error } = await supabase
-        .from('follows')
+        .from('followers')
         .insert({
           follower_id: currentUserId,
           following_id: targetUserId,
@@ -49,7 +49,7 @@ export function useFollow(currentUserId: string | undefined) {
 
     try {
       const { error } = await supabase
-        .from('follows')
+        .from('followers')
         .delete()
         .eq('follower_id', currentUserId)
         .eq('following_id', targetUserId);
@@ -72,7 +72,7 @@ export function useFollow(currentUserId: string | undefined) {
 
     try {
       const { data, error } = await supabase
-        .from('follows')
+        .from('followers')
         .select('id')
         .eq('follower_id', currentUserId)
         .eq('following_id', targetUserId)
@@ -88,7 +88,7 @@ export function useFollow(currentUserId: string | undefined) {
   const getFollowerCount = useCallback(async (targetUserId: string) => {
     try {
       const { count, error } = await supabase
-        .from('follows')
+        .from('followers')
         .select('*', { count: 'exact', head: true })
         .eq('following_id', targetUserId);
 
@@ -102,7 +102,7 @@ export function useFollow(currentUserId: string | undefined) {
   const getFollowingCount = useCallback(async (targetUserId: string) => {
     try {
       const { count, error } = await supabase
-        .from('follows')
+        .from('followers')
         .select('*', { count: 'exact', head: true })
         .eq('follower_id', targetUserId);
 

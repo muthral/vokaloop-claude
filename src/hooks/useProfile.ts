@@ -72,7 +72,7 @@ export function useProfile(username: string | undefined, currentUserId: string |
       }
 
       const { count: followerCount, error: followerError } = await supabase
-        .from('follows')
+        .from('followers')
         .select('*', { count: 'exact', head: true })
         .eq('following_id', user.id);
 
@@ -81,7 +81,7 @@ export function useProfile(username: string | undefined, currentUserId: string |
       }
 
       const { count: followingCount, error: followingError } = await supabase
-        .from('follows')
+        .from('followers')
         .select('*', { count: 'exact', head: true })
         .eq('follower_id', user.id);
 
@@ -92,7 +92,7 @@ export function useProfile(username: string | undefined, currentUserId: string |
       let isFollowing = false;
       if (currentUserId && currentUserId !== user.id) {
         const { data: followData, error: followError } = await supabase
-          .from('follows')
+          .from('followers')
           .select('id')
           .eq('follower_id', currentUserId)
           .eq('following_id', user.id)

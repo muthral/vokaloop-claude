@@ -56,6 +56,8 @@ export default function ProfilePage({
   const [isFollowing, setIsFollowing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [showReport, setShowReport] = useState(false);
+  const [showFollowers, setShowFollowers] = useState(false);
+  const [showFollowing, setShowFollowing] = useState(false);
   const [isOwnProfile, setIsOwnProfile] = useState(false);
   const [targetUserId, setTargetUserId] = useState<string>('');
   const [totalNotebooks, setTotalNotebooks] = useState(0);
@@ -275,10 +277,10 @@ export default function ProfilePage({
         supabase.from('notebooks').select('*').eq('user_id', targetId).eq('is_public', true).eq('public_source', 'individual').order('updated_at', { ascending: false }),
         supabase.from('collections').select('*').eq('user_id', targetId).eq('is_published', true).order('created_at', { ascending: false }),
         supabase.from('notebooks').select('*', { count: 'exact', head: true }).eq('user_id', targetId),
-        supabase.from('follows').select('*', { count: 'exact', head: true }).eq('following_id', targetId),
-        supabase.from('follows').select('*', { count: 'exact', head: true }).eq('follower_id', targetId),
+        supabase.from('followers').select('*', { count: 'exact', head: true }).eq('following_id', targetId),
+        supabase.from('followers').select('*', { count: 'exact', head: true }).eq('follower_id', targetId),
         !isOwnProfile 
-          ? supabase.from('follows').select('id').eq('follower_id', user.id).eq('following_id', targetId).maybeSingle()
+          ? supabase.from('followers').select('id').eq('follower_id', user.id).eq('following_id', targetId).maybeSingle()
           : Promise.resolve({ data: null, error: null })
       ]);
 
@@ -510,6 +512,7 @@ const key = `${year}-${month}-${day}`;
   const hasPublicContent = publicCollections.length > 0 || publicNotebooks.length > 0;
 
   const showXButtons = isOwnProfile;
+  
 
   return (
     <div className="max-w-3xl mx-auto p-4 sm:p-6">
@@ -603,14 +606,22 @@ const key = `${year}-${month}-${day}`;
 
         {!isOwnProfile && (
           <div className="flex gap-6 text-sm mt-3">
-            <div>
-              <span className="font-semibold">{followerCount}</span>
-              <span className="text-muted-foreground ml-1">Followers</span>
-            </div>
-            <div>
-              <span className="font-semibold">{followingCount}</span>
-              <span className="text-muted-foreground ml-1">Following</span>
-            </div>
+            <button
+  onClick={() => {
+    
+  }}
+>
+  <span className="font-semibold">{followerCount}</span>
+  <span className="text-muted-foreground ml-1">Followers</span>
+</button>
+            <button
+  onClick={() => {
+    
+  }}
+>
+  <span className="font-semibold">{followingCount}</span>
+  <span className="text-muted-foreground ml-1">Following</span>
+</button>
           </div>
         )}
       </div>

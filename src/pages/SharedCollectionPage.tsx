@@ -124,7 +124,14 @@ export default function SharedCollectionPage({ shareId, onClose, onBack }: Share
 
   {originUsername && (
   <div className="mt-3 text-xs text-muted-foreground flex items-center gap-3">
-    <span>Copied from @{originUsername}</span>
+    <button
+  onClick={() => {
+    window.location.href = `/u/${originUsername}`;
+  }}
+  className="hover:underline"
+>
+  Copied from @{originUsername}
+</button>
 
     {selectedNotebook.origin_notebook_id ? (
       <button
