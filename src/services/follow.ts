@@ -1,6 +1,10 @@
-//src/services/follow.ts
-
 import { supabase } from "@/lib/supabase";
+
+export interface FollowUser {
+  id: string;
+  display_name: string;
+  username: string;
+}
 
 export async function followUser(followingId: string) {
   const {
@@ -62,4 +66,38 @@ export async function getFollowingCount(userId: string) {
     .eq("follower_id", userId);
 
   return count ?? 0;
+}
+
+export async function getFollowers(userId: string): Promise<FollowUser[]> {
+  const { data, error } = await supabase
+    .from("followers")
+    .select("follower_id, profiles:follower_id (id, display_name, username)")
+    .eq("following_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(50);
+
+  if (error || !data) return [];
+
+  return data.map((row: any) => ({
+    id: row.profiles?.id || row.follower_id,
+    display_name: row.profiles?.display_name || "User",
+    username: row.profiles?.username || `user_${(row.profiles?.id || row.follower_id)?.slice(0, 8)}`,
+  }));
+}
+
+export async function getFollowing(userId: string): Promise<FollowUser[]> {
+  const { data, error } = await supabase
+    .from("followers")
+    .select("following_id, profiles:following_id (id, display_name, username)")
+    .eq("follower_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(50);
+
+  if (error || !data) return [];
+
+  return data.map((row: any) => ({
+    id: row.profiles?.id || row.following_id,
+    display_name: row.profiles?.display_name || "User",
+    username: row.profiles?.username || `user_${(row.profiles?.id || row.following_id)?.slice(0, 8)}`,
+  }));
 }

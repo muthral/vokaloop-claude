@@ -1,19 +1,20 @@
-// src/pages/ProfilePage.tsx
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useUserStats } from '@/hooks/useUserStats';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import FollowButton from '@/components/FollowButton';
+import FollowListModal from '@/components/FollowListModal';
 import ReportModal from '@/pages/ReportModal';
-import { 
-  Star, BookOpen, Medal, Flame, Gem, 
-  Edit2, Check, X, Globe, User, Flag, Folder, ChevronDown, ChevronRight, Play, Trash2
+import {
+  Star, BookOpen, Medal, Flame, Gem,
+  Edit2, Check, X, Globe, User, Folder, ChevronDown, ChevronRight, Play
 } from 'lucide-react';
 import type { Notebook } from '@/types';
 import { notebookRepository } from '@/services/notebookRepository';
 import { removeNotebookFromCollectionPublicView } from '@/services/collection';
+import { getFollowers, getFollowing, type FollowUser } from '@/services/follow';
 
 const LEAGUE_NAMES: Record<number, string> = {
   1: 'Diamond',
@@ -33,10 +34,7 @@ interface ProfilePageProps {
   username?: string;
 }
 
-export default function ProfilePage({
-  username,
-}: ProfilePageProps) {
-
+export default function ProfilePage({ username }: ProfilePageProps) {
   const { user } = useAuth();
   const { stats, loading: statsLoading, fetchStats } = useUserStats(user?.id);
   const [profileUser, setProfileUser] = useState<any>(null);
@@ -56,8 +54,6 @@ export default function ProfilePage({
   const [isFollowing, setIsFollowing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [showReport, setShowReport] = useState(false);
-  const [showFollowers, setShowFollowers] = useState(false);
-  const [showFollowing, setShowFollowing] = useState(false);
   const [isOwnProfile, setIsOwnProfile] = useState(false);
   const [targetUserId, setTargetUserId] = useState<string>('');
   const [totalNotebooks, setTotalNotebooks] = useState(0);
@@ -65,6 +61,10 @@ export default function ProfilePage({
   const [savedNotebooks, setSavedNotebooks] = useState<Set<string>>(new Set());
   const [hasCachedData, setHasCachedData] = useState(false);
 
+  // State untuk Followers/Following modal
+  const [followListType, setFollowListType] = useState<"followers" | "following" | null>(null);
+  const [followListUsers, setFollowListUsers] = useState<FollowUser[]>([]);
+  const [followListLoading, setFollowListLoading] = useState(false);
 
   useEffect(() => {
     const cached = localStorage.getItem('profile_cache');
@@ -94,6 +94,28 @@ export default function ProfilePage({
       fetchProfile();
     }
   }, [user, username]);
+
+  const fetchFollowList = useCallback(async (type: "followers" | "following") => {
+    if (!targetUserId) return;
+    setFollowListLoading(true);
+    setFollowListType(type);
+    try {
+      const users = type === "followers"
+        ? await getFollowers(targetUserId)
+        : await getFollowing(targetUserId);
+      setFollowListUsers(users);
+    } catch (err) {
+      console.error("Failed to fetch follow list:", err);
+      setFollowListUsers([]);
+    } finally {
+      setFollowListLoading(false);
+    }
+  }, [targetUserId]);
+
+  const handleCloseFollowList = () => {
+    setFollowListType(null);
+    setFollowListUsers([]);
+  };
 
   const toggleCollection = (collectionId: string) => {
     setExpandedCollections(prev => {
@@ -132,14 +154,12 @@ export default function ProfilePage({
         .order('updated_at', { ascending: false });
 
       if (nbError) {
-        console.error('Failed to fetch collection notebooks:', nbError);
         setCollectionNotebooks(prev => ({ ...prev, [collectionId]: [] }));
         return;
       }
 
       setCollectionNotebooks(prev => ({ ...prev, [collectionId]: notebooks || [] }));
     } catch (err) {
-      console.error('Failed to fetch collection notebooks:', err);
       setCollectionNotebooks(prev => ({ ...prev, [collectionId]: [] }));
     }
   };
@@ -163,9 +183,7 @@ export default function ProfilePage({
     }
 
     try {
-      if (savedNotebooks.has(notebookId)) {
-        return;
-      }
+      if (savedNotebooks.has(notebookId)) return;
 
       const { data: notebook, error: fetchError } = await supabase
         .from('notebooks')
@@ -173,12 +191,9 @@ export default function ProfilePage({
         .eq('id', notebookId)
         .single();
 
-      if (fetchError || !notebook) {
-        console.error('Failed to fetch notebook:', fetchError);
-        return;
-      }
+      if (fetchError || !notebook) return;
 
-      const { data: newNotebook, error: createError } = await supabase
+      await supabase
         .from('notebooks')
         .insert({
           user_id: user.id,
@@ -189,14 +204,7 @@ export default function ProfilePage({
           targetLang: notebook.targetLang || 'id-ID',
           globalLang: notebook.globalLang || 'en-US',
           is_public: false,
-        })
-        .select()
-        .single();
-
-      if (createError) {
-        console.error('Failed to save notebook:', createError);
-        return;
-      }
+        });
 
       setSavedNotebooks(prev => new Set(prev).add(notebookId));
     } catch (err) {
@@ -224,7 +232,6 @@ export default function ProfilePage({
           .maybeSingle();
 
         if (profileError || !profileData) {
-          console.error('User not found');
           setLoading(false);
           return;
         }
@@ -246,7 +253,6 @@ export default function ProfilePage({
           .maybeSingle();
 
         if (profileError) {
-          console.error('Failed to fetch profile:', profileError);
           setLoading(false);
           return;
         }
@@ -279,7 +285,7 @@ export default function ProfilePage({
         supabase.from('notebooks').select('*', { count: 'exact', head: true }).eq('user_id', targetId),
         supabase.from('followers').select('*', { count: 'exact', head: true }).eq('following_id', targetId),
         supabase.from('followers').select('*', { count: 'exact', head: true }).eq('follower_id', targetId),
-        !isOwnProfile 
+        !isOwnProfile
           ? supabase.from('followers').select('id').eq('follower_id', user.id).eq('following_id', targetId).maybeSingle()
           : Promise.resolve({ data: null, error: null })
       ]);
@@ -288,47 +294,41 @@ export default function ProfilePage({
         await fetchStats();
       }
 
-      const newPublicNotebooks = notebooksResult.data || [];
-      const newPublicCollections = collectionsResult.data || [];
-      const newTotalNotebooks = notebookCountResult.count || 0;
-      const newFollowerCount = followersResult.count || 0;
-      const newFollowingCount = followingResult.count || 0;
-      const newIsFollowing = !isOwnProfile && followCheckResult.data;
-
-      setPublicNotebooks(newPublicNotebooks);
-      setPublicCollections(newPublicCollections);
-      setTotalNotebooks(newTotalNotebooks);
-      setFollowerCount(newFollowerCount);
-      setFollowingCount(newFollowingCount);
+      setPublicNotebooks(notebooksResult.data || []);
+      setPublicCollections(collectionsResult.data || []);
+      setTotalNotebooks(notebookCountResult.count || 0);
+      setFollowerCount(followersResult.count || 0);
+      setFollowingCount(followingResult.count || 0);
 
       if (!isOwnProfile && followCheckResult.data) {
         setIsFollowing(true);
       }
 
       if (collectionsResult.data && collectionsResult.data.length > 0) {
-        const collectionNotebooksPromises = collectionsResult.data.map(async (col: any) => {
-          const { data: notebookIds, error: linkError } = await supabase
-            .from('collection_notebooks')
-            .select('notebook_id')
-            .eq('collection_id', col.id);
+        const results = await Promise.all(
+          collectionsResult.data.map(async (col: any) => {
+            const { data: notebookIds } = await supabase
+              .from('collection_notebooks')
+              .select('notebook_id')
+              .eq('collection_id', col.id);
 
-          if (linkError || !notebookIds || notebookIds.length === 0) {
-            return { id: col.id, notebooks: [] };
-          }
+            if (!notebookIds || notebookIds.length === 0) {
+              return { id: col.id, notebooks: [] };
+            }
 
-          const ids = notebookIds.map((item: any) => item.notebook_id);
+            const ids = notebookIds.map((item: any) => item.notebook_id);
 
-          const { data: nbData } = await supabase
-            .from('notebooks')
-            .select('*')
-            .in('id', ids)
-            .eq('is_public', true)
-            .order('updated_at', { ascending: false });
+            const { data: nbData } = await supabase
+              .from('notebooks')
+              .select('*')
+              .in('id', ids)
+              .eq('is_public', true)
+              .order('updated_at', { ascending: false });
 
-          return { id: col.id, notebooks: nbData || [] };
-        });
+            return { id: col.id, notebooks: nbData || [] };
+          })
+        );
 
-        const results = await Promise.all(collectionNotebooksPromises);
         const newCollectionNotebooks: Record<string, Notebook[]> = {};
         results.forEach((result) => {
           newCollectionNotebooks[result.id] = result.notebooks;
@@ -338,24 +338,19 @@ export default function ProfilePage({
 
       localStorage.setItem('profile_cache', JSON.stringify({
         userId: user.id,
-        profileUser: {
-          ...profileUser,
-          display_name: displayName,
-          username: usernameField
-        },
+        profileUser: { ...profileUser, display_name: displayName, username: usernameField },
         displayName,
         usernameField,
-        publicNotebooks: newPublicNotebooks,
-        publicCollections: newPublicCollections,
-        totalNotebooks: newTotalNotebooks,
-        followerCount: newFollowerCount,
-        followingCount: newFollowingCount,
-        isFollowing: newIsFollowing,
+        publicNotebooks: notebooksResult.data || [],
+        publicCollections: collectionsResult.data || [],
+        totalNotebooks: notebookCountResult.count || 0,
+        followerCount: followersResult.count || 0,
+        followingCount: followingResult.count || 0,
+        isFollowing: !isOwnProfile && !!followCheckResult.data,
         timestamp: Date.now()
       }));
 
       setHasCachedData(true);
-
     } catch (err) {
       console.error('Failed to fetch profile:', err);
     } finally {
@@ -368,16 +363,10 @@ export default function ProfilePage({
     setSaving(true);
     try {
       const nameToSave = tempName.trim() || user.email?.split('@')[0] || 'User';
-      const { error } = await supabase
+      await supabase
         .from('profiles')
         .update({ display_name: nameToSave })
         .eq('id', user.id);
-      
-      if (error) {
-        console.error('Update error:', error);
-        throw error;
-      }
-      
       setDisplayName(nameToSave);
       setEditingName(false);
       await fetchProfile();
@@ -406,17 +395,12 @@ export default function ProfilePage({
     setUsernameError('');
 
     try {
-      const { data: existing, error: checkError } = await supabase
+      const { data: existing } = await supabase
         .from('profiles')
         .select('id')
         .eq('username', newUsername)
         .neq('id', user.id)
         .maybeSingle();
-
-      if (checkError) {
-        console.error('Check error:', checkError);
-        throw checkError;
-      }
 
       if (existing) {
         setUsernameError('Username already taken');
@@ -424,15 +408,10 @@ export default function ProfilePage({
         return;
       }
 
-      const { error: updateError } = await supabase
+      await supabase
         .from('profiles')
         .update({ username: newUsername })
         .eq('id', user.id);
-
-      if (updateError) {
-        console.error('Update error:', updateError);
-        throw updateError;
-      }
 
       setUsernameField(newUsername);
       setEditingUsername(false);
@@ -451,10 +430,6 @@ export default function ProfilePage({
     setFollowerCount(prev => following ? prev + 1 : prev - 1);
   };
 
-  const handleGoBack = () => {
-    window.history.back();
-  };
-
   const isLoading = loading || !profileUser;
 
   if (isLoading && !hasCachedData) {
@@ -468,7 +443,7 @@ export default function ProfilePage({
           </div>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6">
-          {[1,2,3,4].map(i => (
+          {[1, 2, 3, 4].map(i => (
             <div key={i} className="h-24 bg-muted rounded-xl" />
           ))}
         </div>
@@ -479,49 +454,37 @@ export default function ProfilePage({
     );
   }
 
-  if (isLoading && hasCachedData) {
-    // Data dari cache sudah tampil, fetch berjalan di background
-  }
-
   const leagueName = LEAGUE_NAMES[stats?.current_league || 3] || 'Silver';
   const leagueColor = LEAGUE_COLORS[stats?.current_league || 3] || LEAGUE_COLORS[3];
 
   const chartData: { day: string; count: number }[] = [];
   const daily = stats?.daily_quiz_counts || {};
-console.log("daily_quiz_counts", daily);
   for (let i = 6; i >= 0; i--) {
     const d = new Date();
     d.setDate(d.getDate() - i);
     const year = d.getFullYear();
-const month = String(d.getMonth() + 1).padStart(2, '0');
-const day = String(d.getDate()).padStart(2, '0');
-
-const key = `${year}-${month}-${day}`;
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    const key = `${year}-${month}-${day}`;
     const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    chartData.push({
-      day: dayNames[d.getDay()],
-      count: daily[key] || 0,
-    });
+    chartData.push({ day: dayNames[d.getDay()], count: daily[key] || 0 });
   }
-  console.log("chartData", chartData);
-  
+
   const maxCount = Math.max(...chartData.map(d => d.count), 10);
-
   const displayUsername = isOwnProfile ? usernameField : profileUser?.username || `user_${profileUser?.id?.slice(0, 8) || ''}`;
-
   const hasPublicContent = publicCollections.length > 0 || publicNotebooks.length > 0;
-
   const showXButtons = isOwnProfile;
-  
 
   return (
     <div className="max-w-3xl mx-auto p-4 sm:p-6">
+      {/* HEADER: Avatar, Nama, Username */}
       <div className="pb-4 border-b border-muted/50">
         <div className="flex items-center gap-4">
           <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
             <User className="h-8 w-8 text-primary" />
           </div>
           <div className="flex-1 min-w-0">
+            {/* Nama */}
             {isOwnProfile && editingName ? (
               <div className="flex items-center gap-2">
                 <Input
@@ -555,6 +518,7 @@ const key = `${year}-${month}-${day}`;
               </div>
             )}
 
+            {/* Username */}
             {isOwnProfile && editingUsername ? (
               <div className="flex items-center gap-2 mt-1">
                 <Input
@@ -594,6 +558,7 @@ const key = `${year}-${month}-${day}`;
             )}
           </div>
 
+          {/* Tombol Follow (hanya di profil orang lain) */}
           {!isOwnProfile && (
             <FollowButton
               targetUserId={targetUserId}
@@ -604,28 +569,26 @@ const key = `${year}-${month}-${day}`;
           )}
         </div>
 
-        {!isOwnProfile && (
-          <div className="flex gap-6 text-sm mt-3">
-            <button
-  onClick={() => {
-    
-  }}
->
-  <span className="font-semibold">{followerCount}</span>
-  <span className="text-muted-foreground ml-1">Followers</span>
-</button>
-            <button
-  onClick={() => {
-    
-  }}
->
-  <span className="font-semibold">{followingCount}</span>
-  <span className="text-muted-foreground ml-1">Following</span>
-</button>
-          </div>
-        )}
+        {/* Followers & Following — MUNCUL DI PROFIL SENDIRI & ORANG LAIN */}
+        <div className="flex gap-6 text-sm mt-3">
+          <button
+            onClick={() => fetchFollowList("followers")}
+            className="hover:underline text-left"
+          >
+            <span className="font-semibold">{followerCount}</span>
+            <span className="text-muted-foreground ml-1">Followers</span>
+          </button>
+          <button
+            onClick={() => fetchFollowList("following")}
+            className="hover:underline text-left"
+          >
+            <span className="font-semibold">{followingCount}</span>
+            <span className="text-muted-foreground ml-1">Following</span>
+          </button>
+        </div>
       </div>
 
+      {/* STATISTICS */}
       <div className="pt-4 border-b border-muted/50">
         <p className="text-lg font-semibold text-foreground mb-3">Statistics</p>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -652,6 +615,7 @@ const key = `${year}-${month}-${day}`;
         </div>
       </div>
 
+      {/* DIAMONDS */}
       <div className="bg-card border rounded-xl p-4 mt-4 flex items-center justify-between shadow-sm">
         <div className="flex items-center gap-2">
           <Gem className="h-5 w-5 text-blue-500" />
@@ -660,6 +624,7 @@ const key = `${year}-${month}-${day}`;
         <span className="text-xl font-bold">{stats?.total_diamonds || 0}</span>
       </div>
 
+      {/* QUIZ ACTIVITY */}
       <div className="bg-card border rounded-xl p-4 mt-4 shadow-sm">
         <p className="text-sm font-semibold mb-3">Quiz Activity (Last 7 Days)</p>
         <div className="flex items-end gap-2 h-32">
@@ -680,6 +645,7 @@ const key = `${year}-${month}-${day}`;
         </div>
       </div>
 
+      {/* PUBLIC CONTENT */}
       <div className="mt-6">
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-lg font-semibold flex items-center gap-2 text-foreground">
@@ -710,7 +676,7 @@ const key = `${year}-${month}-${day}`;
             {publicCollections.map((collection) => {
               const isExpanded = expandedCollections.has(collection.id);
               const notebooksInCollection = collectionNotebooks[collection.id] || [];
-              const isLoading = collectionNotebooks[collection.id] === undefined;
+              const isLoadingColl = collectionNotebooks[collection.id] === undefined;
 
               return (
                 <div key={collection.id} className="bg-card border rounded-xl overflow-hidden shadow-sm">
@@ -729,14 +695,11 @@ const key = `${year}-${month}-${day}`;
                         <p className="font-medium truncate text-left">{collection.name}</p>
                       </div>
                     </div>
-                    {!isExpanded && (
-                      <ChevronRight className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-                    )}
                   </button>
 
                   {isExpanded && (
                     <div className="border-t px-4 py-3 space-y-2">
-                      {isLoading ? (
+                      {isLoadingColl ? (
                         <div className="flex items-center justify-center py-4">
                           <div className="animate-pulse text-sm text-muted-foreground">Loading notebooks...</div>
                         </div>
@@ -747,47 +710,27 @@ const key = `${year}-${month}-${day}`;
                           <div
                             key={nb.id}
                             className="flex items-center justify-between p-2 rounded-lg hover:bg-muted/30 transition-colors cursor-pointer"
-                            onClick={() => {
-                              window.location.href = `/notebook/${nb.id}`;
-                            }}
+                            onClick={() => { window.location.href = `/notebook/${nb.id}`; }}
                           >
                             <div className="min-w-0 flex-1">
                               <p className="text-sm font-medium truncate">{nb.title}</p>
                               <p className="text-xs text-muted-foreground">{nb.mode}</p>
                             </div>
                             <div className="flex items-center gap-2 flex-shrink-0 ml-2">
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                className="h-8 w-8"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  console.log('Play:', nb.id);
-                                }}
-                              >
+                              <Button size="sm" variant="ghost" className="h-8 w-8" onClick={(e) => { e.stopPropagation(); }}>
                                 <Play className="h-4 w-4" />
                               </Button>
                               <Button
-                                size="sm"
-                                variant="outline"
-                                className="h-8 text-xs"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleSaveNotebook(nb.id);
-                                }}
+                                size="sm" variant="outline" className="h-8 text-xs"
+                                onClick={(e) => { e.stopPropagation(); handleSaveNotebook(nb.id); }}
                                 disabled={savedNotebooks.has(nb.id)}
                               >
                                 {savedNotebooks.has(nb.id) ? 'Saved' : 'Save'}
                               </Button>
                               {showXButtons && (
                                 <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleRemoveFromCollectionPublicView(collection.id, nb.id);
-                                  }}
+                                  size="sm" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                                  onClick={(e) => { e.stopPropagation(); handleRemoveFromCollectionPublicView(collection.id, nb.id); }}
                                 >
                                   <X className="h-4 w-4" />
                                 </Button>
@@ -810,35 +753,20 @@ const key = `${year}-${month}-${day}`;
               <div
                 key={nb.id}
                 className="bg-card border rounded-xl p-4 flex items-center justify-between shadow-sm cursor-pointer hover:bg-muted/30 transition-colors"
-                onClick={() => {
-                  window.location.href = `/notebook/${nb.id}`;
-                }}
+                onClick={() => { window.location.href = `/notebook/${nb.id}`; }}
               >
                 <div className="min-w-0">
                   <p className="font-medium truncate">{nb.title}</p>
                   <p className="text-xs text-muted-foreground">{nb.mode} • {new Date(nb.updated_at).toLocaleDateString()}</p>
                 </div>
                 <div className="flex items-center gap-2 flex-shrink-0 ml-2">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-8 w-8"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      console.log('Play:', nb.id);
-                    }}
-                  >
+                  <Button size="sm" variant="ghost" className="h-8 w-8" onClick={(e) => { e.stopPropagation(); }}>
                     <Play className="h-4 w-4" />
                   </Button>
                   {!isOwnProfile && (
                     <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-8 text-xs"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleSaveNotebook(nb.id);
-                      }}
+                      size="sm" variant="outline" className="h-8 text-xs"
+                      onClick={(e) => { e.stopPropagation(); handleSaveNotebook(nb.id); }}
                       disabled={savedNotebooks.has(nb.id)}
                     >
                       {savedNotebooks.has(nb.id) ? 'Saved' : 'Save'}
@@ -846,13 +774,8 @@ const key = `${year}-${month}-${day}`;
                   )}
                   {showXButtons && (
                     <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleRemoveFromPublicView(nb.id);
-                      }}
+                      size="sm" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                      onClick={(e) => { e.stopPropagation(); handleRemoveFromPublicView(nb.id); }}
                     >
                       <X className="h-4 w-4" />
                     </Button>
@@ -864,6 +787,18 @@ const key = `${year}-${month}-${day}`;
         )}
       </div>
 
+      {/* FOLLOW LIST MODAL */}
+      <FollowListModal
+        isOpen={followListType !== null}
+        onClose={handleCloseFollowList}
+        title={followListType === "followers" ? "Followers" : "Following"}
+        users={followListUsers}
+        currentUserId={user?.id}
+        loading={followListLoading}
+        onFollowChange={fetchProfile}
+      />
+
+      {/* REPORT MODAL */}
       <ReportModal
         isOpen={showReport}
         onClose={() => setShowReport(false)}
