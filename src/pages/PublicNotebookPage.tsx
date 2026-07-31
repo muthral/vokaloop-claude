@@ -9,6 +9,7 @@ import { parseAudioBlocks } from '@/utils/parseAudioBlocks';
 import NotebookEditor from '@/components/editor/NotebookEditor';
 import type { Notebook } from '@/types';
 
+
 interface PublicNotebookPageProps {
   notebookId: string;
   onClose: () => void;
@@ -55,7 +56,12 @@ export default function PublicNotebookPage({
           sourceLang: notebook.sourceLang || 'en-US',
           targetLang: notebook.targetLang || 'id-ID',
           globalLang: notebook.globalLang || 'en-US',
-          is_public: false,
+
+          origin_user_id:
+    notebook.origin_user_id ?? notebook.user_id,
+
+  origin_notebook_id:
+    notebook.origin_notebook_id ?? notebook.id,
         });
 
       if (error) throw error;

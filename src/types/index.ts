@@ -57,6 +57,8 @@ export interface Notebook {
   share_id: string | null;
   created_at: string;
   updated_at: string;
+  origin_user_id?: string | null;
+  origin_notebook_id?: string | null;
 }
 
 export interface Collection {

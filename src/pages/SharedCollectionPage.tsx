@@ -57,6 +57,13 @@ export default function SharedCollectionPage({ shareId, onClose, onBack }: Share
           sourceLang: nb.sourceLang || 'en-US',
           targetLang: nb.targetLang || 'id-ID',
           globalLang: nb.globalLang || 'en-US',
+
+          origin_user_id:
+          nb.origin_user_id ?? nb.user_id,
+
+          origin_notebook_id:
+          nb.origin_notebook_id ?? nb.id,
+
         });
 
         const { error: linkError } = await supabase.from('collection_notebooks').insert({

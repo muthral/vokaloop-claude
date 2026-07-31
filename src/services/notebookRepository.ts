@@ -73,6 +73,8 @@ export const notebookRepository = {
       sourceLang: string;
       targetLang: string;
       globalLang: string;
+      origin_user_id?: string | null;
+      origin_notebook_id?: string | null;
     }
   ): Promise<Notebook> {
     if (isLoggedIn(userId)) {
@@ -86,6 +88,8 @@ export const notebookRepository = {
           sourceLang: data.sourceLang,
           targetLang: data.targetLang,
           globalLang: data.globalLang,
+          origin_user_id: data.origin_user_id,
+          origin_notebook_id: data.origin_notebook_id,
         })
         .select()
         .single();

@@ -43,6 +43,12 @@ export default function SharedNotebookPage({ shareId, onSave, onClose }: SharedN
         sourceLang: notebook.sourceLang || 'en-US',
         targetLang: notebook.targetLang || 'id-ID',
         globalLang: notebook.globalLang || 'en-US',
+
+        origin_user_id:
+  notebook.origin_user_id ?? notebook.user_id,
+
+origin_notebook_id:
+  notebook.origin_notebook_id ?? notebook.id,
       });
       setSaved(true);
       onSave(nb.id);
