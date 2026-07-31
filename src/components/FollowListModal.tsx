@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import FollowButton from "@/components/FollowButton";
-import type { FollowUser } from "@/services/follow";
+import { Plus, Check } from 'lucide-react';
+import { followUser, unfollowUser } from '@/services/follow';
+import type { FollowUser } from '@/services/follow';
 
 interface FollowListModalProps {
   isOpen: boolean;
@@ -21,6 +23,36 @@ export default function FollowListModal({
   loading = false,
   onFollowChange,
 }: FollowListModalProps) {
+  const [followingMap, setFollowingMap] = useState<Record<string, boolean>>({});
+  const [loadingMap, setLoadingMap] = useState<Record<string, boolean>>({});
+
+  const handleToggleFollow = async (targetId: string, currentlyFollowing: boolean) => {
+    if (!currentUserId) return;
+
+    setLoadingMap(prev => ({ ...prev, [targetId]: true }));
+
+    try {
+      if (currentlyFollowing) {
+        await unfollowUser(targetId);
+        setFollowingMap(prev => ({ ...prev, [targetId]: false }));
+      } else {
+        await followUser(targetId);
+        setFollowingMap(prev => ({ ...prev, [targetId]: true }));
+      }
+      onFollowChange?.();
+    } catch (err) {
+      console.error('Failed to toggle follow:', err);
+    } finally {
+      setLoadingMap(prev => ({ ...prev, [targetId]: false }));
+    }
+  };
+
+  const isFollowing = (user: FollowUser): boolean => {
+    if (user.id === currentUserId) return false;
+    if (followingMap[user.id] !== undefined) return followingMap[user.id];
+    return user.is_following ?? false;
+  };
+
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-sm max-h-[80vh] overflow-y-auto">
@@ -46,43 +78,63 @@ export default function FollowListModal({
           </p>
         ) : (
           <div className="divide-y">
-            {users.map((u) => (
-              <div
-                key={u.id}
-                className="flex items-center justify-between py-3"
-              >
-                <button
-                  onClick={() => {
-                    onClose();
-                    window.location.href = `/u/${u.username}`;
-                  }}
-                  className="flex items-center gap-3 min-w-0 flex-1 hover:opacity-80 transition-opacity text-left"
-                >
-                  <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-                    <span className="text-sm font-medium text-primary">
-                      {u.display_name?.charAt(0)?.toUpperCase() || "U"}
-                    </span>
-                  </div>
-                  <div className="min-w-0">
-                    <p className="font-medium text-sm truncate">
-                      {u.display_name}
-                    </p>
-                    <p className="text-xs text-muted-foreground truncate">
-                      @{u.username}
-                    </p>
-                  </div>
-                </button>
+            {users.map((u) => {
+              const following = isFollowing(u);
+              const isLoading = loadingMap[u.id] ?? false;
 
-                {currentUserId && currentUserId !== u.id && (
-                  <FollowButton
-                    targetUserId={u.id}
-                    currentUserId={currentUserId}
-                    size="sm"
-                    onFollowChange={onFollowChange}
-                  />
-                )}
-              </div>
-            ))}
+              return (
+                <div
+                  key={u.id}
+                  className="flex items-center justify-between py-3"
+                >
+                  <button
+                    onClick={() => {
+                      onClose();
+                      window.location.href = `/u/${u.username}`;
+                    }}
+                    className="flex items-center gap-3 min-w-0 flex-1 hover:opacity-80 transition-opacity text-left cursor-pointer"
+                  >
+                    <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                      <span className="text-sm font-medium text-primary">
+                        {u.display_name?.charAt(0)?.toUpperCase() || "U"}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-medium text-sm truncate">
+                        {u.display_name}
+                      </p>
+                      <p className="text-xs text-muted-foreground truncate">
+                        @{u.username}
+                      </p>
+                    </div>
+                  </button>
+
+                  {/* Tombol +/- hanya jika bukan diri sendiri */}
+                  {currentUserId && currentUserId !== u.id && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleToggleFollow(u.id, following);
+                      }}
+                      disabled={isLoading}
+                      className={
+                        following
+                          ? 'w-8 h-8 flex items-center justify-center rounded-full text-emerald-500 cursor-default'
+                          : 'w-8 h-8 flex items-center justify-center rounded-full bg-primary/10 hover:bg-primary/20 text-primary transition-colors cursor-pointer'
+                      }
+                    >
+                      {isLoading ? (
+                        <span className="h-4 w-4 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
+                      ) : following ? (
+                        <Check className="h-4 w-4" />
+                      ) : (
+                        <Plus className="h-4 w-4" />
+                      )}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </DialogContent>
