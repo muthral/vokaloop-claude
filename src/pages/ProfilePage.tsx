@@ -76,9 +76,6 @@ export default function ProfilePage({ username }: ProfilePageProps) {
   const [followListUsers, setFollowListUsers] = useState<FollowUser[]>([]);
   const [followListLoading, setFollowListLoading] = useState(false);
 
-  // Tentukan apakah ini profil sendiri atau orang lain SEKALI SAJA
-  const isViewingOwnProfile = !username || (user && username === user.email?.split('@')[0]);
-
   useEffect(() => {
     // Reset semua data saat ganti halaman profil
     setProfileUser(null);
@@ -95,24 +92,151 @@ export default function ProfilePage({ username }: ProfilePageProps) {
     fetchProfile();
   }, [username, user?.id]);
 
-  const fetchProfileStats = async (userId: string) => {
-    try {
-      const { data, error } = await supabase
-        .from('user_stats')
-        .select('*')
-        .eq('user_id', userId)
-        .maybeSingle();
+  const fetchProfile = async () => {
+    setLoading(true);
 
-      if (error) {
-        console.error('Failed to fetch profile stats:', error);
-        setProfileStats(null);
+    try {
+      let targetId: string;
+
+      // ========== 1. TENTUKAN TARGET USER ==========
+      if (username) {
+        // Profil orang lain — cari berdasarkan username
+        const { data: profileData, error: profileError } = await supabase
+          .from('profiles')
+          .select('id, display_name, username')
+          .eq('username', username)
+          .maybeSingle();
+
+        if (profileError || !profileData) {
+          setLoading(false);
+          return;
+        }
+
+        targetId = profileData.id;
+        setProfileUser(profileData);
+        setDisplayName(profileData.display_name || 'User');
+        setUsernameField(profileData.username || `user_${targetId.slice(0, 8)}`);
+        setTargetUserId(targetId);
+        setIsOwnProfile(user?.id === targetId);
+      } else if (user) {
+        // Profil sendiri
+        targetId = user.id;
+        setIsOwnProfile(true);
+
+        const { data: profileData, error: profileError } = await supabase
+          .from('profiles')
+          .select('display_name, username')
+          .eq('id', user.id)
+          .maybeSingle();
+
+        if (profileError) {
+          setLoading(false);
+          return;
+        }
+
+        const fallbackName = user.email?.split('@')[0] || 'User';
+        setProfileUser(profileData || {});
+        setDisplayName(profileData?.display_name || fallbackName);
+        setUsernameField(profileData?.username || `user_${user.id.slice(0, 8)}`);
+        setTargetUserId(targetId);
+      } else {
+        setLoading(false);
         return;
       }
 
-      setProfileStats(data || null);
+      // ========== 2. FETCH SEMUA DATA BERDASARKAN targetId ==========
+      const [
+        statsResult,
+        notebooksResult,
+        collectionsResult,
+        notebookCountResult,
+        followersResult,
+        followingResult,
+        followCheckResult
+      ] = await Promise.all([
+        // Stats
+        supabase.from('user_stats').select('*').eq('user_id', targetId).maybeSingle(),
+        // Public notebooks (individual)
+        supabase.from('notebooks').select('*').eq('user_id', targetId).eq('is_public', true).eq('public_source', 'individual').order('updated_at', { ascending: false }),
+        // Public collections
+        supabase.from('collections').select('*').eq('user_id', targetId).eq('is_published', true).order('created_at', { ascending: false }),
+        // Total notebooks count
+        supabase.from('notebooks').select('*', { count: 'exact', head: true }).eq('user_id', targetId),
+        // Follower count
+        supabase.from('followers').select('*', { count: 'exact', head: true }).eq('following_id', targetId),
+        // Following count
+        supabase.from('followers').select('*', { count: 'exact', head: true }).eq('follower_id', targetId),
+        // Is following? (hanya jika user login dan bukan profil sendiri)
+        (user && user.id !== targetId)
+          ? supabase.from('followers').select('id').eq('follower_id', user.id).eq('following_id', targetId).maybeSingle()
+          : Promise.resolve({ data: null, error: null })
+      ]);
+
+      // Set stats
+      if (statsResult.data) {
+        setProfileStats(statsResult.data);
+      } else {
+        setProfileStats(null);
+      }
+
+      // Set public notebooks & collections
+      setPublicNotebooks(notebooksResult.data || []);
+      setPublicCollections(collectionsResult.data || []);
+      setTotalNotebooks(notebookCountResult.count || 0);
+      setFollowerCount(followersResult.count || 0);
+      setFollowingCount(followingResult.count || 0);
+
+      // Set isFollowing
+      if (user && user.id !== targetId && followCheckResult.data) {
+        setIsFollowing(true);
+      } else {
+        setIsFollowing(false);
+      }
+
+      // Fetch notebooks dalam collections
+      if (collectionsResult.data && collectionsResult.data.length > 0) {
+        const results = await Promise.all(
+          collectionsResult.data.map(async (col: any) => {
+            const { data: notebookIds } = await supabase
+              .from('collection_notebooks')
+              .select('notebook_id')
+              .eq('collection_id', col.id);
+
+            if (!notebookIds || notebookIds.length === 0) {
+              return { id: col.id, notebooks: [] };
+            }
+
+            const ids = notebookIds.map((item: any) => item.notebook_id);
+
+            const { data: nbData } = await supabase
+              .from('notebooks')
+              .select('*')
+              .in('id', ids)
+              .eq('is_public', true)
+              .order('updated_at', { ascending: false });
+
+            return { id: col.id, notebooks: nbData || [] };
+          })
+        );
+
+        const newCollectionNotebooks: Record<string, Notebook[]> = {};
+        results.forEach((result) => {
+          newCollectionNotebooks[result.id] = result.notebooks;
+        });
+        setCollectionNotebooks(newCollectionNotebooks);
+      } else {
+        setCollectionNotebooks({});
+      }
+
+      // Set temp name/username untuk form edit
+      if (isOwnProfile && user) {
+        setTempName(displayName);
+        setTempUsername(usernameField);
+      }
     } catch (err) {
-      console.error('Failed to fetch profile stats:', err);
-      setProfileStats(null);
+      console.error('Failed to fetch profile:', err);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -233,134 +357,6 @@ export default function ProfilePage({ username }: ProfilePageProps) {
     }
   };
 
-  const fetchProfile = async () => {
-    setLoading(true);
-
-    try {
-      let targetId: string;
-
-      if (username) {
-        // PROFIL ORANG LAIN
-        const { data: profileData, error: profileError } = await supabase
-          .from('profiles')
-          .select('id, display_name, username')
-          .eq('username', username)
-          .maybeSingle();
-
-        if (profileError || !profileData) {
-          setLoading(false);
-          return;
-        }
-
-        targetId = profileData.id;
-        setProfileUser(profileData);
-        setDisplayName(profileData.display_name || 'User');
-        setUsernameField(profileData.username || `user_${targetId.slice(0, 8)}`);
-        setTargetUserId(targetId);
-        setIsOwnProfile(user?.id === targetId);
-      } else if (user) {
-        // PROFIL SENDIRI
-        targetId = user.id;
-        setIsOwnProfile(true);
-
-        const { data: profileData, error: profileError } = await supabase
-          .from('profiles')
-          .select('display_name, username')
-          .eq('id', user.id)
-          .maybeSingle();
-
-        if (profileError) {
-          setLoading(false);
-          return;
-        }
-
-        const fallbackName = user.email?.split('@')[0] || 'User';
-        setProfileUser(profileData || {});
-        setDisplayName(profileData?.display_name || fallbackName);
-        setUsernameField(profileData?.username || `user_${user.id.slice(0, 8)}`);
-        setTargetUserId(targetId);
-      } else {
-        setLoading(false);
-        return;
-      }
-
-      if (isOwnProfile && user) {
-        setTempName(displayName);
-        setTempUsername(usernameField);
-      }
-
-      // Fetch stats untuk user yang profilnya dilihat
-      await fetchProfileStats(targetId);
-
-      // Fetch data lainnya
-      const [
-        notebooksResult,
-        collectionsResult,
-        notebookCountResult,
-        followersResult,
-        followingResult,
-        followCheckResult
-      ] = await Promise.all([
-        supabase.from('notebooks').select('*').eq('user_id', targetId).eq('is_public', true).eq('public_source', 'individual').order('updated_at', { ascending: false }),
-        supabase.from('collections').select('*').eq('user_id', targetId).eq('is_published', true).order('created_at', { ascending: false }),
-        supabase.from('notebooks').select('*', { count: 'exact', head: true }).eq('user_id', targetId),
-        supabase.from('followers').select('*', { count: 'exact', head: true }).eq('following_id', targetId),
-        supabase.from('followers').select('*', { count: 'exact', head: true }).eq('follower_id', targetId),
-        user && !isOwnProfile
-          ? supabase.from('followers').select('id').eq('follower_id', user.id).eq('following_id', targetId).maybeSingle()
-          : Promise.resolve({ data: null, error: null })
-      ]);
-
-      setPublicNotebooks(notebooksResult.data || []);
-      setPublicCollections(collectionsResult.data || []);
-      setTotalNotebooks(notebookCountResult.count || 0);
-      setFollowerCount(followersResult.count || 0);
-      setFollowingCount(followingResult.count || 0);
-
-      if (!isOwnProfile && followCheckResult.data) {
-        setIsFollowing(true);
-      } else {
-        setIsFollowing(false);
-      }
-
-      if (collectionsResult.data && collectionsResult.data.length > 0) {
-        const results = await Promise.all(
-          collectionsResult.data.map(async (col: any) => {
-            const { data: notebookIds } = await supabase
-              .from('collection_notebooks')
-              .select('notebook_id')
-              .eq('collection_id', col.id);
-
-            if (!notebookIds || notebookIds.length === 0) {
-              return { id: col.id, notebooks: [] };
-            }
-
-            const ids = notebookIds.map((item: any) => item.notebook_id);
-
-            const { data: nbData } = await supabase
-              .from('notebooks')
-              .select('*')
-              .in('id', ids)
-              .eq('is_public', true)
-              .order('updated_at', { ascending: false });
-
-            return { id: col.id, notebooks: nbData || [] };
-          })
-        );
-
-        const newCollectionNotebooks: Record<string, Notebook[]> = {};
-        results.forEach((result) => {
-          newCollectionNotebooks[result.id] = result.notebooks;
-        });
-        setCollectionNotebooks(newCollectionNotebooks);
-      }
-    } catch (err) {
-      console.error('Failed to fetch profile:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleSaveName = async () => {
     if (!user || !isOwnProfile) return;
     setSaving(true);
@@ -433,7 +429,7 @@ export default function ProfilePage({ username }: ProfilePageProps) {
     setFollowerCount(prev => following ? prev + 1 : prev - 1);
   };
 
-  // LOADING SPLASH
+  // ========== LOADING ==========
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
@@ -445,7 +441,7 @@ export default function ProfilePage({ username }: ProfilePageProps) {
     );
   }
 
-  // USER NOT FOUND
+  // ========== USER NOT FOUND ==========
   if (!profileUser) {
     return (
       <div className="text-center py-12 space-y-4">
@@ -530,11 +526,11 @@ export default function ProfilePage({ username }: ProfilePageProps) {
         </div>
 
         <div className="flex gap-6 text-sm mt-3">
-          <button onClick={() => fetchFollowList("followers")} className="hover:underline text-left">
+          <button onClick={() => fetchFollowList("followers")} className="hover:underline text-left cursor-pointer">
             <span className="font-semibold">{followerCount}</span>
             <span className="text-muted-foreground ml-1">Followers</span>
           </button>
-          <button onClick={() => fetchFollowList("following")} className="hover:underline text-left">
+          <button onClick={() => fetchFollowList("following")} className="hover:underline text-left cursor-pointer">
             <span className="font-semibold">{followingCount}</span>
             <span className="text-muted-foreground ml-1">Following</span>
           </button>
@@ -622,7 +618,7 @@ export default function ProfilePage({ username }: ProfilePageProps) {
 
               return (
                 <div key={collection.id} className="bg-card border rounded-xl overflow-hidden shadow-sm">
-                  <button onClick={() => toggleCollection(collection.id)} className="w-full flex items-center justify-between p-4 hover:bg-muted/30 transition-colors">
+                  <button onClick={() => toggleCollection(collection.id)} className="w-full flex items-center justify-between p-4 hover:bg-muted/30 transition-colors cursor-pointer">
                     <div className="flex items-center gap-3 min-w-0">
                       {isExpanded ? <ChevronDown className="h-4 w-4 text-muted-foreground flex-shrink-0" /> : <ChevronRight className="h-4 w-4 text-muted-foreground flex-shrink-0" />}
                       <Folder className="h-5 w-5 text-amber-500 flex-shrink-0" />
