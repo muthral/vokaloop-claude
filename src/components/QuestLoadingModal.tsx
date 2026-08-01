@@ -14,9 +14,9 @@ export default function QuestLoadingModal({ isOpen, onComplete }: QuestLoadingMo
     if (!isOpen) return;
     setStep(0);
 
-    const t1 = setTimeout(() => setStep(1), 400);
-    const t2 = setTimeout(() => setStep(2), 800);
-    const t3 = setTimeout(() => onComplete(), 1200);
+    const t1 = setTimeout(() => setStep(1), 500);
+    const t2 = setTimeout(() => setStep(2), 950);
+    const t3 = setTimeout(() => onComplete(), 1400);
 
     return () => {
       clearTimeout(t1);
@@ -62,7 +62,6 @@ export default function QuestLoadingModal({ isOpen, onComplete }: QuestLoadingMo
           </div>
         </div>
 
-        {/* CSS Animation */}
         <style>{`
           @keyframes wave {
             0%, 100% { transform: translateY(0); }
