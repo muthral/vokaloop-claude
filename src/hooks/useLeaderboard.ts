@@ -1,4 +1,3 @@
-// src/hooks/useLeaderboard.ts
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 
@@ -44,10 +43,10 @@ export function useLeaderboard(userId: string | undefined) {
 
   const assignUserToGroup = useCallback(async () => {
     if (!userId) return null;
-
     const weekStart = getWeekStart();
 
     try {
+      // Cek existing
       const { data: existing } = await supabase
         .from('weekly_leaderboard')
         .select('league_id, group_id')
@@ -61,6 +60,7 @@ export function useLeaderboard(userId: string | undefined) {
         return existing;
       }
 
+      // Ambil league minggu lalu
       const lastWeek = getWeekStart(new Date(Date.now() - 7 * 24 * 60 * 60 * 1000));
       const { data: lastWeekData } = await supabase
         .from('weekly_leaderboard')
@@ -73,6 +73,7 @@ export function useLeaderboard(userId: string | undefined) {
       let newGroupId = 1;
 
       if (lastWeekData) {
+        // Cek posisi minggu lalu
         const { data: ranks } = await supabase
           .from('weekly_leaderboard')
           .select('user_id, points')
@@ -95,6 +96,7 @@ export function useLeaderboard(userId: string | undefined) {
         }
       }
 
+      // Cari group yang belum penuh
       const { data: groups } = await supabase
         .from('weekly_leaderboard')
         .select('group_id')
@@ -113,19 +115,17 @@ export function useLeaderboard(userId: string | undefined) {
         }
       }
 
-      await supabase
-        .from('weekly_leaderboard')
-        .insert({
-          user_id: userId,
-          week_start: weekStart,
-          league_id: newLeagueId,
-          group_id: newGroupId,
-          points: 0,
-        });
+      // Insert ke group baru
+      await supabase.from('weekly_leaderboard').insert({
+        user_id: userId,
+        week_start: weekStart,
+        league_id: newLeagueId,
+        group_id: newGroupId,
+        points: 0,
+      });
 
       setUserLeague(newLeagueId);
       setUserGroup(newGroupId);
-
       return { league_id: newLeagueId, group_id: newGroupId };
     } catch (err) {
       console.error('Failed to assign user to group:', err);
@@ -145,7 +145,8 @@ export function useLeaderboard(userId: string | undefined) {
     try {
       const weekStart = getWeekStart();
 
-      const { data: userData } = await supabase
+      // Pastikan user punya entry minggu ini
+      let { data: userData } = await supabase
         .from('weekly_leaderboard')
         .select('league_id, group_id, points')
         .eq('user_id', userId)
@@ -153,41 +154,60 @@ export function useLeaderboard(userId: string | undefined) {
         .maybeSingle();
 
       if (!userData) {
-        await assignUserToGroup();
-        setLoading(false);
-        return;
+        const assigned = await assignUserToGroup();
+        if (!assigned) {
+          setLoading(false);
+          return;
+        }
+        userData = { league_id: assigned.league_id, group_id: assigned.group_id, points: 0 };
       }
 
       setUserLeague(userData.league_id);
       setUserGroup(userData.group_id);
 
-      const { data: users } = await supabase
+      // Fetch semua user di group yang sama (pakai 2 query terpisah)
+      const { data: entries, error } = await supabase
         .from('weekly_leaderboard')
-        .select(`
-          user_id,
-          points,
-          profiles:user_id (display_name, username)
-        `)
+        .select('user_id, points')
         .eq('week_start', weekStart)
         .eq('league_id', userData.league_id)
         .eq('group_id', userData.group_id)
         .order('points', { ascending: false })
         .limit(30);
 
-      if (!users) {
-        setLeaderboard(null);
+      if (error || !entries || entries.length === 0) {
+        setLeaderboard({
+          league_id: userData.league_id,
+          group_id: userData.group_id,
+          users: [],
+          userRank: 1,
+          totalUsers: 0,
+          userPoints: userData.points || 0,
+        });
         setLoading(false);
         return;
       }
 
-      const mappedUsers: LeaderboardUser[] = users.map((u: any, index) => ({
-        user_id: u.user_id,
-        points: u.points || 0,
-        rank: index + 1,
-        full_name: u.profiles?.display_name || 'User',
-        username: u.profiles?.username || `user_${u.user_id.slice(0, 8)}`,
-        avatar_url: '',
-      }));
+      // Ambil profil user secara terpisah
+      const userIds = entries.map(e => e.user_id);
+      const { data: profiles } = await supabase
+        .from('profiles')
+        .select('id, display_name, username')
+        .in('id', userIds);
+
+      const profileMap = new Map(profiles?.map(p => [p.id, p]) || []);
+
+      const mappedUsers: LeaderboardUser[] = entries.map((u, index) => {
+        const profile = profileMap.get(u.user_id);
+        return {
+          user_id: u.user_id,
+          points: u.points || 0,
+          rank: index + 1,
+          full_name: profile?.display_name || 'User',
+          username: profile?.username || `user_${u.user_id.slice(0, 8)}`,
+          avatar_url: '',
+        };
+      });
 
       const userRank = mappedUsers.findIndex(u => u.user_id === userId) + 1;
 
@@ -212,42 +232,14 @@ export function useLeaderboard(userId: string | undefined) {
 
   const addLeaderboardPoints = useCallback(async (points: number) => {
     if (!userId) return;
-
     try {
       const weekStart = getWeekStart();
-
-      const { data: current } = await supabase
-        .from('weekly_leaderboard')
-        .select('points')
-        .eq('user_id', userId)
-        .eq('week_start', weekStart)
-        .maybeSingle();
-
-      if (!current) return;
-
-      await supabase
-        .from('weekly_leaderboard')
-        .update({ points: (current.points || 0) + points })
-        .eq('user_id', userId)
-        .eq('week_start', weekStart);
-
-      setLeaderboard(prev => {
-        if (!prev) return prev;
-        const updatedUsers = prev.users.map(u =>
-          u.user_id === userId
-            ? { ...u, points: (u.points || 0) + points }
-            : u
-        );
-        return {
-          ...prev,
-          users: updatedUsers,
-          userPoints: (prev.userPoints || 0) + points,
-        };
-      });
+      await supabase.rpc('add_user_points', { p_user_id: userId, p_points: points });
+      await fetchLeaderboard();
     } catch (err) {
       console.error('Failed to add leaderboard points:', err);
     }
-  }, [userId, getWeekStart]);
+  }, [userId, getWeekStart, fetchLeaderboard]);
 
   const getLeagueName = useCallback((leagueId: number) => {
     return LEAGUE_NAMES[leagueId] || '🔶 Silver';
