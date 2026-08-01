@@ -37,13 +37,31 @@ export default function ProfilePage({ username }: ProfilePageProps) {
     if (!isOwnProfile || !user) return;
     setOwnLoading(true);
     Promise.all([
-      supabase.from('profiles').select('display_name, username').eq('id', user.id).maybeSingle(),
-      supabase.from('user_stats').select('*').eq('user_id', user.id).maybeSingle(),
-    ]).then(([p, s]) => {
-      setOwnProfile(p.data || {});
-      setOwnStats(s.data || null);
-      setOwnLoading(false);
-    });
+  supabase.from('profiles').select('display_name, username').eq('id', user.id).maybeSingle(),
+  supabase.from('user_stats').select('*').eq('user_id', user.id).maybeSingle(),
+]).then(([p, s]) => {
+  setOwnProfile(p.data || {});
+  
+  if (s.data) {
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const yesterday = new Date(today); yesterday.setDate(yesterday.getDate() - 1);
+    const lastQuest = s.data.last_quest_date ? new Date(s.data.last_quest_date) : null;
+    let correctedStreak = s.data.streak_days || 0;
+    if (!lastQuest) {
+      correctedStreak = 0;
+    } else {
+      lastQuest.setHours(0, 0, 0, 0);
+      if (lastQuest.getTime() !== today.getTime() && lastQuest.getTime() !== yesterday.getTime()) {
+        correctedStreak = 0;
+      }
+    }
+    setOwnStats({ ...s.data, streak_days: correctedStreak });
+  } else {
+    setOwnStats(null);
+  }
+  
+  setOwnLoading(false);
+});
   }, [user?.id, isOwnProfile]);
 
   const [publicCollections, setPublicCollections] = useState<any[]>([]);
