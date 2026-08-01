@@ -34,8 +34,23 @@ export function useLeaderboard(userId: string | undefined) {
   const [userGroup, setUserGroup] = useState<number>(1);
 
   const getWeekStart = useCallback((date: Date = new Date()) => {
-    // HARDCODE dulu biar jalan
-    return '2026-07-27';
+    // Format tanggal lokal pakai timezone user
+    const formatter = new Intl.DateTimeFormat('en-CA', {
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+    });
+    
+    const localDate = formatter.format(date); // "2026-08-02"
+    const parts = localDate.split('-').map(Number);
+    const local = new Date(parts[0], parts[1] - 1, parts[2]);
+    
+    const day = local.getDay(); // 0 = Minggu
+    const diff = day === 0 ? 6 : day - 1;
+    local.setDate(local.getDate() - diff);
+    
+    return formatter.format(local);
 }, []);
 
   const assignUserToGroup = useCallback(async () => {
