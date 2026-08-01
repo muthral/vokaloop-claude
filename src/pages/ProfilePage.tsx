@@ -12,11 +12,9 @@ import {
   Edit2, Check, X, Globe, User, Folder, ChevronDown, ChevronRight, Play
 } from 'lucide-react';
 import type { Notebook } from '@/types';
-import { notebookRepository } from '@/services/notebookRepository';
-import { removeNotebookFromCollectionPublicView } from '@/services/collection';
 import { getFollowers, getFollowing, type FollowUser } from '@/services/follow';
 
-const LEAGUE_NAMES: Record<number, string> = { 1: 'Diamond', 2: 'Gold', 3: 'Silver', 4: 'Bronze' };
+const LEAGUE_NAMES = { 1: 'Diamond', 2: 'Gold', 3: 'Silver', 4: 'Bronze' };
 const LEAGUE_COLORS: Record<number, string> = {
   1: 'text-purple-700 border-purple-500 bg-purple-100 dark:bg-purple-900/50 dark:text-purple-300',
   2: 'text-amber-700 border-amber-500 bg-amber-100 dark:bg-amber-900/50 dark:text-amber-300',
@@ -28,13 +26,11 @@ interface ProfilePageProps { username?: string; }
 
 export default function ProfilePage({ username }: ProfilePageProps) {
   const { user } = useAuth();
-
   const { profile: otherProfile, loading: otherLoading, refetch: refetchOther } = useProfile(username || '', user?.id);
 
   const [ownStats, setOwnStats] = useState<any>(null);
   const [ownProfile, setOwnProfile] = useState<any>(null);
   const [ownLoading, setOwnLoading] = useState(false);
-
   const isOwnProfile = !username;
 
   useEffect(() => {
@@ -54,6 +50,7 @@ export default function ProfilePage({ username }: ProfilePageProps) {
   const [publicNotebooks, setPublicNotebooks] = useState<Notebook[]>([]);
   const [expandedCollections, setExpandedCollections] = useState<Set<string>>(new Set());
   const [collectionNotebooks, setCollectionNotebooks] = useState<Record<string, Notebook[]>>({});
+  const [totalNotebooks, setTotalNotebooks] = useState(0);
   const [savedNotebooks, setSavedNotebooks] = useState<Set<string>>(new Set());
 
   const [editingName, setEditingName] = useState(false);
@@ -78,12 +75,14 @@ export default function ProfilePage({ username }: ProfilePageProps) {
     Promise.all([
       supabase.from('collections').select('*').eq('user_id', targetUserId).eq('is_published', true).order('created_at', { ascending: false }),
       supabase.from('notebooks').select('*').eq('user_id', targetUserId).eq('is_public', true).eq('public_source', 'individual').order('updated_at', { ascending: false }),
+      supabase.from('notebooks').select('*', { count: 'exact', head: true }).eq('user_id', targetUserId),
       supabase.from('followers').select('*', { count: 'exact', head: true }).eq('following_id', targetUserId),
       supabase.from('followers').select('*', { count: 'exact', head: true }).eq('follower_id', targetUserId),
       !isOwnProfile && user ? supabase.from('followers').select('id').eq('follower_id', user.id).eq('following_id', targetUserId).maybeSingle() : Promise.resolve({ data: null }),
-    ]).then(async ([c, n, fr, fg, fchk]) => {
+    ]).then(async ([c, n, nbCount, fr, fg, fchk]) => {
       setPublicCollections(c.data || []);
       setPublicNotebooks(n.data || []);
+      setTotalNotebooks(nbCount.count || 0);
       setFollowersCount(fr.count || 0);
       setFollowingCount(fg.count || 0);
       setIsFollowing(!isOwnProfile && !!fchk?.data);
@@ -103,7 +102,7 @@ export default function ProfilePage({ username }: ProfilePageProps) {
 
   useEffect(() => {
     setPublicCollections([]); setPublicNotebooks([]); setCollectionNotebooks({});
-    setExpandedCollections(new Set()); setSavedNotebooks(new Set());
+    setExpandedCollections(new Set()); setTotalNotebooks(0); setSavedNotebooks(new Set());
     setFollowersCount(0); setFollowingCount(0); setIsFollowing(false);
   }, [username]);
 
@@ -151,11 +150,8 @@ export default function ProfilePage({ username }: ProfilePageProps) {
   if (!profileData) return <div className="text-center py-12"><p className="text-muted-foreground">User not found.</p><Button variant="outline" onClick={() => window.history.back()}>Go back</Button></div>;
 
   const stats = statsData;
-  // Total notebooks: dari stats (useProfile sudah mengembalikan total_notebooks dari user_stats)
-  const totalNotebooks = stats?.total_notebooks || 0;
-  const leagueName = LEAGUE_NAMES[stats?.current_league || 3] || 'Silver';
+  const leagueName = LEAGUE_NAMES[(stats?.current_league || 3) as keyof typeof LEAGUE_NAMES] || 'Silver';
   const leagueColor = LEAGUE_COLORS[stats?.current_league || 3] || LEAGUE_COLORS[3];
-
   const displayName = isOwnProfile ? (editingName ? tempName : ownProfile?.display_name) : (otherProfile?.full_name || '');
   const displayUsername = isOwnProfile ? (editingUsername ? tempUsername : ownProfile?.username) : (otherProfile?.username || '');
   const hasPublicContent = publicCollections.length > 0 || publicNotebooks.length > 0;
