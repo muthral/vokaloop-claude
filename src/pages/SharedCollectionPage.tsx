@@ -1,4 +1,3 @@
-// src/pages/SharedCollectionPage.tsx
 import { useEffect, useState } from 'react';
 import { ArrowLeft, BookmarkPlus, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -27,6 +26,11 @@ export default function SharedCollectionPage({ shareId, onClose, onBack }: Share
   const [selectedNotebook, setSelectedNotebook] = useState<Notebook | null>(null);
   const [originUsername, setOriginUsername] = useState<string | null>(null);
 
+  const isCopiedNotebook =
+    !!selectedNotebook &&
+    !!selectedNotebook.origin_notebook_id &&
+    selectedNotebook.origin_notebook_id !== selectedNotebook.id;
+
   useEffect(() => {
     getCollectionByShareId(shareId).then(data => {
       if (data) {
@@ -46,10 +50,7 @@ export default function SharedCollectionPage({ shareId, onClose, onBack }: Share
         .select()
         .single();
 
-      if (colError || !newCol) {
-        console.error('Failed to create collection:', colError);
-        return;
-      }
+      if (colError || !newCol) { console.error('Failed to create collection:', colError); return; }
 
       for (const nb of notebooks) {
         const newNb = await notebookRepository.createWithContent(user.id, {
@@ -59,13 +60,8 @@ export default function SharedCollectionPage({ shareId, onClose, onBack }: Share
           sourceLang: nb.sourceLang || 'en-US',
           targetLang: nb.targetLang || 'id-ID',
           globalLang: nb.globalLang || 'en-US',
-
-          origin_user_id:
-          nb.origin_user_id ?? nb.user_id,
-
-          origin_notebook_id:
-          nb.origin_notebook_id ?? nb.id,
-
+          origin_user_id: nb.origin_user_id ?? nb.user_id,
+          origin_notebook_id: nb.origin_notebook_id ?? nb.id,
         });
 
         const { error: linkError } = await supabase.from('collection_notebooks').insert({
@@ -73,22 +69,14 @@ export default function SharedCollectionPage({ shareId, onClose, onBack }: Share
           notebook_id: newNb.id,
         });
 
-        if (linkError) {
-          console.error('Failed to link notebook to collection:', linkError);
-        }
+        if (linkError) { console.error('Failed to link notebook to collection:', linkError); }
       }
       setSaved(true);
-    } catch (err) {
-      console.error('Save collection failed:', err);
-    } finally {
-      setSaving(false);
-    }
+    } catch (err) { console.error('Save collection failed:', err); }
+    finally { setSaving(false); }
   };
 
-  const handleBack = () => {
-    window.history.replaceState({}, '', '/');
-    onBack();
-  };
+  const handleBack = () => { window.history.replaceState({}, '', '/'); onBack(); };
 
   if (loading) return <div className="text-center py-8 text-muted-foreground">Loading...</div>;
 
@@ -105,9 +93,7 @@ export default function SharedCollectionPage({ shareId, onClose, onBack }: Share
     return (
       <div className="space-y-4">
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={() => setSelectedNotebook(null)}>
-            <ArrowLeft className="h-5 w-5" />
-          </Button>
+          <Button variant="ghost" size="icon" onClick={() => setSelectedNotebook(null)}><ArrowLeft className="h-5 w-5" /></Button>
           <div>
             <h2 className="text-xl font-bold">{selectedNotebook.title}</h2>
             <p className="text-xs text-muted-foreground">
@@ -115,47 +101,15 @@ export default function SharedCollectionPage({ shareId, onClose, onBack }: Share
             </p>
           </div>
         </div>
-        <>
-  <NotebookEditor
-    content={selectedNotebook.content}
-    editable={false}
-    onChange={() => {}}
-  />
+        <NotebookEditor content={selectedNotebook.content} editable={false} onChange={() => {}} />
 
-  {originUsername && (
-  <div className="mt-3 text-xs text-muted-foreground flex items-center gap-3">
-    <button
-  onClick={() => {
-    window.location.href = `/u/${originUsername}`;
-  }}
-  className="hover:underline"
->
-  Copied from @{originUsername}
-</button>
-
-    {selectedNotebook.origin_notebook_id ? (
-      <button
-        onClick={() =>
-          window.history.pushState(
-            {},
-            '',
-            `/notebook/${selectedNotebook.origin_notebook_id}`
-          )
-        }
-        className="text-rose-500 hover:underline"
-      >
-        View original
-      </button>
-    ) : (
-      <span>Original unavailable</span>
-    )}
-  </div>
-)}
-    <div className="mt-3 text-xs text-muted-foreground">
-      Copied from @{originUsername}
-    </div>
-  ){}
-</>
+        {isCopiedNotebook && originUsername && (
+          <div className="mt-3 text-xs text-muted-foreground">
+            <button onClick={() => { window.location.href = `/u/${originUsername}`; }} className="hover:underline">
+              Copied from @{originUsername}
+            </button>
+          </div>
+        )}
         <div className="flex justify-end">
           <Button variant="outline" onClick={() => setSelectedNotebook(null)}>Back to Collection</Button>
         </div>
@@ -174,9 +128,7 @@ export default function SharedCollectionPage({ shareId, onClose, onBack }: Share
           </div>
         </div>
         {user && !saved && (
-          <Button onClick={handleSaveAll} disabled={saving}>
-            <BookmarkPlus className="h-4 w-4 mr-1" /> {saving ? 'Saving...' : 'Save All to Library'}
-          </Button>
+          <Button onClick={handleSaveAll} disabled={saving}><BookmarkPlus className="h-4 w-4 mr-1" /> {saving ? 'Saving...' : 'Save All to Library'}</Button>
         )}
         {saved && <span className="text-sm text-emerald-600 font-medium">✓ Saved to Library</span>}
       </div>
@@ -190,15 +142,14 @@ export default function SharedCollectionPage({ shareId, onClose, onBack }: Share
               key={nb.id}
               className="p-3 border rounded-lg hover:bg-muted/30 transition-colors cursor-pointer flex items-center justify-between"
               onClick={async () => {
-  setSelectedNotebook(nb);
-
-  if (nb.origin_user_id) {
-    const profile = await getProfileByUserId(nb.origin_user_id);
-    setOriginUsername(profile?.username || null);
-  } else {
-    setOriginUsername(null);
-  }
-}}
+                setSelectedNotebook(nb);
+                if (nb.origin_user_id && nb.origin_notebook_id && nb.origin_notebook_id !== nb.id) {
+                  const profile = await getProfileByUserId(nb.origin_user_id);
+                  setOriginUsername(profile?.username || null);
+                } else {
+                  setOriginUsername(null);
+                }
+              }}
             >
               <div>
                 <p className="font-medium">{nb.title}</p>
@@ -206,9 +157,7 @@ export default function SharedCollectionPage({ shareId, onClose, onBack }: Share
                   {nb.mode === 'focus' ? 'Focus' : nb.mode === 'translate' ? 'Translate' : 'Custom'} • {parseAudioBlocks(nb.content).length} words
                 </p>
               </div>
-              <Button variant="ghost" size="sm" className="flex-shrink-0">
-                <Eye className="h-4 w-4" />
-              </Button>
+              <Button variant="ghost" size="sm" className="flex-shrink-0"><Eye className="h-4 w-4" /></Button>
             </div>
           ))
         )}
