@@ -74,41 +74,37 @@ export default function ProfilePage({ username }: ProfilePageProps) {
   const [followListUsers, setFollowListUsers] = useState<FollowUser[]>([]);
   const [followListLoading, setFollowListLoading] = useState(false);
 
-  // Fetch profile sekali saat komponen muncul
-  const didFetch = useRef(false);
+  const hasLoaded = useRef(false);
 
   useEffect(() => {
-    if (didFetch.current) return;
-    didFetch.current = true;
+    // Untuk profil sendiri: tunggu user siap, lalu fetch
+    // Untuk profil orang lain: langsung fetch
+    if (!username && !user) return; // profil sendiri tapi user belum login
+    if (hasLoaded.current && username) return; // profil orang lain sudah fetch
+    if (hasLoaded.current && !username && user) return; // profil sendiri sudah fetch
 
-    console.log('🟢 ProfilePage: fetchProfile START, username:', username);
-
+    hasLoaded.current = true;
     setLoading(true);
     loadProfile();
-  }, []);
+  }, [username, user]);
 
   const loadProfile = async () => {
     try {
       let targetId: string;
 
       if (username) {
-        console.log('🟢 Mencari profil dengan username:', username);
         const { data: profileData, error: profileError } = await supabase
           .from('profiles')
           .select('id, display_name, username')
           .eq('username', username)
           .maybeSingle();
 
-        console.log('🟢 Hasil query profiles:', profileData, 'error:', profileError);
-
         if (profileError || !profileData) {
-          console.log('🔴 Profile not found, set loading false');
           setLoading(false);
           return;
         }
 
         targetId = profileData.id;
-        console.log('🟢 targetId:', targetId);
         setProfileUser(profileData);
         setDisplayName(profileData.display_name || 'User');
         setUsernameField(profileData.username || `user_${targetId.slice(0, 8)}`);
@@ -117,7 +113,6 @@ export default function ProfilePage({ username }: ProfilePageProps) {
       } else if (user) {
         targetId = user.id;
         setIsOwnProfile(true);
-        console.log('🟢 Profil sendiri, targetId:', targetId);
 
         const { data: profileData, error: profileError } = await supabase
           .from('profiles')
@@ -126,7 +121,6 @@ export default function ProfilePage({ username }: ProfilePageProps) {
           .maybeSingle();
 
         if (profileError) {
-          console.log('🔴 Error fetch profile sendiri:', profileError);
           setLoading(false);
           return;
         }
@@ -137,12 +131,9 @@ export default function ProfilePage({ username }: ProfilePageProps) {
         setUsernameField(profileData?.username || `user_${user.id.slice(0, 8)}`);
         setTargetUserId(targetId);
       } else {
-        console.log('🔴 Tidak ada username dan tidak login, set loading false');
         setLoading(false);
         return;
       }
-
-      console.log('🟢 Mulai fetch data lengkap untuk targetId:', targetId);
 
       const [
         statsResult,
@@ -163,13 +154,6 @@ export default function ProfilePage({ username }: ProfilePageProps) {
           ? supabase.from('followers').select('id').eq('follower_id', user.id).eq('following_id', targetId).maybeSingle()
           : Promise.resolve({ data: null, error: null })
       ]);
-
-      console.log('🟢 Stats result:', statsResult.data);
-      console.log('🟢 Notebooks:', notebooksResult.data?.length);
-      console.log('🟢 Collections:', collectionsResult.data?.length);
-      console.log('🟢 Total notebooks:', notebookCountResult.count);
-      console.log('🟢 Followers:', followersResult.count);
-      console.log('🟢 Following:', followingResult.count);
 
       if (statsResult.data) {
         setProfileStats(statsResult.data);
@@ -225,10 +209,8 @@ export default function ProfilePage({ username }: ProfilePageProps) {
         setTempName(displayName);
         setTempUsername(usernameField);
       }
-
-      console.log('🟢 SEMUA SELESAI, set loading false');
     } catch (err) {
-      console.error('🔴 Failed to fetch profile:', err);
+      console.error('Failed to fetch profile:', err);
     } finally {
       setLoading(false);
     }
@@ -306,15 +288,17 @@ export default function ProfilePage({ username }: ProfilePageProps) {
   const handleRemoveFromPublicView = async (notebookId: string) => {
     if (!user) return;
     await notebookRepository.removeFromPublicView(notebookId, user.id);
-    didFetch.current = false;
-    loadProfile();
+    hasLoaded.current = false;
+    setLoading(true);
+    await loadProfile();
   };
 
   const handleRemoveFromCollectionPublicView = async (collectionId: string, notebookId: string) => {
     if (!user) return;
     await removeNotebookFromCollectionPublicView(collectionId, notebookId);
-    didFetch.current = false;
-    loadProfile();
+    hasLoaded.current = false;
+    setLoading(true);
+    await loadProfile();
   };
 
   const handleSaveNotebook = async (notebookId: string) => {
@@ -351,7 +335,8 @@ export default function ProfilePage({ username }: ProfilePageProps) {
       await supabase.from('profiles').update({ display_name: nameToSave }).eq('id', user.id);
       setDisplayName(nameToSave);
       setEditingName(false);
-      didFetch.current = false;
+      hasLoaded.current = false;
+      setLoading(true);
       await loadProfile();
     } catch (err) {
       console.error('Failed to update name:', err);
@@ -374,7 +359,8 @@ export default function ProfilePage({ username }: ProfilePageProps) {
       setUsernameField(newUsername);
       setEditingUsername(false);
       setUsernameError('');
-      didFetch.current = false;
+      hasLoaded.current = false;
+      setLoading(true);
       await loadProfile();
     } catch (err) {
       console.error('Failed to update username:', err);
@@ -389,7 +375,6 @@ export default function ProfilePage({ username }: ProfilePageProps) {
     setFollowerCount(prev => following ? prev + 1 : prev - 1);
   };
 
-  // ========== LOADING ==========
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
@@ -401,7 +386,6 @@ export default function ProfilePage({ username }: ProfilePageProps) {
     );
   }
 
-  // ========== USER NOT FOUND ==========
   if (!profileUser) {
     return (
       <div className="text-center py-12 space-y-4">
@@ -577,7 +561,7 @@ export default function ProfilePage({ username }: ProfilePageProps) {
         )}
       </div>
 
-      <FollowListModal isOpen={followListType !== null} onClose={handleCloseFollowList} title={followListType === "followers" ? "Followers" : "Following"} users={followListUsers} currentUserId={user?.id} loading={followListLoading} onFollowChange={() => { didFetch.current = false; loadProfile(); }} />
+      <FollowListModal isOpen={followListType !== null} onClose={handleCloseFollowList} title={followListType === "followers" ? "Followers" : "Following"} users={followListUsers} currentUserId={user?.id} loading={followListLoading} onFollowChange={() => { hasLoaded.current = false; setLoading(true); loadProfile(); }} />
       <ReportModal isOpen={showReport} onClose={() => setShowReport(false)} targetUserId={targetUserId} targetUsername={displayUsername} />
     </div>
   );
