@@ -17,6 +17,7 @@ import SharedNotebookPage from '@/pages/SharedNotebookPage';
 import SharedCollectionPage from '@/pages/SharedCollectionPage';
 import ResetPasswordPage from '@/pages/ResetPasswordPage';
 import QuizPage from '@/pages/QuizPage';
+import QuestLoadingModal from '@/components/QuestLoadingModal';
 import CreateNotebookModal from '@/components/CreateNotebookModal';
 import PremiumModal from '@/components/premium/PremiumModal';
 import TutorialModal from '@/components/TutorialModal';
@@ -84,6 +85,7 @@ export default function App() {
   const [currentPage, setCurrentPage] = useState<'player' | 'library'>(() => {
     return (localStorage.getItem('vokaloop-current-page') as 'player' | 'library') || 'player';
   });
+  const [showQuestLoading, setShowQuestLoading] = useState(false);
   const [showQuestSettings, setShowQuestSettings] = useState(false);
   const [selectedCollections, setSelectedCollections] = useState<string[]>([]);
   const [questActive, setQuestActive] = useState(false);
@@ -359,22 +361,29 @@ export default function App() {
     }
 
     await saveQuestCollections(selectedCollections);
-    const result = await startQuest();
-
-    if (result.message) {
-      setQuestMessage(result.message);
-      return;
-    }
-
-    if (result.notebook) {
-      setQuestNotebook(result.notebook);
-      setIsQuestMode(true);
-      setQuizNotebook(result.notebook);
-      setPage('quiz');
-    } else {
-      setQuestMessage('Failed to start quest. Please try again.');
-    }
+    // ⬇️ Tampilkan loading animation dulu
+    setShowQuestLoading(true);
   };
+
+  const handleQuestLoadingComplete = async () => {
+  setShowQuestLoading(false);
+  
+  const result = await startQuest();
+
+  if (result.message) {
+    setQuestMessage(result.message);
+    return;
+  }
+
+  if (result.notebook) {
+    setQuestNotebook(result.notebook);
+    setIsQuestMode(true);
+    setQuizNotebook(result.notebook);
+    setPage('quiz');
+  } else {
+    setQuestMessage('Failed to start quest. Please try again.');
+  }
+};
 
   const handleStartQuizFromLibrary = (id: string) => {
     const nb = notebooks.find(n => n.id === id);
@@ -925,11 +934,17 @@ export default function App() {
         onClose={() => setShowLoginPrompt(false)}
         message="Create an account to unlock unlimited notebooks. Your first notebook is safe — sign in to save it to the cloud and create more."
       />
+      
+      <QuestLoadingModal 
+  isOpen={showQuestLoading} 
+  onComplete={handleQuestLoadingComplete} 
+/>
       <CreateNotebookModal
         isOpen={showCreateModal}
         onClose={() => setShowCreateModal(false)}
         onCreate={handleCreateNotebook}
         isPremium={user?.is_premium ?? false}
+        
       />
       <AuthModal isOpen={showAuth && !showLoginPrompt} onClose={() => setShowAuth(false)} />
       <PremiumModal isOpen={showPremium} onClose={() => setShowPremium(false)} />
