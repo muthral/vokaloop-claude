@@ -1,3 +1,4 @@
+// src/pages/PublicNotebookPage.tsx
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
@@ -24,15 +25,15 @@ export default function PublicNotebookPage({ notebookId, onClose }: PublicNotebo
 
   const isCopiedNotebook =
     !!notebook &&
-    !!notebook.origin_notebook_id &&
-    notebook.origin_notebook_id !== notebook.id;
+    !!notebook.origin_user_id &&
+    notebook.origin_user_id !== notebook.user_id;
 
   useEffect(() => {
     notebookRepository.getPublicNotebook(notebookId)
       .then(async (data) => {
         setNotebook(data);
 
-        if (data && data.origin_notebook_id && data.origin_notebook_id !== data.id && data.origin_user_id) {
+        if (data && data.origin_user_id && data.origin_user_id !== data.user_id) {
           const profile = await getProfileByUserId(data.origin_user_id);
           setOriginUsername(profile?.username || null);
         }
@@ -49,24 +50,19 @@ export default function PublicNotebookPage({ notebookId, onClose }: PublicNotebo
       window.dispatchEvent(new CustomEvent('open-auth'));
       return;
     }
-
     setSaving(true);
-
     try {
-      const { error } = await supabase
-        .from('notebooks')
-        .insert({
-          user_id: user.id,
-          title: `${notebook.title} (copy)`,
-          mode: notebook.mode,
-          content: notebook.content,
-          sourceLang: notebook.sourceLang || 'en-US',
-          targetLang: notebook.targetLang || 'id-ID',
-          globalLang: notebook.globalLang || 'en-US',
-          origin_user_id: notebook.origin_user_id ?? notebook.user_id,
-          origin_notebook_id: notebook.origin_notebook_id ?? notebook.id,
-        });
-
+      const { error } = await supabase.from('notebooks').insert({
+        user_id: user.id,
+        title: `${notebook.title} (copy)`,
+        mode: notebook.mode,
+        content: notebook.content,
+        sourceLang: notebook.sourceLang || 'en-US',
+        targetLang: notebook.targetLang || 'id-ID',
+        globalLang: notebook.globalLang || 'en-US',
+        origin_user_id: notebook.origin_user_id ?? notebook.user_id,
+        origin_notebook_id: notebook.origin_notebook_id ?? notebook.id,
+      });
       if (error) throw error;
       setSaved(true);
     } catch (err) {
@@ -108,9 +104,8 @@ export default function PublicNotebookPage({ notebookId, onClose }: PublicNotebo
             </p>
           </div>
         </div>
-
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => { const blocks = parseAudioBlocks(notebook.content); console.log('Play:', blocks); }}>
+          <Button variant="outline" size="sm" onClick={() => { console.log('Play:', parseAudioBlocks(notebook.content)); }}>
             <Play className="h-4 w-4 mr-1" /> Play
           </Button>
           {!saved ? (

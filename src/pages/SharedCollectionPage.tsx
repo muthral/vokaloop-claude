@@ -1,3 +1,4 @@
+// src/pages/SharedCollectionPage.tsx
 import { useEffect, useState } from 'react';
 import { ArrowLeft, BookmarkPlus, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -28,8 +29,8 @@ export default function SharedCollectionPage({ shareId, onClose, onBack }: Share
 
   const isCopiedNotebook =
     !!selectedNotebook &&
-    !!selectedNotebook.origin_notebook_id &&
-    selectedNotebook.origin_notebook_id !== selectedNotebook.id;
+    !!selectedNotebook.origin_user_id &&
+    selectedNotebook.origin_user_id !== selectedNotebook.user_id;
 
   useEffect(() => {
     getCollectionByShareId(shareId).then(data => {
@@ -49,26 +50,18 @@ export default function SharedCollectionPage({ shareId, onClose, onBack }: Share
         .insert({ user_id: user.id, name: `${collection?.name || 'Shared'} (from share)` })
         .select()
         .single();
-
       if (colError || !newCol) { console.error('Failed to create collection:', colError); return; }
 
       for (const nb of notebooks) {
         const newNb = await notebookRepository.createWithContent(user.id, {
-          title: nb.title,
-          mode: nb.mode,
-          content: nb.content,
-          sourceLang: nb.sourceLang || 'en-US',
-          targetLang: nb.targetLang || 'id-ID',
-          globalLang: nb.globalLang || 'en-US',
+          title: nb.title, mode: nb.mode, content: nb.content,
+          sourceLang: nb.sourceLang || 'en-US', targetLang: nb.targetLang || 'id-ID', globalLang: nb.globalLang || 'en-US',
           origin_user_id: nb.origin_user_id ?? nb.user_id,
           origin_notebook_id: nb.origin_notebook_id ?? nb.id,
         });
-
         const { error: linkError } = await supabase.from('collection_notebooks').insert({
-          collection_id: newCol.id,
-          notebook_id: newNb.id,
+          collection_id: newCol.id, notebook_id: newNb.id,
         });
-
         if (linkError) { console.error('Failed to link notebook to collection:', linkError); }
       }
       setSaved(true);
@@ -101,6 +94,7 @@ export default function SharedCollectionPage({ shareId, onClose, onBack }: Share
             </p>
           </div>
         </div>
+
         <NotebookEditor content={selectedNotebook.content} editable={false} onChange={() => {}} />
 
         {isCopiedNotebook && originUsername && (
@@ -143,7 +137,7 @@ export default function SharedCollectionPage({ shareId, onClose, onBack }: Share
               className="p-3 border rounded-lg hover:bg-muted/30 transition-colors cursor-pointer flex items-center justify-between"
               onClick={async () => {
                 setSelectedNotebook(nb);
-                if (nb.origin_user_id && nb.origin_notebook_id && nb.origin_notebook_id !== nb.id) {
+                if (nb.origin_user_id && nb.origin_user_id !== nb.user_id) {
                   const profile = await getProfileByUserId(nb.origin_user_id);
                   setOriginUsername(profile?.username || null);
                 } else {

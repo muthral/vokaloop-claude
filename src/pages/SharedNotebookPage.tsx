@@ -1,3 +1,4 @@
+// src/pages/SharedNotebookPage.tsx
 import { useEffect, useState } from 'react';
 import { ArrowLeft, BookmarkPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -23,15 +24,15 @@ export default function SharedNotebookPage({ shareId, onSave, onClose }: SharedN
 
   const isCopiedNotebook =
     !!notebook &&
-    !!notebook.origin_notebook_id &&
-    notebook.origin_notebook_id !== notebook.id;
+    !!notebook.origin_user_id &&
+    notebook.origin_user_id !== notebook.user_id;
 
   useEffect(() => {
     notebookRepository.getByShareId(shareId)
       .then(async (data) => {
         setNotebook(data);
 
-        if (data && data.origin_notebook_id && data.origin_notebook_id !== data.id && data.origin_user_id) {
+        if (data && data.origin_user_id && data.origin_user_id !== data.user_id) {
           const profile = await getProfileByUserId(data.origin_user_id);
           setOriginUsername(profile?.username || null);
         }
@@ -78,9 +79,7 @@ export default function SharedNotebookPage({ shareId, onSave, onClose }: SharedN
             <p className="text-xs text-muted-foreground">{notebook.mode === 'focus' ? 'Focus' : notebook.mode === 'translate' ? 'Translate' : 'Custom'} • {parseAudioBlocks(notebook.content).length} words</p>
           </div>
         </div>
-        {user && !saved && (
-          <Button onClick={handleSave}><BookmarkPlus className="h-4 w-4 mr-1" /> Save to Library</Button>
-        )}
+        {user && !saved && <Button onClick={handleSave}><BookmarkPlus className="h-4 w-4 mr-1" /> Save to Library</Button>}
         {saved && <span className="text-sm text-emerald-600 font-medium">✓ Saved</span>}
         {!user && <Button size="sm" onClick={onClose}>Sign in to save</Button>}
       </div>
