@@ -1,5 +1,4 @@
-// src/pages/ProfilePage.tsx
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useProfile } from '@/hooks/useProfile';
 import { supabase } from '@/lib/supabase';
@@ -38,124 +37,150 @@ interface ProfilePageProps {
 export default function ProfilePage({ username }: ProfilePageProps) {
   const { user } = useAuth();
 
-  // Pakai useProfile hook untuk profil orang lain
+  // ======= PROFIL ORANG LAIN: pakai useProfile hook =======
   const {
-    profile,
-    loading: profileLoading,
-    error: profileError,
-    refetch: refetchProfile,
-  } = useProfile(username, user?.id);
+    profile: otherProfile,
+    loading: otherLoading,
+    error: otherError,
+    refetch: refetchOther,
+  } = useProfile(username || '', user?.id);
 
+  // ======= PROFIL SENDIRI: fetch manual =======
+  const [ownStats, setOwnStats] = useState<any>(null);
+  const [ownProfile, setOwnProfile] = useState<any>(null);
+  const [ownLoading, setOwnLoading] = useState(false);
+
+  const isOwnProfile = !username;
+
+  // Fetch profil sendiri
+  useEffect(() => {
+    if (!isOwnProfile || !user) return;
+    console.log('🟡 Fetching own profile for:', user.id);
+
+    setOwnLoading(true);
+    Promise.all([
+      supabase.from('profiles').select('display_name, username').eq('id', user.id).maybeSingle(),
+      supabase.from('user_stats').select('*').eq('user_id', user.id).maybeSingle(),
+    ]).then(([profileResult, statsResult]) => {
+      console.log('🟡 Own profile:', profileResult.data);
+      console.log('🟡 Own stats:', statsResult.data);
+      setOwnProfile(profileResult.data || {});
+      setOwnStats(statsResult.data || null);
+      setOwnLoading(false);
+    }).catch((err) => {
+      console.error('🔴 Failed to fetch own profile:', err);
+      setOwnLoading(false);
+    });
+  }, [user?.id, isOwnProfile]);
+
+  // Shared state
   const [publicCollections, setPublicCollections] = useState<any[]>([]);
   const [expandedCollections, setExpandedCollections] = useState<Set<string>>(new Set());
   const [collectionNotebooks, setCollectionNotebooks] = useState<Record<string, Notebook[]>>({});
   const [totalNotebooks, setTotalNotebooks] = useState(0);
   const [savedNotebooks, setSavedNotebooks] = useState<Set<string>>(new Set());
 
-  // State untuk edit nama/username (profil sendiri)
   const [editingName, setEditingName] = useState(false);
   const [tempName, setTempName] = useState('');
   const [editingUsername, setEditingUsername] = useState(false);
   const [tempUsername, setTempUsername] = useState('');
   const [usernameError, setUsernameError] = useState('');
   const [saving, setSaving] = useState(false);
-
   const [showReport, setShowReport] = useState(false);
 
-  // Follow list modal
   const [followListType, setFollowListType] = useState<"followers" | "following" | null>(null);
   const [followListUsers, setFollowListUsers] = useState<FollowUser[]>([]);
   const [followListLoading, setFollowListLoading] = useState(false);
 
-  // Fetch public collections & total notebooks
-  const fetchCollectionsAndNotebooks = useCallback(async (userId: string) => {
-    console.log('🟣 fetchCollectionsAndNotebooks for userId:', userId);
+  const [followersCount, setFollowersCount] = useState(0);
+  const [followingCount, setFollowingCount] = useState(0);
+  const [isFollowing, setIsFollowing] = useState(false);
 
-    try {
-      const [collectionsResult, notebookCountResult] = await Promise.all([
-        supabase.from('collections').select('*').eq('user_id', userId).eq('is_published', true).order('created_at', { ascending: false }),
-        supabase.from('notebooks').select('*', { count: 'exact', head: true }).eq('user_id', userId),
-      ]);
+  // Tentukan userId yang sedang dilihat
+  const targetUserId = isOwnProfile ? user?.id : otherProfile?.id;
+  const targetUsername = isOwnProfile ? (ownProfile?.username || '') : (otherProfile?.username || '');
 
+  // Fetch collections & follow counts untuk targetUserId
+  useEffect(() => {
+    if (!targetUserId) return;
+    console.log('🟣 Fetch collections & follow counts for:', targetUserId);
+
+    Promise.all([
+      supabase.from('collections').select('*').eq('user_id', targetUserId).eq('is_published', true).order('created_at', { ascending: false }),
+      supabase.from('notebooks').select('*', { count: 'exact', head: true }).eq('user_id', targetUserId),
+      supabase.from('followers').select('*', { count: 'exact', head: true }).eq('following_id', targetUserId),
+      supabase.from('followers').select('*', { count: 'exact', head: true }).eq('follower_id', targetUserId),
+      !isOwnProfile && user
+        ? supabase.from('followers').select('id').eq('follower_id', user.id).eq('following_id', targetUserId).maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]).then(async ([collectionsResult, notebookCountResult, followersResult, followingResult, followCheckResult]) => {
       console.log('🟣 Collections:', collectionsResult.data?.length);
       console.log('🟣 Total notebooks:', notebookCountResult.count);
+      console.log('🟣 Followers:', followersResult.count);
+      console.log('🟣 Following:', followingResult.count);
 
       setPublicCollections(collectionsResult.data || []);
       setTotalNotebooks(notebookCountResult.count || 0);
+      setFollowersCount(followersResult.count || 0);
+      setFollowingCount(followingResult.count || 0);
+
+      if (!isOwnProfile && followCheckResult?.data) {
+        setIsFollowing(true);
+      } else {
+        setIsFollowing(false);
+      }
 
       if (collectionsResult.data && collectionsResult.data.length > 0) {
         const results = await Promise.all(
           collectionsResult.data.map(async (col: any) => {
             const { data: notebookIds } = await supabase
-              .from('collection_notebooks')
-              .select('notebook_id')
-              .eq('collection_id', col.id);
-
+              .from('collection_notebooks').select('notebook_id').eq('collection_id', col.id);
             if (!notebookIds || notebookIds.length === 0) return { id: col.id, notebooks: [] };
-
             const ids = notebookIds.map((item: any) => item.notebook_id);
             const { data: nbData } = await supabase
-              .from('notebooks')
-              .select('*')
-              .in('id', ids)
-              .eq('is_public', true)
-              .order('updated_at', { ascending: false });
-
+              .from('notebooks').select('*').in('id', ids).eq('is_public', true).order('updated_at', { ascending: false });
             return { id: col.id, notebooks: nbData || [] };
           })
         );
-
         const map: Record<string, Notebook[]> = {};
         results.forEach((r) => { map[r.id] = r.notebooks; });
         setCollectionNotebooks(map);
       }
-    } catch (err) {
-      console.error('🔴 fetchCollectionsAndNotebooks error:', err);
-    }
-  }, []);
-
-  // Fetch collections saat profile berubah
-  useEffect(() => {
-    if (profile?.id) {
-      console.log('🟣 Profile loaded, fetch collections for:', profile.id);
-      fetchCollectionsAndNotebooks(profile.id);
-    }
-  }, [profile?.id, fetchCollectionsAndNotebooks]);
+    }).catch((err) => {
+      console.error('🔴 Failed to fetch collections:', err);
+    });
+  }, [targetUserId]);
 
   // Reset state saat username berubah
   useEffect(() => {
-    console.log('🟡 ProfilePage MOUNT/username change:', username);
+    console.log('🟡 Reset state, username:', username);
     setPublicCollections([]);
     setCollectionNotebooks({});
     setExpandedCollections(new Set());
     setTotalNotebooks(0);
     setSavedNotebooks(new Set());
+    setFollowersCount(0);
+    setFollowingCount(0);
+    setIsFollowing(false);
   }, [username]);
 
-  // Sync temp name/username saat profile siap (profil sendiri)
+  // Sync temp name/username untuk profil sendiri
   useEffect(() => {
-    if (profile && !username && user) {
-      console.log('🟡 Own profile, set temp name/username');
-      setTempName(profile.full_name || '');
-      setTempUsername(profile.username || '');
+    if (isOwnProfile && ownProfile) {
+      setTempName(ownProfile.display_name || '');
+      setTempUsername(ownProfile.username || '');
     }
-  }, [profile, username, user]);
-
-  const isOwnProfile = !username;
+  }, [isOwnProfile, ownProfile]);
 
   const fetchFollowList = useCallback(async (type: "followers" | "following") => {
-    const targetId = profile?.id;
-    if (!targetId) return;
-
-    console.log('🟠 fetchFollowList:', type, 'for:', targetId);
-
+    if (!targetUserId) return;
+    console.log('🟠 fetchFollowList:', type, 'for:', targetUserId);
     setFollowListLoading(true);
     setFollowListType(type);
     try {
       const users = type === "followers"
-        ? await getFollowers(targetId, user?.id)
-        : await getFollowing(targetId);
-      console.log('🟠 Follow list result:', users.length, 'users');
+        ? await getFollowers(targetUserId, user?.id)
+        : await getFollowing(targetUserId);
       setFollowListUsers(users);
     } catch (err) {
       console.error('🔴 fetchFollowList error:', err);
@@ -163,57 +188,51 @@ export default function ProfilePage({ username }: ProfilePageProps) {
     } finally {
       setFollowListLoading(false);
     }
-  }, [profile?.id, user?.id]);
+  }, [targetUserId, user?.id]);
 
   const toggleCollection = (collectionId: string) => {
     setExpandedCollections(prev => {
       const newSet = new Set(prev);
-      if (newSet.has(collectionId)) {
-        newSet.delete(collectionId);
-      } else {
-        newSet.add(collectionId);
-      }
+      if (newSet.has(collectionId)) newSet.delete(collectionId);
+      else newSet.add(collectionId);
       return newSet;
     });
   };
 
   const handleSaveNotebook = async (notebookId: string) => {
-    if (!user) {
-      window.dispatchEvent(new CustomEvent('open-auth'));
-      return;
-    }
+    if (!user) { window.dispatchEvent(new CustomEvent('open-auth')); return; }
     try {
       if (savedNotebooks.has(notebookId)) return;
-      const { data: notebook } = await supabase
-        .from('notebooks').select('*').eq('id', notebookId).single();
+      const { data: notebook } = await supabase.from('notebooks').select('*').eq('id', notebookId).single();
       if (!notebook) return;
-
       await supabase.from('notebooks').insert({
-        user_id: user.id,
-        title: `${notebook.title} (copy)`,
-        mode: notebook.mode,
-        content: notebook.content,
-        sourceLang: notebook.sourceLang || 'en-US',
-        targetLang: notebook.targetLang || 'id-ID',
-        globalLang: notebook.globalLang || 'en-US',
+        user_id: user.id, title: `${notebook.title} (copy)`, mode: notebook.mode,
+        content: notebook.content, sourceLang: notebook.sourceLang || 'en-US',
+        targetLang: notebook.targetLang || 'id-ID', globalLang: notebook.globalLang || 'en-US',
         is_public: false,
       });
       setSavedNotebooks(prev => new Set(prev).add(notebookId));
-    } catch (err) {
-      console.error('Failed to save notebook:', err);
-    }
+    } catch (err) { console.error('Failed to save notebook:', err); }
   };
 
   const handleRemoveFromPublicView = async (notebookId: string) => {
     if (!user) return;
     await notebookRepository.removeFromPublicView(notebookId, user.id);
-    if (profile?.id) fetchCollectionsAndNotebooks(profile.id);
+    if (targetUserId) {
+      supabase.from('collections').select('*').eq('user_id', targetUserId).eq('is_published', true).order('created_at', { ascending: false }).then(({ data }) => {
+        setPublicCollections(data || []);
+      });
+    }
   };
 
   const handleRemoveFromCollectionPublicView = async (collectionId: string, notebookId: string) => {
     if (!user) return;
     await removeNotebookFromCollectionPublicView(collectionId, notebookId);
-    if (profile?.id) fetchCollectionsAndNotebooks(profile.id);
+    if (targetUserId) {
+      supabase.from('collections').select('*').eq('user_id', targetUserId).eq('is_published', true).order('created_at', { ascending: false }).then(({ data }) => {
+        setPublicCollections(data || []);
+      });
+    }
   };
 
   const handleSaveName = async () => {
@@ -223,12 +242,9 @@ export default function ProfilePage({ username }: ProfilePageProps) {
       const nameToSave = tempName.trim() || user.email?.split('@')[0] || 'User';
       await supabase.from('profiles').update({ display_name: nameToSave }).eq('id', user.id);
       setEditingName(false);
-      refetchProfile();
-    } catch (err) {
-      console.error('Failed to update name:', err);
-    } finally {
-      setSaving(false);
-    }
+      setOwnProfile((prev: any) => ({ ...prev, display_name: nameToSave }));
+    } catch (err) { console.error('Failed to update name:', err); }
+    finally { setSaving(false); }
   };
 
   const handleSaveUsername = async () => {
@@ -236,7 +252,6 @@ export default function ProfilePage({ username }: ProfilePageProps) {
     const newUsername = tempUsername.trim().toLowerCase();
     if (!newUsername) { setUsernameError('Username cannot be empty'); return; }
     if (!/^[a-z0-9_]{3,20}$/.test(newUsername)) { setUsernameError('Username must be 3-20 characters, letters, numbers, or underscore'); return; }
-
     setSaving(true);
     setUsernameError('');
     try {
@@ -245,17 +260,20 @@ export default function ProfilePage({ username }: ProfilePageProps) {
       await supabase.from('profiles').update({ username: newUsername }).eq('id', user.id);
       setEditingUsername(false);
       setUsernameError('');
-      refetchProfile();
-    } catch (err) {
-      console.error('Failed to update username:', err);
-      setUsernameError('Failed to update username');
-    } finally {
-      setSaving(false);
-    }
+      setOwnProfile((prev: any) => ({ ...prev, username: newUsername }));
+    } catch (err) { console.error('Failed to update username:', err); setUsernameError('Failed to update username'); }
+    finally { setSaving(false); }
   };
 
-  // ========== LOADING ==========
-  if (profileLoading) {
+  const handleFollowChange = (following: boolean) => {
+    setIsFollowing(following);
+    setFollowersCount(prev => following ? prev + 1 : prev - 1);
+  };
+
+  // ======= LOADING =======
+  const isLoading = isOwnProfile ? ownLoading : otherLoading;
+
+  if (isLoading) {
     console.log('⏳ LOADING...');
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
@@ -267,9 +285,12 @@ export default function ProfilePage({ username }: ProfilePageProps) {
     );
   }
 
-  // ========== ERROR / NOT FOUND ==========
-  if (profileError || !profile) {
-    console.log('🔴 ERROR or NOT FOUND:', profileError);
+  // ======= NOT FOUND =======
+  const profileData = isOwnProfile ? ownProfile : otherProfile;
+  const statsData = isOwnProfile ? ownStats : otherProfile?.stats;
+
+  if (!profileData) {
+    console.log('🔴 NOT FOUND');
     return (
       <div className="text-center py-12 space-y-4">
         <p className="text-muted-foreground">User not found.</p>
@@ -278,61 +299,58 @@ export default function ProfilePage({ username }: ProfilePageProps) {
     );
   }
 
-  console.log('🟢 RENDERING profile:', profile.username, 'stats:', profile.stats);
+  console.log('🟢 RENDERING, stats:', statsData);
 
-  const stats = profile.stats;
-  const leagueName = LEAGUE_NAMES[stats?.current_league || 3] || 'Silver';
-  const leagueColor = LEAGUE_COLORS[stats?.current_league || 3] || LEAGUE_COLORS[3];
+  const leagueName = LEAGUE_NAMES[statsData?.current_league || 3] || 'Silver';
+  const leagueColor = LEAGUE_COLORS[statsData?.current_league || 3] || LEAGUE_COLORS[3];
 
   const displayName = isOwnProfile
-    ? (tempName || profile.full_name)
-    : profile.full_name;
+    ? (editingName ? tempName : (ownProfile?.display_name || ''))
+    : (otherProfile?.full_name || '');
 
   const displayUsername = isOwnProfile
-    ? (tempUsername || profile.username)
-    : profile.username;
+    ? (editingUsername ? tempUsername : (ownProfile?.username || ''))
+    : (otherProfile?.username || '');
 
-  const hasPublicContent = publicCollections.length > 0 || (profile.public_notebooks?.length || 0) > 0;
+  const publicNotebooks = otherProfile?.public_notebooks || [];
+  const hasPublicContent = publicCollections.length > 0 || publicNotebooks.length > 0;
 
   return (
     <div className="max-w-3xl mx-auto p-4 sm:p-6">
-      {/* HEADER */}
       <div className="pb-4 border-b border-muted/50">
         <div className="flex items-center gap-4">
           <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
             <User className="h-8 w-8 text-primary" />
           </div>
           <div className="flex-1 min-w-0">
-            {/* Nama */}
             {isOwnProfile && editingName ? (
               <div className="flex items-center gap-2">
                 <Input value={tempName} onChange={(e) => setTempName(e.target.value)} className="max-w-xs" placeholder="Display name" autoFocus />
                 <Button size="sm" variant="ghost" onClick={handleSaveName} disabled={saving}><Check className="h-4 w-4 text-emerald-500" /></Button>
-                <Button size="sm" variant="ghost" onClick={() => { setTempName(profile.full_name || ''); setEditingName(false); }}><X className="h-4 w-4 text-muted-foreground" /></Button>
+                <Button size="sm" variant="ghost" onClick={() => { setTempName(ownProfile?.display_name || ''); setEditingName(false); }}><X className="h-4 w-4 text-muted-foreground" /></Button>
               </div>
             ) : (
               <div className="flex items-center gap-2">
                 <p className="text-xl font-bold truncate">{displayName}</p>
                 {isOwnProfile && (
-                  <Button size="sm" variant="ghost" className="h-6 w-6 p-0" onClick={() => { setTempName(profile.full_name || ''); setEditingName(true); }}>
+                  <Button size="sm" variant="ghost" className="h-6 w-6 p-0" onClick={() => { setTempName(ownProfile?.display_name || ''); setEditingName(true); }}>
                     <Edit2 className="h-3 w-3 text-muted-foreground" />
                   </Button>
                 )}
               </div>
             )}
 
-            {/* Username */}
             {isOwnProfile && editingUsername ? (
               <div className="flex items-center gap-2 mt-1">
                 <Input value={tempUsername} onChange={(e) => setTempUsername(e.target.value)} className="max-w-xs text-sm" placeholder="Username" autoFocus />
                 <Button size="sm" variant="ghost" onClick={handleSaveUsername} disabled={saving}><Check className="h-4 w-4 text-emerald-500" /></Button>
-                <Button size="sm" variant="ghost" onClick={() => { setTempUsername(profile.username || ''); setEditingUsername(false); setUsernameError(''); }}><X className="h-4 w-4 text-muted-foreground" /></Button>
+                <Button size="sm" variant="ghost" onClick={() => { setTempUsername(ownProfile?.username || ''); setEditingUsername(false); setUsernameError(''); }}><X className="h-4 w-4 text-muted-foreground" /></Button>
               </div>
             ) : (
               <div className="flex items-center gap-2">
                 <p className="text-sm text-muted-foreground">@{displayUsername}</p>
                 {isOwnProfile && (
-                  <Button size="sm" variant="ghost" className="h-5 w-5 p-0" onClick={() => { setTempUsername(profile.username || ''); setEditingUsername(true); setUsernameError(''); }}>
+                  <Button size="sm" variant="ghost" className="h-5 w-5 p-0" onClick={() => { setTempUsername(ownProfile?.username || ''); setEditingUsername(true); setUsernameError(''); }}>
                     <Edit2 className="h-3 w-3 text-muted-foreground" />
                   </Button>
                 )}
@@ -341,79 +359,47 @@ export default function ProfilePage({ username }: ProfilePageProps) {
             {usernameError && <p className="text-xs text-red-500 mt-1">{usernameError}</p>}
           </div>
 
-          {/* Tombol Follow (profil orang lain + user login) */}
-          {!isOwnProfile && user && (
+          {!isOwnProfile && user && targetUserId && (
             <FollowButton
-              targetUserId={profile.id}
+              targetUserId={targetUserId}
               currentUserId={user.id}
-              initialIsFollowing={profile.is_following}
-              onFollowChange={(following) => {
-                console.log('🟠 Follow changed:', following);
-                refetchProfile();
-              }}
+              initialIsFollowing={isFollowing}
+              onFollowChange={handleFollowChange}
             />
           )}
         </div>
 
-        {/* Followers & Following */}
         <div className="flex gap-6 text-sm mt-3">
           <button onClick={() => fetchFollowList("followers")} className="hover:underline text-left cursor-pointer">
-            <span className="font-semibold">{profile.follower_count}</span>
+            <span className="font-semibold">{followersCount}</span>
             <span className="text-muted-foreground ml-1">Followers</span>
           </button>
           <button onClick={() => fetchFollowList("following")} className="hover:underline text-left cursor-pointer">
-            <span className="font-semibold">{profile.following_count}</span>
+            <span className="font-semibold">{followingCount}</span>
             <span className="text-muted-foreground ml-1">Following</span>
           </button>
         </div>
       </div>
 
-      {/* STATISTICS */}
       <div className="pt-4 border-b border-muted/50">
         <p className="text-lg font-semibold text-foreground mb-3">Statistics</p>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="bg-card border rounded-xl p-4 text-center shadow-sm">
-            <Star className="h-5 w-5 text-rose-500 mx-auto mb-1" />
-            <p className="text-xl font-bold">{stats?.total_points || 0}</p>
-            <p className="text-[10px] text-muted-foreground uppercase">Points</p>
-          </div>
-          <div className="bg-card border rounded-xl p-4 text-center shadow-sm">
-            <BookOpen className="h-5 w-5 text-rose-500 mx-auto mb-1" />
-            <p className="text-xl font-bold">{totalNotebooks}</p>
-            <p className="text-[10px] text-muted-foreground uppercase">Notebooks</p>
-          </div>
-          <div className={`bg-card border rounded-xl p-4 text-center shadow-sm ${leagueColor}`}>
-            <Medal className="h-5 w-5 mx-auto mb-1" />
-            <p className="text-xl font-bold">{leagueName}</p>
-            <p className="text-[10px] text-muted-foreground uppercase">League</p>
-          </div>
-          <div className="bg-card border rounded-xl p-4 text-center shadow-sm">
-            <Flame className="h-5 w-5 text-orange-500 mx-auto mb-1" />
-            <p className="text-xl font-bold">{stats?.streak_days || 0}</p>
-            <p className="text-[10px] text-muted-foreground uppercase">Streak</p>
-          </div>
+          <div className="bg-card border rounded-xl p-4 text-center shadow-sm"><Star className="h-5 w-5 text-rose-500 mx-auto mb-1" /><p className="text-xl font-bold">{statsData?.total_points || 0}</p><p className="text-[10px] text-muted-foreground uppercase">Points</p></div>
+          <div className="bg-card border rounded-xl p-4 text-center shadow-sm"><BookOpen className="h-5 w-5 text-rose-500 mx-auto mb-1" /><p className="text-xl font-bold">{totalNotebooks}</p><p className="text-[10px] text-muted-foreground uppercase">Notebooks</p></div>
+          <div className={`bg-card border rounded-xl p-4 text-center shadow-sm ${leagueColor}`}><Medal className="h-5 w-5 mx-auto mb-1" /><p className="text-xl font-bold">{leagueName}</p><p className="text-[10px] text-muted-foreground uppercase">League</p></div>
+          <div className="bg-card border rounded-xl p-4 text-center shadow-sm"><Flame className="h-5 w-5 text-orange-500 mx-auto mb-1" /><p className="text-xl font-bold">{statsData?.streak_days || 0}</p><p className="text-[10px] text-muted-foreground uppercase">Streak</p></div>
         </div>
       </div>
 
-      {/* DIAMONDS */}
       <div className="bg-card border rounded-xl p-4 mt-4 flex items-center justify-between shadow-sm">
-        <div className="flex items-center gap-2">
-          <Gem className="h-5 w-5 text-blue-500" />
-          <span className="font-medium">Diamonds</span>
-        </div>
-        <span className="text-xl font-bold">{stats?.total_diamonds || 0}</span>
+        <div className="flex items-center gap-2"><Gem className="h-5 w-5 text-blue-500" /><span className="font-medium">Diamonds</span></div>
+        <span className="text-xl font-bold">{statsData?.total_diamonds || 0}</span>
       </div>
 
-      {/* PUBLIC CONTENT */}
       <div className="mt-6">
         <div className="flex items-center justify-between mb-3">
-          <h2 className="text-lg font-semibold flex items-center gap-2 text-foreground">
-            <Globe className="h-5 w-5 text-muted-foreground" />
-            Public
-          </h2>
-          {isOwnProfile && (
-            <Button variant="outline" size="sm" onClick={() => window.location.href = '/library'}>Manage</Button>
-          )}
+          <h2 className="text-lg font-semibold flex items-center gap-2 text-foreground"><Globe className="h-5 w-5 text-muted-foreground" />Public</h2>
+          {isOwnProfile && <Button variant="outline" size="sm" onClick={() => window.location.href = '/library'}>Manage</Button>}
         </div>
 
         {!hasPublicContent ? (
@@ -446,13 +432,9 @@ export default function ProfilePage({ username }: ProfilePageProps) {
                             <div className="min-w-0 flex-1"><p className="text-sm font-medium truncate">{nb.title}</p><p className="text-xs text-muted-foreground">{nb.mode}</p></div>
                             <div className="flex items-center gap-2 flex-shrink-0 ml-2">
                               <Button size="sm" variant="ghost" className="h-8 w-8" onClick={(e) => { e.stopPropagation(); }}><Play className="h-4 w-4" /></Button>
-                              <Button size="sm" variant="outline" className="h-8 text-xs" onClick={(e) => { e.stopPropagation(); handleSaveNotebook(nb.id); }} disabled={savedNotebooks.has(nb.id)}>
-                                {savedNotebooks.has(nb.id) ? 'Saved' : 'Save'}
-                              </Button>
+                              <Button size="sm" variant="outline" className="h-8 text-xs" onClick={(e) => { e.stopPropagation(); handleSaveNotebook(nb.id); }} disabled={savedNotebooks.has(nb.id)}>{savedNotebooks.has(nb.id) ? 'Saved' : 'Save'}</Button>
                               {isOwnProfile && (
-                                <Button size="sm" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={(e) => { e.stopPropagation(); handleRemoveFromCollectionPublicView(collection.id, nb.id); }}>
-                                  <X className="h-4 w-4" />
-                                </Button>
+                                <Button size="sm" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={(e) => { e.stopPropagation(); handleRemoveFromCollectionPublicView(collection.id, nb.id); }}><X className="h-4 w-4" /></Button>
                               )}
                             </div>
                           </div>
@@ -464,25 +446,18 @@ export default function ProfilePage({ username }: ProfilePageProps) {
               );
             })}
 
-            {publicCollections.length > 0 && (profile.public_notebooks?.length || 0) > 0 && <div className="border-t border-muted/50 my-2" />}
+            {publicCollections.length > 0 && publicNotebooks.length > 0 && <div className="border-t border-muted/50 my-2" />}
 
-            {(profile.public_notebooks || []).map((nb) => (
+            {publicNotebooks.map((nb) => (
               <div key={nb.id} className="bg-card border rounded-xl p-4 flex items-center justify-between shadow-sm cursor-pointer hover:bg-muted/30 transition-colors" onClick={() => { window.location.href = `/notebook/${nb.id}`; }}>
-                <div className="min-w-0">
-                  <p className="font-medium truncate">{nb.title}</p>
-                  <p className="text-xs text-muted-foreground">{nb.mode} • {new Date(nb.updated_at).toLocaleDateString()}</p>
-                </div>
+                <div className="min-w-0"><p className="font-medium truncate">{nb.title}</p><p className="text-xs text-muted-foreground">{nb.mode} • {new Date(nb.updated_at).toLocaleDateString()}</p></div>
                 <div className="flex items-center gap-2 flex-shrink-0 ml-2">
                   <Button size="sm" variant="ghost" className="h-8 w-8" onClick={(e) => { e.stopPropagation(); }}><Play className="h-4 w-4" /></Button>
                   {!isOwnProfile && user && (
-                    <Button size="sm" variant="outline" className="h-8 text-xs" onClick={(e) => { e.stopPropagation(); handleSaveNotebook(nb.id); }} disabled={savedNotebooks.has(nb.id)}>
-                      {savedNotebooks.has(nb.id) ? 'Saved' : 'Save'}
-                    </Button>
+                    <Button size="sm" variant="outline" className="h-8 text-xs" onClick={(e) => { e.stopPropagation(); handleSaveNotebook(nb.id); }} disabled={savedNotebooks.has(nb.id)}>{savedNotebooks.has(nb.id) ? 'Saved' : 'Save'}</Button>
                   )}
                   {isOwnProfile && (
-                    <Button size="sm" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={(e) => { e.stopPropagation(); handleRemoveFromPublicView(nb.id); }}>
-                      <X className="h-4 w-4" />
-                    </Button>
+                    <Button size="sm" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={(e) => { e.stopPropagation(); handleRemoveFromPublicView(nb.id); }}><X className="h-4 w-4" /></Button>
                   )}
                 </div>
               </div>
@@ -491,7 +466,6 @@ export default function ProfilePage({ username }: ProfilePageProps) {
         )}
       </div>
 
-      {/* FOLLOW LIST MODAL */}
       <FollowListModal
         isOpen={followListType !== null}
         onClose={() => { setFollowListType(null); setFollowListUsers([]); }}
@@ -500,18 +474,15 @@ export default function ProfilePage({ username }: ProfilePageProps) {
         currentUserId={user?.id}
         loading={followListLoading}
         onFollowChange={() => {
-          refetchProfile();
+          if (targetUserId) {
+            supabase.from('followers').select('*', { count: 'exact', head: true }).eq('following_id', targetUserId).then(({ count }) => setFollowersCount(count || 0));
+            supabase.from('followers').select('*', { count: 'exact', head: true }).eq('follower_id', targetUserId).then(({ count }) => setFollowingCount(count || 0));
+          }
         }}
       />
 
-      {/* REPORT MODAL */}
-      {!isOwnProfile && (
-        <ReportModal
-          isOpen={showReport}
-          onClose={() => setShowReport(false)}
-          targetUserId={profile.id}
-          targetUsername={profile.username}
-        />
+      {!isOwnProfile && targetUserId && (
+        <ReportModal isOpen={showReport} onClose={() => setShowReport(false)} targetUserId={targetUserId} targetUsername={targetUsername} />
       )}
     </div>
   );
