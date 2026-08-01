@@ -1,3 +1,4 @@
+// src/hooks/useLeaderboard.ts
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 
@@ -26,8 +27,6 @@ const LEAGUE_NAMES: Record<number, string> = {
   4: '🥉 Bronze',
 };
 
-console.log('🟢🟢🟢 VERSION 3 - NEW CODE 🟢🟢🟢');
-
 export function useLeaderboard(userId: string | undefined) {
   const [leaderboard, setLeaderboard] = useState<LeaderboardData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -38,16 +37,18 @@ export function useLeaderboard(userId: string | undefined) {
     // Pakai timezone Indonesia (WIB = UTC+7)
     const now = new Date(date.toLocaleString('en-US', { timeZone: 'Asia/Jakarta' }));
     const day = now.getDay();
+    // Mundur ke hari Senin
     const diff = day === 0 ? -6 : -(day - 1);
     now.setDate(now.getDate() + diff);
     now.setHours(0, 0, 0, 0);
-    return now.toISOString().split('T')[0];
-}, []);
+    const result = now.toISOString().split('T')[0];
+    console.log('🟢🟢🟢 getWeekStart result:', result);
+    return result;
+  }, []);
 
   const assignUserToGroup = useCallback(async () => {
     if (!userId) return null;
     const weekStart = getWeekStart();
-    console.log('🟡 assignUserToGroup, weekStart:', weekStart);
 
     try {
       const { data: existing } = await supabase
@@ -56,8 +57,6 @@ export function useLeaderboard(userId: string | undefined) {
         .eq('user_id', userId)
         .eq('week_start', weekStart)
         .maybeSingle();
-
-      console.log('🟡 existing:', existing);
 
       if (existing) {
         setUserLeague(existing.league_id);
@@ -117,8 +116,6 @@ export function useLeaderboard(userId: string | undefined) {
         }
       }
 
-      console.log('🟡 Insert new:', { userId, weekStart, newLeagueId, newGroupId });
-
       await supabase.from('weekly_leaderboard').insert({
         user_id: userId,
         week_start: weekStart,
@@ -131,14 +128,13 @@ export function useLeaderboard(userId: string | undefined) {
       setUserGroup(newGroupId);
       return { league_id: newLeagueId, group_id: newGroupId };
     } catch (err) {
-      console.error('🔴 assignUserToGroup error:', err);
+      console.error('assignUserToGroup error:', err);
       return null;
     }
   }, [userId, getWeekStart]);
 
   const fetchLeaderboard = useCallback(async () => {
     if (!userId) {
-      console.log('🔴 fetchLeaderboard: no userId');
       setLeaderboard(null);
       setLoading(false);
       return;
@@ -146,7 +142,7 @@ export function useLeaderboard(userId: string | undefined) {
 
     setLoading(true);
     const weekStart = getWeekStart();
-    console.log('🟢 fetchLeaderboard START, weekStart:', weekStart);
+    console.log('🟢🟢🟢 VERSION 4 - fetchLeaderboard START, weekStart:', weekStart);
 
     try {
       let { data: userData } = await supabase
@@ -171,8 +167,6 @@ export function useLeaderboard(userId: string | undefined) {
       setUserLeague(userData.league_id);
       setUserGroup(userData.group_id);
 
-      console.log('🟢 Fetching entries for league:', userData.league_id, 'group:', userData.group_id);
-
       const { data: entries, error } = await supabase
         .from('weekly_leaderboard')
         .select('user_id, points')
@@ -185,7 +179,6 @@ export function useLeaderboard(userId: string | undefined) {
       console.log('🟢 entries:', entries, 'error:', error);
 
       if (error || !entries || entries.length === 0) {
-        console.log('🟢 No entries found');
         setLeaderboard({
           league_id: userData.league_id,
           group_id: userData.group_id,
@@ -222,7 +215,7 @@ export function useLeaderboard(userId: string | undefined) {
 
       const userRank = mappedUsers.findIndex(u => u.user_id === userId) + 1;
 
-      console.log('🟢 FINAL leaderboard:', { league_id: userData.league_id, users: mappedUsers.length, userPoints: userData.points });
+      console.log('🟢 FINAL leaderboard:', { users: mappedUsers.length, userPoints: userData.points });
 
       setLeaderboard({
         league_id: userData.league_id,
@@ -233,7 +226,7 @@ export function useLeaderboard(userId: string | undefined) {
         userPoints: userData.points || 0,
       });
     } catch (err) {
-      console.error('🔴 fetchLeaderboard error:', err);
+      console.error('fetchLeaderboard error:', err);
     } finally {
       setLoading(false);
     }
