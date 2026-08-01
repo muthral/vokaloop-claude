@@ -1,7 +1,6 @@
-// src/components/premium/PremiumModal.tsx
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Crown, Check, Sparkles, Zap, Clock, Layers, Infinity, Volume2, Gauge, FolderOpen, Timer, Shuffle, Library, Play, X, HelpCircle } from 'lucide-react';
+import { Crown, Sparkles, Zap, Clock, Layers, Infinity, Gauge, FolderOpen, Timer, Shuffle, Play, HelpCircle } from 'lucide-react';
 import { useState } from 'react';
 
 interface PremiumModalProps {
@@ -12,44 +11,21 @@ interface PremiumModalProps {
 interface Plan {
   id: string;
   name: string;
-  price: number;
+  price: string;
   period: string;
   discount?: string;
   popular?: boolean;
-  pricePerMonth: number;
 }
 
 const PLANS: Plan[] = [
-  {
-    id: 'monthly',
-    name: 'Monthly',
-    price: 19000,
-    period: '/mo',
-    pricePerMonth: 19000,
-  },
-  {
-    id: 'quarterly',
-    name: '6 Months',
-    price: 69000,
-    period: '/6 mo',
-    discount: 'Save 39%',
-    pricePerMonth: 11500,
-  },
-  {
-    id: 'yearly',
-    name: 'Yearly',
-    price: 89000,
-    period: '/yr',
-    discount: 'Save 61%',
-    popular: true,
-    pricePerMonth: 7400,
-  },
+  { id: 'monthly', name: 'Monthly', price: 'Rp 19.000', period: '/mo', popular: false },
+  { id: 'quarterly', name: '6 Months', price: 'Rp 69.000', period: '/6 mo', discount: 'Save 39%' },
+  { id: 'yearly', name: 'Yearly', price: 'Rp 89.000', period: '/yr', discount: 'Save 61%', popular: true },
 ];
 
 const FEATURES = [
   { icon: Infinity, name: 'Unlimited Notebooks' },
-  { icon: Languages, name: 'Translate Mode' },
-  { icon: Sparkles, name: 'Custom Mode' },
+  { icon: Sparkles, name: 'Translate & Custom Mode' },
   { icon: Gauge, name: 'Speed up to 3x' },
   { icon: Timer, name: 'Sleep Timer' },
   { icon: Shuffle, name: 'Shuffle Playback' },
@@ -58,34 +34,25 @@ const FEATURES = [
   { icon: HelpCircle, name: 'Quiz Mode' },
 ];
 
-function Languages({ className }: { className?: string }) {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
-      <path d="M5 8h10" />
-      <path d="M7 4v4" />
-      <path d="M12 18h10" />
-      <path d="M14 14v4" />
-      <path d="M3 16h4" />
-      <path d="M9 8c0 2.5-1.5 4.5-4 5" />
-      <path d="M15 8c0 2.5 1.5 4.5 4 5" />
-    </svg>
-  );
-}
-
 export default function PremiumModal({ isOpen, onClose }: PremiumModalProps) {
   const [selectedPlan, setSelectedPlan] = useState<string>('yearly');
 
-  const formatPrice = (price: number) => {
-    return new Intl.NumberFormat('id-ID', {
-      style: 'currency',
-      currency: 'IDR',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(price);
-  };
-
   const handleSubscribe = () => {
-    window.open('https://play.google.com/store/apps/details?id=com.vokaloop.app', '_blank');
+    // Deteksi Android
+    const isAndroid = /android/i.test(navigator.userAgent);
+    
+    if (isAndroid) {
+      // Coba buka app dulu (deep link)
+      window.location.href = 'vokaloop://premium';
+      
+      // Fallback ke Play Store setelah 1 detik
+      setTimeout(() => {
+        window.location.href = 'https://play.google.com/store/apps/details?id=com.vokaloop.app';
+      }, 1000);
+    } else {
+      // Desktop / iOS → buka Play Store page
+      window.open('https://play.google.com/store/apps/details?id=com.vokaloop.app', '_blank');
+    }
   };
 
   return (
@@ -99,7 +66,7 @@ export default function PremiumModal({ isOpen, onClose }: PremiumModalProps) {
             </span>
           </DialogTitle>
           <p className="text-center text-sm text-muted-foreground">
-            Unlock all features
+            Unlock all features with Google Play
           </p>
         </DialogHeader>
 
@@ -110,8 +77,8 @@ export default function PremiumModal({ isOpen, onClose }: PremiumModalProps) {
               onClick={() => setSelectedPlan(plan.id)}
               className={`
                 relative p-3 rounded-lg border text-center transition-all
-                ${selectedPlan === plan.id 
-                  ? 'border-rose-400 bg-rose-50 dark:bg-rose-950/40 shadow-sm' 
+                ${selectedPlan === plan.id
+                  ? 'border-rose-400 bg-rose-50 dark:bg-rose-950/40 shadow-sm'
                   : 'border-gray-200 dark:border-gray-700 hover:border-rose-300 dark:hover:border-rose-700'
                 }
                 ${plan.popular ? 'ring-1 ring-rose-400' : ''}
@@ -123,16 +90,13 @@ export default function PremiumModal({ isOpen, onClose }: PremiumModalProps) {
                 </span>
               )}
               <p className="text-xs font-medium text-gray-600 dark:text-gray-400">{plan.name}</p>
-              <p className="text-base font-bold mt-0.5">{formatPrice(plan.price)}</p>
+              <p className="text-base font-bold mt-0.5">{plan.price}</p>
               <p className="text-[10px] text-gray-400">{plan.period}</p>
               {plan.discount && (
                 <p className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400 mt-0.5">
                   {plan.discount}
                 </p>
               )}
-              <p className="text-[10px] text-gray-400 mt-0.5">
-                {formatPrice(plan.pricePerMonth)}/mo
-              </p>
             </button>
           ))}
         </div>
@@ -142,11 +106,11 @@ export default function PremiumModal({ isOpen, onClose }: PremiumModalProps) {
           onClick={handleSubscribe}
         >
           <Crown className="h-4 w-4 mr-2" />
-          Subscribe {formatPrice(PLANS.find(p => p.id === selectedPlan)?.price || 0)}
+          Subscribe on Google Play
         </Button>
 
         <p className="text-center text-[10px] text-muted-foreground">
-          Cancel anytime • Auto-renewal
+          Cancel anytime • Auto-renewal • Managed by Google Play
         </p>
 
         <div className="border-t pt-3 mt-1">

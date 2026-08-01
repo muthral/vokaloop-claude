@@ -1,6 +1,5 @@
-// src/hooks/usePremium.ts
 import { useState, useEffect } from 'react';
-import { getSubscription } from '../services/payment';
+import { supabase } from '../lib/supabase';
 import type { PremiumFeatures } from '../types';
 
 const FREE: PremiumFeatures = {
@@ -35,12 +34,20 @@ export function usePremium(userId: string | undefined) {
       setLoading(false);
       return;
     }
-    
-    getSubscription(userId).then((sub) => {
-      setIsPremium(sub?.status === 'active');
-    }).catch(() => {
-      setIsPremium(false);
-    }).finally(() => setLoading(false));
+
+    supabase
+      .from('profiles')
+      .select('is_premium')
+      .eq('id', userId)
+      .single()
+      .then(({ data, error }) => {
+        if (error) {
+          setIsPremium(false);
+        } else {
+          setIsPremium(data?.is_premium ?? false);
+        }
+        setLoading(false);
+      });
   }, [userId]);
 
   const features = isPremium ? PREMIUM : FREE;
