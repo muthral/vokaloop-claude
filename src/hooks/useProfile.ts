@@ -1,4 +1,3 @@
-// src/hooks/useProfile.ts
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import type { Notebook } from '@/types';
@@ -15,6 +14,7 @@ interface ProfileData {
     streak_days: number;
     total_diamonds: number;
     total_quizzes: number;
+    daily_quiz_counts: Record<string, number>;
   };
   public_notebooks: Notebook[];
   follower_count: number;
@@ -38,75 +38,68 @@ export function useProfile(username: string | undefined, currentUserId: string |
     setError(null);
 
     try {
-      const { data: user, error: userError } = await supabase
+      // 1. Cari user berdasarkan username
+      const { data: profileData, error: userError } = await supabase
         .from('profiles')
         .select('id, display_name, username')
         .eq('username', username)
         .maybeSingle();
 
-      if (userError || !user) {
+      if (userError || !profileData) {
         setError('User not found');
         setLoading(false);
         return;
       }
 
-      const { data: stats, error: statsError } = await supabase
+      const targetId = profileData.id;
+      console.log('🟡 useProfile: targetId =', targetId);
+
+      // 2. Fetch stats pakai targetId (bukan currentUserId)
+      const { data: stats } = await supabase
         .from('user_stats')
         .select('*')
-        .eq('user_id', user.id)
+        .eq('user_id', targetId)
         .maybeSingle();
 
-      if (statsError) {
-        console.error('Failed to fetch stats:', statsError);
-      }
+      console.log('🟡 useProfile: stats =', stats);
 
-      const { data: notebooks, error: notebooksError } = await supabase
+      // 3. Fetch public notebooks
+      const { data: notebooks } = await supabase
         .from('notebooks')
         .select('*')
-        .eq('user_id', user.id)
+        .eq('user_id', targetId)
         .eq('is_public', true)
         .order('updated_at', { ascending: false });
 
-      if (notebooksError) {
-        console.error('Failed to fetch public notebooks:', notebooksError);
-      }
-
-      const { count: followerCount, error: followerError } = await supabase
+      // 4. Follower count
+      const { count: followerCount } = await supabase
         .from('followers')
         .select('*', { count: 'exact', head: true })
-        .eq('following_id', user.id);
+        .eq('following_id', targetId);
 
-      if (followerError) {
-        console.error('Failed to fetch follower count:', followerError);
-      }
-
-      const { count: followingCount, error: followingError } = await supabase
+      // 5. Following count
+      const { count: followingCount } = await supabase
         .from('followers')
         .select('*', { count: 'exact', head: true })
-        .eq('follower_id', user.id);
+        .eq('follower_id', targetId);
 
-      if (followingError) {
-        console.error('Failed to fetch following count:', followingError);
-      }
-
+      // 6. Is following?
       let isFollowing = false;
-      if (currentUserId && currentUserId !== user.id) {
-        const { data: followData, error: followError } = await supabase
+      if (currentUserId && currentUserId !== targetId) {
+        const { data: followData } = await supabase
           .from('followers')
           .select('id')
           .eq('follower_id', currentUserId)
-          .eq('following_id', user.id)
+          .eq('following_id', targetId)
           .maybeSingle();
 
-        if (!followError && followData) {
-          isFollowing = true;
-        }
+        if (followData) isFollowing = true;
       }
 
       setProfile({
-        id: user.id,
-        full_name: user.display_name || 'User',
-        username: user.username || `user_${user.id.slice(0, 8)}`,
+        id: targetId,
+        full_name: profileData.display_name || 'User',
+        username: profileData.username || `user_${targetId.slice(0, 8)}`,
         avatar_url: '',
         stats: {
           total_points: stats?.total_points || 0,
@@ -115,6 +108,7 @@ export function useProfile(username: string | undefined, currentUserId: string |
           streak_days: stats?.streak_days || 0,
           total_diamonds: stats?.total_diamonds || 0,
           total_quizzes: stats?.total_quizzes || 0,
+          daily_quiz_counts: stats?.daily_quiz_counts || {},
         },
         public_notebooks: notebooks || [],
         follower_count: followerCount || 0,
@@ -133,10 +127,5 @@ export function useProfile(username: string | undefined, currentUserId: string |
     fetchProfile();
   }, [fetchProfile]);
 
-  return {
-    profile,
-    loading,
-    error,
-    refetch: fetchProfile,
-  };
+  return { profile, loading, error, refetch: fetchProfile };
 }
