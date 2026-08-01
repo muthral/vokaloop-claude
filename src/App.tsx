@@ -353,22 +353,34 @@ export default function App() {
   };
 
   const handleStartQuest = async () => {
-    setQuestMessage(null);
+  setQuestMessage(null);
 
-    if (selectedCollections.length === 0) {
-      setShowQuestSettings(true);
-      return;
-    }
+  if (selectedCollections.length === 0) {
+    setShowQuestSettings(true);
+    return;
+  }
 
-    await saveQuestCollections(selectedCollections);
-    // ⬇️ Tampilkan loading animation dulu
-    setShowQuestLoading(true);
-  };
+  await saveQuestCollections(selectedCollections);
+  setShowQuestLoading(true);
+  
+  // Fetch quest di background, jangan tunggu
+  startQuest().then(result => {
+    // Simpan result untuk dipakai nanti
+    (window as any).__questResult = result;
+  });
+};
 
-  const handleQuestLoadingComplete = async () => {
+  const handleQuestLoadingComplete = () => {
   setShowQuestLoading(false);
   
-  const result = await startQuest();
+  // Ambil result yang sudah di-fetch di background
+  const result = (window as any).__questResult;
+  delete (window as any).__questResult;
+
+  if (!result) {
+    setQuestMessage('Failed to start quest. Please try again.');
+    return;
+  }
 
   if (result.message) {
     setQuestMessage(result.message);
