@@ -54,7 +54,6 @@ export default function ProfilePage({ username }: ProfilePageProps) {
   const [publicNotebooks, setPublicNotebooks] = useState<Notebook[]>([]);
   const [expandedCollections, setExpandedCollections] = useState<Set<string>>(new Set());
   const [collectionNotebooks, setCollectionNotebooks] = useState<Record<string, Notebook[]>>({});
-  const [totalNotebooks, setTotalNotebooks] = useState(0);
   const [savedNotebooks, setSavedNotebooks] = useState<Set<string>>(new Set());
 
   const [editingName, setEditingName] = useState(false);
@@ -74,24 +73,20 @@ export default function ProfilePage({ username }: ProfilePageProps) {
 
   const targetUserId = isOwnProfile ? user?.id : otherProfile?.id;
 
-  // Fetch semua data publik
   useEffect(() => {
     if (!targetUserId) return;
     Promise.all([
       supabase.from('collections').select('*').eq('user_id', targetUserId).eq('is_published', true).order('created_at', { ascending: false }),
       supabase.from('notebooks').select('*').eq('user_id', targetUserId).eq('is_public', true).eq('public_source', 'individual').order('updated_at', { ascending: false }),
-      supabase.from('notebooks').select('*', { count: 'exact', head: true }).eq('user_id', targetUserId),
       supabase.from('followers').select('*', { count: 'exact', head: true }).eq('following_id', targetUserId),
       supabase.from('followers').select('*', { count: 'exact', head: true }).eq('follower_id', targetUserId),
       !isOwnProfile && user ? supabase.from('followers').select('id').eq('follower_id', user.id).eq('following_id', targetUserId).maybeSingle() : Promise.resolve({ data: null }),
-    ]).then(async ([c, n, nc, fr, fg, fchk]) => {
+    ]).then(async ([c, n, fr, fg, fchk]) => {
       setPublicCollections(c.data || []);
       setPublicNotebooks(n.data || []);
-      setTotalNotebooks(nc.count || 0);
       setFollowersCount(fr.count || 0);
       setFollowingCount(fg.count || 0);
       setIsFollowing(!isOwnProfile && !!fchk?.data);
-
       if (c.data?.length) {
         const results = await Promise.all(c.data.map(async (col: any) => {
           const { data: ids } = await supabase.from('collection_notebooks').select('notebook_id').eq('collection_id', col.id);
@@ -102,20 +97,16 @@ export default function ProfilePage({ username }: ProfilePageProps) {
         const map: Record<string, Notebook[]> = {};
         results.forEach(r => { map[r.id] = r.notebooks; });
         setCollectionNotebooks(map);
-      } else {
-        setCollectionNotebooks({});
       }
     });
   }, [targetUserId]);
 
-  // Reset
   useEffect(() => {
     setPublicCollections([]); setPublicNotebooks([]); setCollectionNotebooks({});
-    setExpandedCollections(new Set()); setTotalNotebooks(0); setSavedNotebooks(new Set());
+    setExpandedCollections(new Set()); setSavedNotebooks(new Set());
     setFollowersCount(0); setFollowingCount(0); setIsFollowing(false);
   }, [username]);
 
-  // Sync temp
   useEffect(() => {
     if (isOwnProfile && ownProfile) {
       setTempName(ownProfile.display_name || '');
@@ -126,51 +117,31 @@ export default function ProfilePage({ username }: ProfilePageProps) {
   const fetchFollowList = useCallback(async (type: "followers" | "following") => {
     if (!targetUserId) return;
     setFollowListLoading(true); setFollowListType(type);
-    try {
-      const users = type === "followers" ? await getFollowers(targetUserId, user?.id) : await getFollowing(targetUserId);
-      setFollowListUsers(users);
-    } catch { setFollowListUsers([]); }
+    try { setFollowListUsers(type === "followers" ? await getFollowers(targetUserId, user?.id) : await getFollowing(targetUserId)); }
+    catch { setFollowListUsers([]); }
     finally { setFollowListLoading(false); }
   }, [targetUserId, user?.id]);
 
-  const refreshPublic = async () => {
-    if (!targetUserId) return;
-    const [c, n] = await Promise.all([
-      supabase.from('collections').select('*').eq('user_id', targetUserId).eq('is_published', true),
-      supabase.from('notebooks').select('*').eq('user_id', targetUserId).eq('is_public', true).eq('public_source', 'individual'),
-    ]);
-    setPublicCollections(c.data || []);
-    setPublicNotebooks(n.data || []);
-  };
-
   const handleSaveName = async () => {
     if (!user || !isOwnProfile) return; setSaving(true);
-    try {
-      const name = tempName.trim() || user.email?.split('@')[0] || 'User';
-      await supabase.from('profiles').update({ display_name: name }).eq('id', user.id);
-      setEditingName(false); setOwnProfile((p: any) => ({ ...p, display_name: name }));
-    } catch {} finally { setSaving(false); }
+    try { const n = tempName.trim() || user.email?.split('@')[0] || 'User'; await supabase.from('profiles').update({ display_name: n }).eq('id', user.id); setEditingName(false); setOwnProfile((p: any) => ({ ...p, display_name: n })); } catch {} finally { setSaving(false); }
   };
 
   const handleSaveUsername = async () => {
     if (!user || !isOwnProfile) return;
     const u = tempUsername.trim().toLowerCase();
     if (!u) { setUsernameError('Username cannot be empty'); return; }
-    if (!/^[a-z0-9_]{3,20}$/.test(u)) { setUsernameError('Username 3-20 characters'); return; }
+    if (!/^[a-z0-9_]{3,20}$/.test(u)) { setUsernameError('3-20 characters'); return; }
     setSaving(true); setUsernameError('');
     try {
       const { data: ex } = await supabase.from('profiles').select('id').eq('username', u).neq('id', user.id).maybeSingle();
       if (ex) { setUsernameError('Taken'); setSaving(false); return; }
       await supabase.from('profiles').update({ username: u }).eq('id', user.id);
-      setEditingUsername(false); setUsernameError('');
-      setOwnProfile((p: any) => ({ ...p, username: u }));
+      setEditingUsername(false); setUsernameError(''); setOwnProfile((p: any) => ({ ...p, username: u }));
     } catch { setUsernameError('Failed'); } finally { setSaving(false); }
   };
 
-  const handleFollowChange = (f: boolean) => {
-    setIsFollowing(f);
-    setFollowersCount(p => f ? p + 1 : p - 1);
-  };
+  const handleFollowChange = (f: boolean) => { setIsFollowing(f); setFollowersCount(p => f ? p + 1 : p - 1); };
 
   const isLoading = isOwnProfile ? ownLoading : otherLoading;
   if (isLoading) return <div className="flex items-center justify-center min-h-[60vh]"><div className="text-center"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto" /><p className="text-muted-foreground mt-2">Loading profile...</p></div></div>;
@@ -180,6 +151,8 @@ export default function ProfilePage({ username }: ProfilePageProps) {
   if (!profileData) return <div className="text-center py-12"><p className="text-muted-foreground">User not found.</p><Button variant="outline" onClick={() => window.history.back()}>Go back</Button></div>;
 
   const stats = statsData;
+  // Total notebooks: dari stats (useProfile sudah mengembalikan total_notebooks dari user_stats)
+  const totalNotebooks = stats?.total_notebooks || 0;
   const leagueName = LEAGUE_NAMES[stats?.current_league || 3] || 'Silver';
   const leagueColor = LEAGUE_COLORS[stats?.current_league || 3] || LEAGUE_COLORS[3];
 
@@ -187,7 +160,6 @@ export default function ProfilePage({ username }: ProfilePageProps) {
   const displayUsername = isOwnProfile ? (editingUsername ? tempUsername : ownProfile?.username) : (otherProfile?.username || '');
   const hasPublicContent = publicCollections.length > 0 || publicNotebooks.length > 0;
 
-  // Quiz Activity Chart
   const daily = stats?.daily_quiz_counts || {};
   const chartData: { day: string; count: number }[] = [];
   for (let i = 6; i >= 0; i--) {
@@ -199,7 +171,6 @@ export default function ProfilePage({ username }: ProfilePageProps) {
 
   return (
     <div className="max-w-3xl mx-auto p-4 sm:p-6">
-      {/* HEADER */}
       <div className="pb-4 border-b border-muted/50">
         <div className="flex items-center gap-4">
           <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0"><User className="h-8 w-8 text-primary" /></div>
@@ -224,7 +195,6 @@ export default function ProfilePage({ username }: ProfilePageProps) {
         </div>
       </div>
 
-      {/* STATISTICS */}
       <div className="pt-4 border-b border-muted/50">
         <p className="text-lg font-semibold mb-3">Statistics</p>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -235,10 +205,8 @@ export default function ProfilePage({ username }: ProfilePageProps) {
         </div>
       </div>
 
-      {/* DIAMONDS */}
       <div className="bg-card border rounded-xl p-4 mt-4 flex items-center justify-between shadow-sm"><div className="flex items-center gap-2"><Gem className="h-5 w-5 text-blue-500" /><span className="font-medium">Diamonds</span></div><span className="text-xl font-bold">{stats?.total_diamonds||0}</span></div>
 
-      {/* QUIZ ACTIVITY */}
       <div className="bg-card border rounded-xl p-4 mt-4 shadow-sm">
         <p className="text-sm font-semibold mb-3">Quiz Activity (Last 7 Days)</p>
         <div className="flex items-end gap-2 h-32">
@@ -249,7 +217,6 @@ export default function ProfilePage({ username }: ProfilePageProps) {
         </div>
       </div>
 
-      {/* PUBLIC */}
       <div className="mt-6">
         <div className="flex items-center justify-between mb-3"><h2 className="text-lg font-semibold flex items-center gap-2"><Globe className="h-5 w-5 text-muted-foreground" />Public</h2>{isOwnProfile && <Button variant="outline" size="sm" onClick={() => window.location.href='/library'}>Manage</Button>}</div>
         {!hasPublicContent ? (
@@ -288,7 +255,7 @@ export default function ProfilePage({ username }: ProfilePageProps) {
         )}
       </div>
 
-      <FollowListModal isOpen={followListType !== null} onClose={() => { setFollowListType(null); setFollowListUsers([]); }} title={followListType==="followers"?"Followers":"Following"} users={followListUsers} currentUserId={user?.id} loading={followListLoading} onFollowChange={() => { if (targetUserId) { supabase.from('followers').select('*',{count:'exact',head:true}).eq('following_id',targetUserId).then(({count}) => setFollowersCount(count||0)); supabase.from('followers').select('*',{count:'exact',head:true}).eq('follower_id',targetUserId).then(({count}) => setFollowingCount(count||0)); } }} />
+      <FollowListModal isOpen={followListType !== null} onClose={() => { setFollowListType(null); setFollowListUsers([]); }} title={followListType==="followers"?"Followers":"Following"} users={followListUsers} currentUserId={user?.id} loading={followListLoading} onFollowChange={() => refetchOther()} />
       {!isOwnProfile && <ReportModal isOpen={showReport} onClose={() => setShowReport(false)} targetUserId={targetUserId!} targetUsername={displayUsername} />}
     </div>
   );
