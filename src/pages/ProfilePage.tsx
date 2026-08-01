@@ -74,47 +74,41 @@ export default function ProfilePage({ username }: ProfilePageProps) {
   const [followListUsers, setFollowListUsers] = useState<FollowUser[]>([]);
   const [followListLoading, setFollowListLoading] = useState(false);
 
-  const lastFetchedUsername = useRef<string | undefined>(undefined);
+  // Fetch profile sekali saat komponen muncul
+  const didFetch = useRef(false);
 
-useEffect(() => {
-    // Hanya fetch kalau username benar-benar berubah
-    if (lastFetchedUsername.current === username) return;
-    lastFetchedUsername.current = username;
+  useEffect(() => {
+    if (didFetch.current) return;
+    didFetch.current = true;
 
-    // Reset state
-    setProfileUser(null);
-    setDisplayName('');
-    setProfileStats(null);
-    setPublicNotebooks([]);
-    setPublicCollections([]);
-    setFollowerCount(0);
-    setFollowingCount(0);
-    setIsFollowing(false);
-    setTotalNotebooks(0);
+    console.log('🟢 ProfilePage: fetchProfile START, username:', username);
+
     setLoading(true);
+    loadProfile();
+  }, []);
 
-    fetchProfile();
-}, [username]);
-
-  const fetchProfile = async () => {
-    setLoading(true);
-
+  const loadProfile = async () => {
     try {
       let targetId: string;
 
       if (username) {
+        console.log('🟢 Mencari profil dengan username:', username);
         const { data: profileData, error: profileError } = await supabase
           .from('profiles')
           .select('id, display_name, username')
           .eq('username', username)
           .maybeSingle();
 
+        console.log('🟢 Hasil query profiles:', profileData, 'error:', profileError);
+
         if (profileError || !profileData) {
+          console.log('🔴 Profile not found, set loading false');
           setLoading(false);
           return;
         }
 
         targetId = profileData.id;
+        console.log('🟢 targetId:', targetId);
         setProfileUser(profileData);
         setDisplayName(profileData.display_name || 'User');
         setUsernameField(profileData.username || `user_${targetId.slice(0, 8)}`);
@@ -123,6 +117,7 @@ useEffect(() => {
       } else if (user) {
         targetId = user.id;
         setIsOwnProfile(true);
+        console.log('🟢 Profil sendiri, targetId:', targetId);
 
         const { data: profileData, error: profileError } = await supabase
           .from('profiles')
@@ -131,6 +126,7 @@ useEffect(() => {
           .maybeSingle();
 
         if (profileError) {
+          console.log('🔴 Error fetch profile sendiri:', profileError);
           setLoading(false);
           return;
         }
@@ -141,9 +137,12 @@ useEffect(() => {
         setUsernameField(profileData?.username || `user_${user.id.slice(0, 8)}`);
         setTargetUserId(targetId);
       } else {
+        console.log('🔴 Tidak ada username dan tidak login, set loading false');
         setLoading(false);
         return;
       }
+
+      console.log('🟢 Mulai fetch data lengkap untuk targetId:', targetId);
 
       const [
         statsResult,
@@ -164,6 +163,13 @@ useEffect(() => {
           ? supabase.from('followers').select('id').eq('follower_id', user.id).eq('following_id', targetId).maybeSingle()
           : Promise.resolve({ data: null, error: null })
       ]);
+
+      console.log('🟢 Stats result:', statsResult.data);
+      console.log('🟢 Notebooks:', notebooksResult.data?.length);
+      console.log('🟢 Collections:', collectionsResult.data?.length);
+      console.log('🟢 Total notebooks:', notebookCountResult.count);
+      console.log('🟢 Followers:', followersResult.count);
+      console.log('🟢 Following:', followingResult.count);
 
       if (statsResult.data) {
         setProfileStats(statsResult.data);
@@ -213,16 +219,16 @@ useEffect(() => {
           newCollectionNotebooks[result.id] = result.notebooks;
         });
         setCollectionNotebooks(newCollectionNotebooks);
-      } else {
-        setCollectionNotebooks({});
       }
 
       if (isOwnProfile && user) {
         setTempName(displayName);
         setTempUsername(usernameField);
       }
+
+      console.log('🟢 SEMUA SELESAI, set loading false');
     } catch (err) {
-      console.error('Failed to fetch profile:', err);
+      console.error('🔴 Failed to fetch profile:', err);
     } finally {
       setLoading(false);
     }
@@ -300,15 +306,15 @@ useEffect(() => {
   const handleRemoveFromPublicView = async (notebookId: string) => {
     if (!user) return;
     await notebookRepository.removeFromPublicView(notebookId, user.id);
-    lastFetchedUsername.current = undefined;
-    fetchProfile();
+    didFetch.current = false;
+    loadProfile();
   };
 
   const handleRemoveFromCollectionPublicView = async (collectionId: string, notebookId: string) => {
     if (!user) return;
     await removeNotebookFromCollectionPublicView(collectionId, notebookId);
-    lastFetchedUsername.current = undefined;
-    fetchProfile();
+    didFetch.current = false;
+    loadProfile();
   };
 
   const handleSaveNotebook = async (notebookId: string) => {
@@ -316,31 +322,21 @@ useEffect(() => {
       window.dispatchEvent(new CustomEvent('open-auth'));
       return;
     }
-
     try {
       if (savedNotebooks.has(notebookId)) return;
-
       const { data: notebook, error: fetchError } = await supabase
-        .from('notebooks')
-        .select('*')
-        .eq('id', notebookId)
-        .single();
-
+        .from('notebooks').select('*').eq('id', notebookId).single();
       if (fetchError || !notebook) return;
-
-      await supabase
-        .from('notebooks')
-        .insert({
-          user_id: user.id,
-          title: `${notebook.title} (copy)`,
-          mode: notebook.mode,
-          content: notebook.content,
-          sourceLang: notebook.sourceLang || 'en-US',
-          targetLang: notebook.targetLang || 'id-ID',
-          globalLang: notebook.globalLang || 'en-US',
-          is_public: false,
-        });
-
+      await supabase.from('notebooks').insert({
+        user_id: user.id,
+        title: `${notebook.title} (copy)`,
+        mode: notebook.mode,
+        content: notebook.content,
+        sourceLang: notebook.sourceLang || 'en-US',
+        targetLang: notebook.targetLang || 'id-ID',
+        globalLang: notebook.globalLang || 'en-US',
+        is_public: false,
+      });
       setSavedNotebooks(prev => new Set(prev).add(notebookId));
     } catch (err) {
       console.error('Failed to save notebook:', err);
@@ -355,8 +351,8 @@ useEffect(() => {
       await supabase.from('profiles').update({ display_name: nameToSave }).eq('id', user.id);
       setDisplayName(nameToSave);
       setEditingName(false);
-      lastFetchedUsername.current = undefined;
-      await fetchProfile();
+      didFetch.current = false;
+      await loadProfile();
     } catch (err) {
       console.error('Failed to update name:', err);
     } finally {
@@ -367,23 +363,19 @@ useEffect(() => {
   const handleSaveUsername = async () => {
     if (!user || !isOwnProfile) return;
     const newUsername = tempUsername.trim().toLowerCase();
-
     if (!newUsername) { setUsernameError('Username cannot be empty'); return; }
     if (!/^[a-z0-9_]{3,20}$/.test(newUsername)) { setUsernameError('Username must be 3-20 characters, letters, numbers, or underscore'); return; }
-
     setSaving(true);
     setUsernameError('');
-
     try {
       const { data: existing } = await supabase.from('profiles').select('id').eq('username', newUsername).neq('id', user.id).maybeSingle();
       if (existing) { setUsernameError('Username already taken'); setSaving(false); return; }
-
       await supabase.from('profiles').update({ username: newUsername }).eq('id', user.id);
       setUsernameField(newUsername);
       setEditingUsername(false);
       setUsernameError('');
-      lastFetchedUsername.current = undefined;
-      await fetchProfile();
+      didFetch.current = false;
+      await loadProfile();
     } catch (err) {
       console.error('Failed to update username:', err);
       setUsernameError('Failed to update username');
@@ -397,6 +389,7 @@ useEffect(() => {
     setFollowerCount(prev => following ? prev + 1 : prev - 1);
   };
 
+  // ========== LOADING ==========
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
@@ -408,6 +401,7 @@ useEffect(() => {
     );
   }
 
+  // ========== USER NOT FOUND ==========
   if (!profileUser) {
     return (
       <div className="text-center py-12 space-y-4">
@@ -583,7 +577,7 @@ useEffect(() => {
         )}
       </div>
 
-      <FollowListModal isOpen={followListType !== null} onClose={handleCloseFollowList} title={followListType === "followers" ? "Followers" : "Following"} users={followListUsers} currentUserId={user?.id} loading={followListLoading} onFollowChange={() => { lastFetchedUsername.current = undefined; fetchProfile(); }} />
+      <FollowListModal isOpen={followListType !== null} onClose={handleCloseFollowList} title={followListType === "followers" ? "Followers" : "Following"} users={followListUsers} currentUserId={user?.id} loading={followListLoading} onFollowChange={() => { didFetch.current = false; loadProfile(); }} />
       <ReportModal isOpen={showReport} onClose={() => setShowReport(false)} targetUserId={targetUserId} targetUsername={displayUsername} />
     </div>
   );
