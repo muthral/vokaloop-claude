@@ -1,4 +1,3 @@
-// src/pages/SharedNotebookPage.tsx
 import { useEffect, useState } from 'react';
 import { ArrowLeft, BookmarkPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -22,17 +21,13 @@ export default function SharedNotebookPage({ shareId, onSave, onClose }: SharedN
   const [saved, setSaved] = useState(false);
   const [originUsername, setOriginUsername] = useState<string | null>(null);
 
-  const isCopiedNotebook =
-    !!notebook &&
-    !!notebook.origin_user_id &&
-    notebook.origin_user_id !== notebook.user_id;
+  const isCopiedNotebook = !!notebook?.origin_notebook_id;
 
   useEffect(() => {
     notebookRepository.getByShareId(shareId)
       .then(async (data) => {
         setNotebook(data);
-
-        if (data && data.origin_user_id && data.origin_user_id !== data.user_id) {
+        if (data?.origin_notebook_id && data.origin_user_id) {
           const profile = await getProfileByUserId(data.origin_user_id);
           setOriginUsername(profile?.username || null);
         }
@@ -44,30 +39,18 @@ export default function SharedNotebookPage({ shareId, onSave, onClose }: SharedN
     if (!notebook || !user) return;
     try {
       const nb = await notebookRepository.createWithContent(user.id, {
-        title: notebook.title,
-        mode: notebook.mode,
-        content: notebook.content,
-        sourceLang: notebook.sourceLang || 'en-US',
-        targetLang: notebook.targetLang || 'id-ID',
-        globalLang: notebook.globalLang || 'en-US',
+        title: notebook.title, mode: notebook.mode, content: notebook.content,
+        sourceLang: notebook.sourceLang || 'en-US', targetLang: notebook.targetLang || 'id-ID', globalLang: notebook.globalLang || 'en-US',
         origin_user_id: notebook.origin_user_id ?? notebook.user_id,
         origin_notebook_id: notebook.origin_notebook_id ?? notebook.id,
       });
       setSaved(true);
       onSave(nb.id);
-    } catch (err) {
-      console.error('Save failed:', err);
-    }
+    } catch (err) { console.error('Save failed:', err); }
   };
 
   if (loading) return <div className="text-center py-8 text-muted-foreground">Loading...</div>;
-
-  if (!notebook) return (
-    <div className="text-center py-8 space-y-4">
-      <p className="text-muted-foreground">Notebook not found.</p>
-      <Button variant="outline" onClick={onClose}>Go back</Button>
-    </div>
-  );
+  if (!notebook) return <div className="text-center py-8 space-y-4"><p className="text-muted-foreground">Notebook not found.</p><Button variant="outline" onClick={onClose}>Go back</Button></div>;
 
   return (
     <div className="space-y-4">
@@ -88,9 +71,7 @@ export default function SharedNotebookPage({ shareId, onSave, onClose }: SharedN
 
       {isCopiedNotebook && originUsername && (
         <div className="mt-3 text-xs text-muted-foreground">
-          <button onClick={() => { window.location.href = `/u/${originUsername}`; }} className="hover:underline">
-            Copied from @{originUsername}
-          </button>
+          <button onClick={() => { window.location.href = `/u/${originUsername}`; }} className="hover:underline">Copied from @{originUsername}</button>
         </div>
       )}
     </div>

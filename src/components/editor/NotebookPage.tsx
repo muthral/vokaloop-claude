@@ -1,9 +1,9 @@
-// src/components/editor/NotebookPage.tsx
 import { useState, useEffect, useCallback } from 'react';
 import { ArrowLeft, Play, Save, Pencil, Download, HelpCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { parseAudioBlocks, type AudioWord } from '@/utils/parseAudioBlocks';
 import NotebookEditor from './NotebookEditor';
+import { getProfileByUserId } from '@/services/profile';
 import type { Notebook, NotebookMode } from '@/types';
 
 interface NotebookPageProps {
@@ -57,20 +57,9 @@ function getDefaultContent(mode: NotebookMode, sourceLang: string, targetLang: s
 }
 
 export default function NotebookPage({
-  notebookId,
-  notebookData,
-  userId,
-  onBack,
-  onSavePrompt,
-  onEdit,
-  onStartQuiz,
-  mode,
-  initialTitle = 'Untitled Notebook',
-  isPremium = false,
-  onUpgrade,
-  onPlay,
-  onNotebookSaved,
-  readOnly = false,
+  notebookId, notebookData, userId, onBack, onSavePrompt, onEdit, onStartQuiz,
+  mode, initialTitle = 'Untitled Notebook', isPremium = false, onUpgrade,
+  onPlay, onNotebookSaved, readOnly = false,
 }: NotebookPageProps) {
   const [title, setTitle] = useState(initialTitle.slice(0, 100));
   const [sourceLang, setSourceLang] = useState('en-US');
@@ -81,6 +70,9 @@ export default function NotebookPage({
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'unsaved'>('saved');
   const [hasSavedOnce, setHasSavedOnce] = useState(false);
   const [editorKey, setEditorKey] = useState(0);
+  const [originUsername, setOriginUsername] = useState<string | null>(null);
+
+  const isCopiedNotebook = !!notebookData?.origin_notebook_id;
 
   useEffect(() => {
     if (notebookData) {
@@ -92,6 +84,13 @@ export default function NotebookPage({
       setContent(validContent);
       setHasSavedOnce(true);
       setEditorKey(k => k + 1);
+
+      // Fetch origin username untuk copied notebook
+      if (notebookData.origin_notebook_id && notebookData.origin_user_id) {
+        getProfileByUserId(notebookData.origin_user_id).then(profile => {
+          setOriginUsername(profile?.username || null);
+        });
+      }
     }
   }, [notebookData?.id]);
 
@@ -144,7 +143,6 @@ export default function NotebookPage({
   const modeLabel = mode === 'focus' ? 'Focus' : mode === 'translate' ? 'Translate' : 'Custom';
   const statusText = saveStatus === 'saving' ? 'Saving...' : saveStatus === 'saved' ? 'Saved' : 'Unsaved';
 
-  // Jika tidak ada notebookId dan bukan readOnly, tampilkan pesan
   if (!notebookId && !readOnly) {
     return (
       <div className="space-y-3 max-w-5xl mx-auto">
@@ -181,6 +179,15 @@ export default function NotebookPage({
           />
         )}
       </div>
+
+      {/* COPIED FROM — muncul di halaman editor sendiri */}
+      {isCopiedNotebook && originUsername && (
+        <div className="text-xs text-muted-foreground">
+          <button onClick={() => { window.location.href = `/u/${originUsername}`; }} className="hover:underline">
+            Copied from @{originUsername}
+          </button>
+        </div>
+      )}
 
       <div className="flex items-center gap-2 flex-wrap">
         <span className="text-xs bg-muted px-2.5 py-1 rounded-full text-muted-foreground font-medium">{modeLabel}</span>
