@@ -203,6 +203,10 @@ input[type="range"] {
   );
 }
 
+body {
+  padding-top: env(safe-area-inset-top);
+}
+
 body.dragging {
   overflow: auto !important;
 }

@@ -1,4 +1,3 @@
-// capacitor.config.ts
 import { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
@@ -7,6 +6,7 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   server: {
     androidScheme: 'https',
+    allowNavigation: ['vokaloop://*'],
   },
   plugins: {
     SplashScreen: {
@@ -18,6 +18,7 @@ const config: CapacitorConfig = {
     StatusBar: {
       style: 'dark',
       backgroundColor: '#ffffff',
+      overlaysWebView: false,
     },
   },
 };
