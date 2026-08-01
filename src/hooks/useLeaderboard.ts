@@ -35,11 +35,12 @@ export function useLeaderboard(userId: string | undefined) {
   const getWeekStart = useCallback((date: Date = new Date()) => {
     const d = new Date(date);
     const day = d.getDay();
-    const diff = d.getDate() - day + (day === 0 ? -6 : 1);
-    d.setDate(diff);
+    // Mundur ke hari Senin
+    const diff = day === 0 ? -6 : 1 - day;
+    d.setDate(d.getDate() + diff);
     d.setHours(0, 0, 0, 0);
     return d.toISOString().split('T')[0];
-  }, []);
+}, []);
 
   const assignUserToGroup = useCallback(async () => {
     if (!userId) return null;
