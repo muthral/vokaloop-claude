@@ -37,13 +37,13 @@ export function useLeaderboard(userId: string | undefined) {
   const [userGroup, setUserGroup] = useState<number>(1);
 
   const getWeekStart = useCallback((date: Date = new Date()) => {
-    const d = new Date(date);
-    const day = d.getDay();
-    // Mundur ke hari Senin
-    const diff = day === 0 ? -6 : 1 - day;
-    d.setDate(d.getDate() + diff);
-    d.setHours(0, 0, 0, 0);
-    return d.toISOString().split('T')[0];
+    // Pakai timezone Indonesia (WIB = UTC+7)
+    const now = new Date(date.toLocaleString('en-US', { timeZone: 'Asia/Jakarta' }));
+    const day = now.getDay();
+    const diff = day === 0 ? -6 : -(day - 1);
+    now.setDate(now.getDate() + diff);
+    now.setHours(0, 0, 0, 0);
+    return now.toISOString().split('T')[0];
 }, []);
 
   const assignUserToGroup = useCallback(async () => {
