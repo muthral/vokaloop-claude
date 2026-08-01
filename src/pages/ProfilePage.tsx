@@ -71,35 +71,40 @@ export default function ProfilePage({ username }: ProfilePageProps) {
   const targetUserId = isOwnProfile ? user?.id : otherProfile?.id;
 
   useEffect(() => {
-    if (!targetUserId) return;
-    Promise.all([
+  if (!targetUserId) return;
+  
+  async function fetchData() {
+    const [c, n, nbCount, fr, fg, fchk] = await Promise.all([
       supabase.from('collections').select('*').eq('user_id', targetUserId).eq('is_published', true).order('created_at', { ascending: false }),
       supabase.from('notebooks').select('*').eq('user_id', targetUserId).eq('is_public', true).eq('public_source', 'individual').order('updated_at', { ascending: false }),
       supabase.rpc('count_user_notebooks', { p_user_id: targetUserId }),
       supabase.from('followers').select('*', { count: 'exact', head: true }).eq('following_id', targetUserId),
       supabase.from('followers').select('*', { count: 'exact', head: true }).eq('follower_id', targetUserId),
       !isOwnProfile && user ? supabase.from('followers').select('id').eq('follower_id', user.id).eq('following_id', targetUserId).maybeSingle() : Promise.resolve({ data: null }),
-    ]).then(async ([c, n, nbCount, fr, fg, fchk]) => {
-      setPublicCollections(c.data || []);
-      setPublicNotebooks(n.data || []);
-      setTotalNotebooks((nbCount as any)?.data || (typeof nbCount === 'number' ? nbCount : 0));
-      setFollowersCount(fr.count || 0);
-      setFollowingCount(fg.count || 0);
-      setIsFollowing(!isOwnProfile && !!fchk?.data);
-      if (c.data?.length) {
-        const results = await Promise.all(c.data.map(async (col: any) => {
-          const { data: ids } = await supabase.from('collection_notebooks').select('notebook_id').eq('collection_id', col.id);
-          if (!ids?.length) return { id: col.id, notebooks: [] };
-          const { data: nbs } = await supabase.from('notebooks').select('*').in('id', ids.map((i: any) => i.notebook_id)).eq('is_public', true).order('updated_at', { ascending: false });
-          return { id: col.id, notebooks: nbs || [] };
-        }));
-        const map: Record<string, Notebook[]> = {};
-        results.forEach(r => { map[r.id] = r.notebooks; });
-        setCollectionNotebooks(map);
-      }
-    });
-  }, [targetUserId]);
+    ]);
 
+    setPublicCollections(c.data || []);
+    setPublicNotebooks(n.data || []);
+    setTotalNotebooks((nbCount as any)?.data ?? (typeof nbCount === 'number' ? nbCount : 0));
+    setFollowersCount(fr.count || 0);
+    setFollowingCount(fg.count || 0);
+    setIsFollowing(!isOwnProfile && !!(fchk as any)?.data);
+
+    if (c.data?.length) {
+      const results = await Promise.all(c.data.map(async (col: any) => {
+        const { data: ids } = await supabase.from('collection_notebooks').select('notebook_id').eq('collection_id', col.id);
+        if (!ids?.length) return { id: col.id, notebooks: [] };
+        const { data: nbs } = await supabase.from('notebooks').select('*').in('id', ids.map((i: any) => i.notebook_id)).eq('is_public', true).order('updated_at', { ascending: false });
+        return { id: col.id, notebooks: nbs || [] };
+      }));
+      const map: Record<string, Notebook[]> = {};
+      results.forEach(r => { map[r.id] = r.notebooks; });
+      setCollectionNotebooks(map);
+    }
+  }
+
+  fetchData();
+}, [targetUserId]);
   useEffect(() => {
     setPublicCollections([]); setPublicNotebooks([]); setCollectionNotebooks({});
     setExpandedCollections(new Set()); setTotalNotebooks(0); setSavedNotebooks(new Set());
