@@ -156,6 +156,11 @@ export default function App() {
       setShowAuth(true);
       return;
     }
+    if (targetPage === 'profile') {
+      window.history.pushState({}, '', '/profile');
+      setPage('profile');
+      return;
+    }
     navigate(targetPage);
   };
 
