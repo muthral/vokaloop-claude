@@ -74,17 +74,12 @@ export default function ProfilePage({ username }: ProfilePageProps) {
   const [followListUsers, setFollowListUsers] = useState<FollowUser[]>([]);
   const [followListLoading, setFollowListLoading] = useState(false);
 
-  // Pakai ref untuk cegah fetch dobel
   const lastFetchedUsername = useRef<string | undefined>(undefined);
-  const isFetching = useRef(false);
 
-  useEffect(() => {
+useEffect(() => {
     // Hanya fetch kalau username benar-benar berubah
-    if (lastFetchedUsername.current === username && !isFetching.current) return;
-    if (isFetching.current) return;
-
+    if (lastFetchedUsername.current === username) return;
     lastFetchedUsername.current = username;
-    isFetching.current = true;
 
     // Reset state
     setProfileUser(null);
@@ -98,10 +93,8 @@ export default function ProfilePage({ username }: ProfilePageProps) {
     setTotalNotebooks(0);
     setLoading(true);
 
-    fetchProfile().finally(() => {
-      isFetching.current = false;
-    });
-  }, [username]);
+    fetchProfile();
+}, [username]);
 
   const fetchProfile = async () => {
     setLoading(true);
