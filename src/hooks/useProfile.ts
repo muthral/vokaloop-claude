@@ -105,7 +105,21 @@ export function useProfile(username: string | undefined, currentUserId: string |
           total_points: stats?.total_points || 0,
           total_notebooks: stats?.total_notebooks || 0,
           current_league: stats?.current_league || 3,
-          streak_days: stats?.streak_days || 0,
+          streak_days: (() => {
+  const streak = stats?.streak_days || 0;
+  const lastQuest = stats?.last_quest_date;
+  if (!lastQuest) return 0;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const lastDate = new Date(lastQuest);
+  lastDate.setHours(0, 0, 0, 0);
+  if (lastDate.getTime() === today.getTime() || lastDate.getTime() === yesterday.getTime()) {
+    return streak;
+  }
+  return 0;
+})(),
           total_diamonds: stats?.total_diamonds || 0,
           total_quizzes: stats?.total_quizzes || 0,
           daily_quiz_counts: stats?.daily_quiz_counts || {},

@@ -160,6 +160,13 @@ if (isQuest) {
     }
   );
 
+// Record quest play setelah quest benar-benar selesai
+await supabase.from('quest_history').insert({
+  user_id: userId,
+  notebook_id: notebook.id,
+  played_at: new Date().toISOString(),
+});
+
   if (streakError) {
     console.error('Failed to update streak:', streakError);
     return;

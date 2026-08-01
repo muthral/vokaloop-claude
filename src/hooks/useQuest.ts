@@ -1,4 +1,3 @@
-// src/hooks/useQuest.ts
 import { useState, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 
@@ -6,45 +5,42 @@ export function useQuest(userId: string | undefined, isPremium: boolean = false)
   const [loading, setLoading] = useState(false);
 
   const getQuestCollections = useCallback(async () => {
-  if (!userId) return [];
+    if (!userId) return [];
 
-  try {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('quest_collections')
-      .eq('id', userId)
-      .single();
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('quest_collections')
+        .eq('id', userId)
+        .single();
 
-    if (error) throw error;
+      if (error) throw error;
 
-    const saved: string[] = data?.quest_collections ?? [];
+      const saved: string[] = data?.quest_collections ?? [];
 
-    const { data: collections, error: collectionsError } = await supabase
-      .from('collections')
-      .select('id')
-      .eq('user_id', userId);
+      const { data: collections, error: collectionsError } = await supabase
+        .from('collections')
+        .select('id')
+        .eq('user_id', userId);
 
-    if (collectionsError) throw collectionsError;
+      if (collectionsError) throw collectionsError;
 
-    const validIds = new Set((collections ?? []).map(c => c.id));
-    const filtered = saved.filter(id => validIds.has(id));
+      const validIds = new Set((collections ?? []).map(c => c.id));
+      const filtered = saved.filter(id => validIds.has(id));
 
-    if (filtered.length !== saved.length) {
-       await supabase
-  .from('profiles')
-  .update({ quest_collections: filtered })
-  .eq('id', userId);
+      if (filtered.length !== saved.length) {
+        await supabase
+          .from('profiles')
+          .update({ quest_collections: filtered })
+          .eq('id', userId);
+      }
+
+      return filtered;
+    } catch (err) {
+      console.error('Failed to get quest collections:', err);
+      return [];
     }
-
-    console.log('DB quest_collections:', saved);
-    console.log('Filtered:', filtered);
-
-    return filtered;
-  } catch (err) {
-    console.error('Failed to get quest collections:', err);
-    return [];
-  }
-}, [userId]);
+  }, [userId]);
 
   const saveQuestCollections = useCallback(async (collectionIds: string[]) => {
     if (!userId) return;
@@ -190,13 +186,11 @@ export function useQuest(userId: string | undefined, isPremium: boolean = false)
     }
   }, [userId, isPremium, getQuestCollections, getTodayQuests]);
 
+  // ⚠️ DIPERBAIKI: tidak record quest play di sini
   const startQuest = useCallback(async () => {
     const result = await getRandomNotebookForQuest();
-    if (result.notebook) {
-      await recordQuestPlay(result.notebook.id);
-    }
     return result;
-  }, [getRandomNotebookForQuest, recordQuestPlay]);
+  }, [getRandomNotebookForQuest]);
 
   return {
     getQuestCollections,

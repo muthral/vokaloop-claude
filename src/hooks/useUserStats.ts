@@ -31,7 +31,27 @@ export function useUserStats(userId: string | undefined) {
         .maybeSingle();
 
       if (error) throw error;
-      setStats(data);
+      if (data) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const lastQuest = data.last_quest_date ? new Date(data.last_quest_date) : null;
+  
+  let correctedStreak = data.streak_days || 0;
+  if (!lastQuest) {
+    correctedStreak = 0;
+  } else {
+    lastQuest.setHours(0, 0, 0, 0);
+    if (lastQuest.getTime() !== today.getTime() && lastQuest.getTime() !== yesterday.getTime()) {
+      correctedStreak = 0;
+    }
+  }
+  
+  setStats({ ...data, streak_days: correctedStreak });
+} else {
+  setStats(null);
+}
     } catch (err) {
       console.error('Failed to fetch user stats:', err);
       setStats(null);
