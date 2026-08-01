@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 
+console.log('🟢🟢🟢 VERSION 2 - NEW CODE 🟢🟢🟢');
+
 interface LeaderboardUser {
   user_id: string;
   points: number;
@@ -25,6 +27,8 @@ const LEAGUE_NAMES: Record<number, string> = {
   3: '🔶 Silver',
   4: '🥉 Bronze',
 };
+
+
 
 export function useLeaderboard(userId: string | undefined) {
   const [leaderboard, setLeaderboard] = useState<LeaderboardData | null>(null);
