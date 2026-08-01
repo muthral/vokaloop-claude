@@ -17,10 +17,7 @@ import { removeNotebookFromCollectionPublicView } from '@/services/collection';
 import { getFollowers, getFollowing, type FollowUser } from '@/services/follow';
 
 const LEAGUE_NAMES: Record<number, string> = {
-  1: 'Diamond',
-  2: 'Gold',
-  3: 'Silver',
-  4: 'Bronze',
+  1: 'Diamond', 2: 'Gold', 3: 'Silver', 4: 'Bronze',
 };
 
 const LEAGUE_COLORS: Record<number, string> = {
@@ -37,7 +34,6 @@ interface ProfilePageProps {
 export default function ProfilePage({ username }: ProfilePageProps) {
   const { user } = useAuth();
 
-  // ======= PROFIL ORANG LAIN: pakai useProfile hook =======
   const {
     profile: otherProfile,
     loading: otherLoading,
@@ -45,36 +41,15 @@ export default function ProfilePage({ username }: ProfilePageProps) {
     refetch: refetchOther,
   } = useProfile(username || '', user?.id);
 
-  // ======= PROFIL SENDIRI: fetch manual =======
   const [ownStats, setOwnStats] = useState<any>(null);
   const [ownProfile, setOwnProfile] = useState<any>(null);
   const [ownLoading, setOwnLoading] = useState(false);
 
   const isOwnProfile = !username;
 
-  // Fetch profil sendiri
-  useEffect(() => {
-    if (!isOwnProfile || !user) return;
-    console.log('🟡 Fetching own profile for:', user.id);
-
-    setOwnLoading(true);
-    Promise.all([
-      supabase.from('profiles').select('display_name, username').eq('id', user.id).maybeSingle(),
-      supabase.from('user_stats').select('*').eq('user_id', user.id).maybeSingle(),
-    ]).then(([profileResult, statsResult]) => {
-      console.log('🟡 Own profile:', profileResult.data);
-      console.log('🟡 Own stats:', statsResult.data);
-      setOwnProfile(profileResult.data || {});
-      setOwnStats(statsResult.data || null);
-      setOwnLoading(false);
-    }).catch((err) => {
-      console.error('🔴 Failed to fetch own profile:', err);
-      setOwnLoading(false);
-    });
-  }, [user?.id, isOwnProfile]);
-
   // Shared state
   const [publicCollections, setPublicCollections] = useState<any[]>([]);
+  const [publicNotebooks, setPublicNotebooks] = useState<Notebook[]>([]);
   const [expandedCollections, setExpandedCollections] = useState<Set<string>>(new Set());
   const [collectionNotebooks, setCollectionNotebooks] = useState<Record<string, Notebook[]>>({});
   const [totalNotebooks, setTotalNotebooks] = useState(0);
@@ -96,40 +71,49 @@ export default function ProfilePage({ username }: ProfilePageProps) {
   const [followingCount, setFollowingCount] = useState(0);
   const [isFollowing, setIsFollowing] = useState(false);
 
-  // Tentukan userId yang sedang dilihat
   const targetUserId = isOwnProfile ? user?.id : otherProfile?.id;
-  const targetUsername = isOwnProfile ? (ownProfile?.username || '') : (otherProfile?.username || '');
 
-  // Fetch collections & follow counts untuk targetUserId
+  // Fetch profil sendiri
+  useEffect(() => {
+    if (!isOwnProfile || !user) return;
+    setOwnLoading(true);
+    Promise.all([
+      supabase.from('profiles').select('display_name, username').eq('id', user.id).maybeSingle(),
+      supabase.from('user_stats').select('*').eq('user_id', user.id).maybeSingle(),
+    ]).then(([profileResult, statsResult]) => {
+      setOwnProfile(profileResult.data || {});
+      setOwnStats(statsResult.data || null);
+      setOwnLoading(false);
+    });
+  }, [user?.id, isOwnProfile]);
+
+  // Fetch semua data publik untuk targetUserId
   useEffect(() => {
     if (!targetUserId) return;
-    console.log('🟣 Fetch collections & follow counts for:', targetUserId);
 
     Promise.all([
       supabase.from('collections').select('*').eq('user_id', targetUserId).eq('is_published', true).order('created_at', { ascending: false }),
+      supabase.from('notebooks').select('*').eq('user_id', targetUserId).eq('is_public', true).eq('public_source', 'individual').order('updated_at', { ascending: false }),
       supabase.from('notebooks').select('*', { count: 'exact', head: true }).eq('user_id', targetUserId),
       supabase.from('followers').select('*', { count: 'exact', head: true }).eq('following_id', targetUserId),
       supabase.from('followers').select('*', { count: 'exact', head: true }).eq('follower_id', targetUserId),
       !isOwnProfile && user
         ? supabase.from('followers').select('id').eq('follower_id', user.id).eq('following_id', targetUserId).maybeSingle()
         : Promise.resolve({ data: null }),
-    ]).then(async ([collectionsResult, notebookCountResult, followersResult, followingResult, followCheckResult]) => {
-      console.log('🟣 Collections:', collectionsResult.data?.length);
-      console.log('🟣 Total notebooks:', notebookCountResult.count);
-      console.log('🟣 Followers:', followersResult.count);
-      console.log('🟣 Following:', followingResult.count);
-
+    ]).then(async ([collectionsResult, notebooksResult, notebookCountResult, followersResult, followingResult, followCheckResult]) => {
       setPublicCollections(collectionsResult.data || []);
+      setPublicNotebooks(notebooksResult.data || []);
       setTotalNotebooks(notebookCountResult.count || 0);
       setFollowersCount(followersResult.count || 0);
       setFollowingCount(followingResult.count || 0);
 
       if (!isOwnProfile && followCheckResult?.data) {
         setIsFollowing(true);
-      } else {
+      } else if (!isOwnProfile) {
         setIsFollowing(false);
       }
 
+      // Fetch notebooks dalam collections
       if (collectionsResult.data && collectionsResult.data.length > 0) {
         const results = await Promise.all(
           collectionsResult.data.map(async (col: any) => {
@@ -145,16 +129,16 @@ export default function ProfilePage({ username }: ProfilePageProps) {
         const map: Record<string, Notebook[]> = {};
         results.forEach((r) => { map[r.id] = r.notebooks; });
         setCollectionNotebooks(map);
+      } else {
+        setCollectionNotebooks({});
       }
-    }).catch((err) => {
-      console.error('🔴 Failed to fetch collections:', err);
     });
   }, [targetUserId]);
 
-  // Reset state saat username berubah
+  // Reset state
   useEffect(() => {
-    console.log('🟡 Reset state, username:', username);
     setPublicCollections([]);
+    setPublicNotebooks([]);
     setCollectionNotebooks({});
     setExpandedCollections(new Set());
     setTotalNotebooks(0);
@@ -164,7 +148,7 @@ export default function ProfilePage({ username }: ProfilePageProps) {
     setIsFollowing(false);
   }, [username]);
 
-  // Sync temp name/username untuk profil sendiri
+  // Sync temp name/username
   useEffect(() => {
     if (isOwnProfile && ownProfile) {
       setTempName(ownProfile.display_name || '');
@@ -174,7 +158,6 @@ export default function ProfilePage({ username }: ProfilePageProps) {
 
   const fetchFollowList = useCallback(async (type: "followers" | "following") => {
     if (!targetUserId) return;
-    console.log('🟠 fetchFollowList:', type, 'for:', targetUserId);
     setFollowListLoading(true);
     setFollowListType(type);
     try {
@@ -183,7 +166,6 @@ export default function ProfilePage({ username }: ProfilePageProps) {
         : await getFollowing(targetUserId);
       setFollowListUsers(users);
     } catch (err) {
-      console.error('🔴 fetchFollowList error:', err);
       setFollowListUsers([]);
     } finally {
       setFollowListLoading(false);
@@ -201,8 +183,8 @@ export default function ProfilePage({ username }: ProfilePageProps) {
 
   const handleSaveNotebook = async (notebookId: string) => {
     if (!user) { window.dispatchEvent(new CustomEvent('open-auth')); return; }
+    if (savedNotebooks.has(notebookId)) return;
     try {
-      if (savedNotebooks.has(notebookId)) return;
       const { data: notebook } = await supabase.from('notebooks').select('*').eq('id', notebookId).single();
       if (!notebook) return;
       await supabase.from('notebooks').insert({
@@ -212,27 +194,40 @@ export default function ProfilePage({ username }: ProfilePageProps) {
         is_public: false,
       });
       setSavedNotebooks(prev => new Set(prev).add(notebookId));
-    } catch (err) { console.error('Failed to save notebook:', err); }
+    } catch (err) {}
+  };
+
+  const refreshPublicData = () => {
+    if (!targetUserId) return;
+    supabase.from('notebooks').select('*').eq('user_id', targetUserId).eq('is_public', true).eq('public_source', 'individual').order('updated_at', { ascending: false })
+      .then(({ data }) => setPublicNotebooks(data || []));
+    supabase.from('collections').select('*').eq('user_id', targetUserId).eq('is_published', true).order('created_at', { ascending: false })
+      .then(async ({ data }) => {
+        setPublicCollections(data || []);
+        if (data && data.length > 0) {
+          const results = await Promise.all(data.map(async (col: any) => {
+            const { data: ids } = await supabase.from('collection_notebooks').select('notebook_id').eq('collection_id', col.id);
+            if (!ids || ids.length === 0) return { id: col.id, notebooks: [] };
+            const { data: nbs } = await supabase.from('notebooks').select('*').in('id', ids.map((i: any) => i.notebook_id)).eq('is_public', true);
+            return { id: col.id, notebooks: nbs || [] };
+          }));
+          const map: Record<string, Notebook[]> = {};
+          results.forEach((r) => { map[r.id] = r.notebooks; });
+          setCollectionNotebooks(map);
+        }
+      });
   };
 
   const handleRemoveFromPublicView = async (notebookId: string) => {
     if (!user) return;
     await notebookRepository.removeFromPublicView(notebookId, user.id);
-    if (targetUserId) {
-      supabase.from('collections').select('*').eq('user_id', targetUserId).eq('is_published', true).order('created_at', { ascending: false }).then(({ data }) => {
-        setPublicCollections(data || []);
-      });
-    }
+    refreshPublicData();
   };
 
   const handleRemoveFromCollectionPublicView = async (collectionId: string, notebookId: string) => {
     if (!user) return;
     await removeNotebookFromCollectionPublicView(collectionId, notebookId);
-    if (targetUserId) {
-      supabase.from('collections').select('*').eq('user_id', targetUserId).eq('is_published', true).order('created_at', { ascending: false }).then(({ data }) => {
-        setPublicCollections(data || []);
-      });
-    }
+    refreshPublicData();
   };
 
   const handleSaveName = async () => {
@@ -243,26 +238,22 @@ export default function ProfilePage({ username }: ProfilePageProps) {
       await supabase.from('profiles').update({ display_name: nameToSave }).eq('id', user.id);
       setEditingName(false);
       setOwnProfile((prev: any) => ({ ...prev, display_name: nameToSave }));
-    } catch (err) { console.error('Failed to update name:', err); }
-    finally { setSaving(false); }
+    } catch (err) {} finally { setSaving(false); }
   };
 
   const handleSaveUsername = async () => {
     if (!user || !isOwnProfile) return;
     const newUsername = tempUsername.trim().toLowerCase();
     if (!newUsername) { setUsernameError('Username cannot be empty'); return; }
-    if (!/^[a-z0-9_]{3,20}$/.test(newUsername)) { setUsernameError('Username must be 3-20 characters, letters, numbers, or underscore'); return; }
-    setSaving(true);
-    setUsernameError('');
+    if (!/^[a-z0-9_]{3,20}$/.test(newUsername)) { setUsernameError('Username must be 3-20 characters'); return; }
+    setSaving(true); setUsernameError('');
     try {
       const { data: existing } = await supabase.from('profiles').select('id').eq('username', newUsername).neq('id', user.id).maybeSingle();
       if (existing) { setUsernameError('Username already taken'); setSaving(false); return; }
       await supabase.from('profiles').update({ username: newUsername }).eq('id', user.id);
-      setEditingUsername(false);
-      setUsernameError('');
+      setEditingUsername(false); setUsernameError('');
       setOwnProfile((prev: any) => ({ ...prev, username: newUsername }));
-    } catch (err) { console.error('Failed to update username:', err); setUsernameError('Failed to update username'); }
-    finally { setSaving(false); }
+    } catch (err) { setUsernameError('Failed to update username'); } finally { setSaving(false); }
   };
 
   const handleFollowChange = (following: boolean) => {
@@ -270,11 +261,9 @@ export default function ProfilePage({ username }: ProfilePageProps) {
     setFollowersCount(prev => following ? prev + 1 : prev - 1);
   };
 
-  // ======= LOADING =======
   const isLoading = isOwnProfile ? ownLoading : otherLoading;
 
   if (isLoading) {
-    console.log('⏳ LOADING...');
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
         <div className="text-center">
@@ -285,12 +274,10 @@ export default function ProfilePage({ username }: ProfilePageProps) {
     );
   }
 
-  // ======= NOT FOUND =======
   const profileData = isOwnProfile ? ownProfile : otherProfile;
   const statsData = isOwnProfile ? ownStats : otherProfile?.stats;
 
   if (!profileData) {
-    console.log('🔴 NOT FOUND');
     return (
       <div className="text-center py-12 space-y-4">
         <p className="text-muted-foreground">User not found.</p>
@@ -298,8 +285,6 @@ export default function ProfilePage({ username }: ProfilePageProps) {
       </div>
     );
   }
-
-  console.log('🟢 RENDERING, stats:', statsData);
 
   const leagueName = LEAGUE_NAMES[statsData?.current_league || 3] || 'Silver';
   const leagueColor = LEAGUE_COLORS[statsData?.current_league || 3] || LEAGUE_COLORS[3];
@@ -312,7 +297,6 @@ export default function ProfilePage({ username }: ProfilePageProps) {
     ? (editingUsername ? tempUsername : (ownProfile?.username || ''))
     : (otherProfile?.username || '');
 
-  const publicNotebooks = otherProfile?.public_notebooks || [];
   const hasPublicContent = publicCollections.length > 0 || publicNotebooks.length > 0;
 
   return (
@@ -339,7 +323,6 @@ export default function ProfilePage({ username }: ProfilePageProps) {
                 )}
               </div>
             )}
-
             {isOwnProfile && editingUsername ? (
               <div className="flex items-center gap-2 mt-1">
                 <Input value={tempUsername} onChange={(e) => setTempUsername(e.target.value)} className="max-w-xs text-sm" placeholder="Username" autoFocus />
@@ -358,25 +341,16 @@ export default function ProfilePage({ username }: ProfilePageProps) {
             )}
             {usernameError && <p className="text-xs text-red-500 mt-1">{usernameError}</p>}
           </div>
-
           {!isOwnProfile && user && targetUserId && (
-            <FollowButton
-              targetUserId={targetUserId}
-              currentUserId={user.id}
-              initialIsFollowing={isFollowing}
-              onFollowChange={handleFollowChange}
-            />
+            <FollowButton targetUserId={targetUserId} currentUserId={user.id} initialIsFollowing={isFollowing} onFollowChange={handleFollowChange} />
           )}
         </div>
-
         <div className="flex gap-6 text-sm mt-3">
           <button onClick={() => fetchFollowList("followers")} className="hover:underline text-left cursor-pointer">
-            <span className="font-semibold">{followersCount}</span>
-            <span className="text-muted-foreground ml-1">Followers</span>
+            <span className="font-semibold">{followersCount}</span><span className="text-muted-foreground ml-1">Followers</span>
           </button>
           <button onClick={() => fetchFollowList("following")} className="hover:underline text-left cursor-pointer">
-            <span className="font-semibold">{followingCount}</span>
-            <span className="text-muted-foreground ml-1">Following</span>
+            <span className="font-semibold">{followingCount}</span><span className="text-muted-foreground ml-1">Following</span>
           </button>
         </div>
       </div>
@@ -476,13 +450,12 @@ export default function ProfilePage({ username }: ProfilePageProps) {
         onFollowChange={() => {
           if (targetUserId) {
             supabase.from('followers').select('*', { count: 'exact', head: true }).eq('following_id', targetUserId).then(({ count }) => setFollowersCount(count || 0));
-            supabase.from('followers').select('*', { count: 'exact', head: true }).eq('follower_id', targetUserId).then(({ count }) => setFollowingCount(count || 0));
           }
         }}
       />
 
       {!isOwnProfile && targetUserId && (
-        <ReportModal isOpen={showReport} onClose={() => setShowReport(false)} targetUserId={targetUserId} targetUsername={targetUsername} />
+        <ReportModal isOpen={showReport} onClose={() => setShowReport(false)} targetUserId={targetUserId} targetUsername={displayUsername} />
       )}
     </div>
   );
