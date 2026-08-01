@@ -175,7 +175,7 @@ await supabase.from('quest_history').insert({
 
         const newTotalQuizzes = (current.total_quizzes || 0) + 1;
 
-const { error: pointError } = await supabase.rpc('add_user_points', {
+const { error: pointError } = await supabase.rpc('add_leaderboard_points', {
   p_user_id: userId,
   p_points: points,
 });
