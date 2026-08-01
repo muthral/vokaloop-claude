@@ -20,6 +20,7 @@ const config: CapacitorConfig = {
       backgroundColor: '#ffffff',
       overlaysWebView: false,
     },
+    Browser: {},
   },
 };
 

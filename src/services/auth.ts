@@ -26,15 +26,24 @@ export async function signIn(email: string, password: string) {
   return data;
 }
 
+import { Browser } from '@capacitor/browser';
+
 export async function signInWithGoogle() {
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
       redirectTo: 'vokaloop://callback',
-      skipBrowserRedirect: false,
+      skipBrowserRedirect: true,
     },
   });
+
   if (error) throw error;
+
+  // Buka URL OAuth di in-app browser
+  if (data.url) {
+    await Browser.open({ url: data.url });
+  }
+
   return data;
 }
 
