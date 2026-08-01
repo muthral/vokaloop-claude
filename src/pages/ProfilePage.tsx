@@ -75,14 +75,14 @@ export default function ProfilePage({ username }: ProfilePageProps) {
     Promise.all([
       supabase.from('collections').select('*').eq('user_id', targetUserId).eq('is_published', true).order('created_at', { ascending: false }),
       supabase.from('notebooks').select('*').eq('user_id', targetUserId).eq('is_public', true).eq('public_source', 'individual').order('updated_at', { ascending: false }),
-      supabase.from('notebooks').select('*', { count: 'exact', head: true }).eq('user_id', targetUserId),
+      supabase.rpc('count_user_notebooks', { p_user_id: targetUserId }),
       supabase.from('followers').select('*', { count: 'exact', head: true }).eq('following_id', targetUserId),
       supabase.from('followers').select('*', { count: 'exact', head: true }).eq('follower_id', targetUserId),
       !isOwnProfile && user ? supabase.from('followers').select('id').eq('follower_id', user.id).eq('following_id', targetUserId).maybeSingle() : Promise.resolve({ data: null }),
     ]).then(async ([c, n, nbCount, fr, fg, fchk]) => {
       setPublicCollections(c.data || []);
       setPublicNotebooks(n.data || []);
-      setTotalNotebooks(nbCount.count || 0);
+      setTotalNotebooks((nbCount as any)?.data || (typeof nbCount === 'number' ? nbCount : 0));
       setFollowersCount(fr.count || 0);
       setFollowingCount(fg.count || 0);
       setIsFollowing(!isOwnProfile && !!fchk?.data);
